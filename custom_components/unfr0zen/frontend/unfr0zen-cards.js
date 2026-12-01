@@ -4,6 +4,7 @@
 //
 //   type: custom:unfr0zen-heating-card     entity: calendar.<nest>_heating_schedule
 //   type: custom:unfr0zen-hot-water-card   entity: calendar.<nest>_hot_water_schedule
+//   type: custom:unfr0zen-lock-card        entity: lock.<nest>_temperature_lock
 //
 // The calendars' attributes carry the week ("week", by day); a save calls the
 // integration's set_schedule / set_hot_water_schedule with the days changed.
@@ -95,6 +96,7 @@ function pickerEntries() {
   for (const card of [
     { type: "unfr0zen-heating-card", name: t("picker_heating_name"), description: t("picker_heating_description") },
     { type: "unfr0zen-hot-water-card", name: t("picker_hot_water_name"), description: t("picker_hot_water_description") },
+    { type: "unfr0zen-lock-card", name: t("picker_lock_name"), description: t("picker_lock_description") },
   ]) {
     const entry = window.customCards.find((c) => c.type === card.type);
     if (entry) Object.assign(entry, card);
@@ -1830,7 +1832,585 @@ class Unfr0zenHotWaterCard extends ScheduleCard {
   }
 }
 
+
+// ----- The temperature lock -----
+
+/** The dial's sweep, degrees, from its start at the bottom left, clockwise. */
+const SWEEP = 270;
+const DIAL = { size: 240, radius: 100, width: 18 };
+
+/** A temperature's place along the dial, 0 to 1. */
+function dialAlong(value, min, max) {
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+/** The point at `fraction` of the sweep, in the dial's coordinates. */
+function dialPoint(fraction) {
+  const angle = ((135 + fraction * SWEEP) * Math.PI) / 180;
+  const c = DIAL.size / 2;
+  return [c + DIAL.radius * Math.cos(angle), c + DIAL.radius * Math.sin(angle)];
+}
+
+/** The arc from `from` to `to` (fractions of the sweep), as an SVG path. */
+function arc(from, to) {
+  if (to - from < 0.001) return "";
+  const [x1, y1] = dialPoint(from);
+  const [x2, y2] = dialPoint(to);
+  const large = (to - from) * SWEEP > 180 ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${DIAL.radius} ${DIAL.radius} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
+/** A pointer's place along the sweep, 0 to 1, from its position over the dial's box. */
+function dialFraction(x, y, box) {
+  const dx = x - (box.left + box.width / 2);
+  const dy = y - (box.top + box.height / 2);
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI - 135;
+  angle = ((angle % 360) + 360) % 360;
+  // The gap at the bottom goes to whichever end is nearer.
+  if (angle > SWEEP) angle = angle - SWEEP < (360 - SWEEP) / 2 ? SWEEP : 0;
+  return angle / SWEEP;
+}
+
+/** A Celsius temperature as the dial shows it: whole and tenths apart, in Home Assistant's unit. */
+function bigTemp(celsius) {
+  const value = fahrenheit ? Math.round((celsius * 9) / 5 + 32) : celsius;
+  const whole = Math.trunc(value);
+  const tenth = Math.round(Math.abs(value - whole) * 10);
+  const unit = fahrenheit ? "°F" : "°C";
+  return `<span class="big">${whole}</span><span class="small"><span>${unit}</span><span>.${tenth}</span></span>`;
+}
+
+const LOCK_STYLES = `
+  :host {
+    --u0-locked: var(--state-lock-locked-color, var(--green-color, #43a047));
+    --u0-unlocked: var(--state-lock-unlocked-color, var(--red-color, #db4437));
+    --u0-heat: var(--state-climate-heat-color, #ff6f22);
+    --u0-cool: var(--state-climate-cool-color, #2196f3);
+    --u0-card: var(--ha-card-background, var(--card-background-color, #1c1c1e));
+    --u0-surface: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1e)));
+    --u0-text: var(--primary-text-color, #e1e1e1);
+    --u0-muted: var(--secondary-text-color, #9b9b9b);
+    --u0-control: color-mix(in srgb, var(--u0-text) 14%, transparent);
+    --u0-track: color-mix(in srgb, var(--u0-text) 12%, var(--u0-card));
+    display: block;
+  }
+  ha-card { padding: 12px; color: var(--u0-text); }
+  .tile { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--u0-state); background: color-mix(in srgb, var(--u0-state) 20%, transparent); flex: none;
+  }
+  .locked { --u0-state: var(--u0-locked); }
+  .unlocked { --u0-state: var(--u0-unlocked); }
+  .unknown { --u0-state: var(--u0-muted); }
+  .names { min-width: 0; }
+  .name, .state { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .name { font-weight: 500; font-size: 1rem; }
+  .state { color: var(--u0-muted); font-size: 0.875rem; margin-top: 2px; }
+  .buttons { display: flex; justify-content: center; margin-top: 12px; }
+  .toggle {
+    border: 0; background: transparent; color: var(--u0-text); width: 100%; height: 40px; border-radius: 10px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .toggle:hover { background: var(--u0-control); }
+  .toggle:disabled { opacity: .4; cursor: default; }
+  .warning { color: var(--error-color, #db4437); padding: 8px; }
+  dialog {
+    border: 0; padding: 0; background: var(--u0-surface); color: var(--u0-text); border-radius: 28px;
+    width: min(340px, calc(100vw - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.45);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .panel { padding: 16px 20px 22px; }
+  .panel-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .panel-title { font-size: 1.3rem; font-weight: 500; }
+  .icon-button {
+    border: 0; background: transparent; color: var(--u0-text); width: 40px; height: 40px; border-radius: 50%;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-button:hover { background: var(--u0-control); }
+  .code {
+    display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--u0-muted); padding: 12px 4px 12px 16px;
+    margin-bottom: 24px; background: color-mix(in srgb, var(--u0-text) 5%, transparent); border-radius: 4px 4px 0 0;
+  }
+  .code-text {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--u0-text);
+    font: inherit; font-size: 1.2rem; letter-spacing: .3em; min-height: 1.5em; padding: 0;
+  }
+  .code-text:placeholder-shown { font-size: 0.95rem; letter-spacing: normal; }
+  .code-text::placeholder { color: var(--u0-muted); opacity: 1; }
+  .code:focus-within { border-bottom: 2px solid var(--u0-locked); padding-bottom: 11px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 64px); justify-content: center; gap: 16px 22px; }
+  .key {
+    width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--u0-control); color: var(--u0-text);
+    font: inherit; font-size: 1.5rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .key.clear { color: var(--u0-muted); }
+  .key.confirm { background: color-mix(in srgb, var(--u0-locked) 22%, transparent); color: var(--u0-locked); }
+  .key:disabled { opacity: .35; cursor: default; }
+  .tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--u0-control); margin-bottom: 8px; }
+  .tab {
+    flex: 1; border: 0; border-radius: 999px; padding: 8px 12px; background: transparent; color: var(--u0-text);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--u0-surface); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .dial { position: relative; width: 100%; max-width: 280px; margin: 0 auto; touch-action: none; user-select: none; }
+  .dial svg { display: block; width: 100%; height: auto; }
+  .dial .track { stroke: var(--u0-track); }
+  .dial .heat { stroke: color-mix(in srgb, var(--u0-heat) 55%, var(--u0-surface)); }
+  .dial .cool { stroke: color-mix(in srgb, var(--u0-cool) 55%, var(--u0-surface)); }
+  .dial path { fill: none; stroke-width: ${DIAL.width}; stroke-linecap: round; }
+  .dial .now { fill: var(--u0-text); }
+  .handle { cursor: grab; outline: none; }
+  .handle circle { fill: #fff; stroke-width: 4; }
+  .handle.low circle { stroke: var(--u0-heat); }
+  .handle.high circle { stroke: var(--u0-cool); }
+  .handle:focus-visible circle, .handle.active circle { stroke-width: 6; }
+  .readout {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .readout .label { color: var(--u0-muted); font-size: 0.9rem; font-weight: 500; margin-bottom: 4px; }
+  .readout .values { display: flex; gap: 18px; align-items: flex-start; }
+  .readout .value { display: flex; align-items: flex-start; }
+  .readout .value.dim { opacity: .55; }
+  .readout .big { font-size: 3rem; line-height: 1; font-weight: 400; }
+  .readout .one .big { font-size: 3.6rem; }
+  .readout .small { display: flex; flex-direction: column; font-size: 1rem; line-height: 1.2; margin-left: 2px; }
+  .readout .current { color: var(--u0-muted); font-size: 0.9rem; margin-top: 6px; }
+  .steps { display: flex; justify-content: center; gap: 24px; margin-top: -12px; }
+  .round {
+    width: 44px; height: 44px; border-radius: 50%; background: transparent; color: var(--u0-text); cursor: pointer;
+    border: 1.5px solid var(--u0-ring, var(--u0-heat)); display: inline-flex; align-items: center; justify-content: center;
+  }
+  .round.high { --u0-ring: var(--u0-cool); }
+  .round:disabled { opacity: .35; cursor: default; }
+  .actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; }
+  .action {
+    border: 0; border-radius: 12px; padding: 12px 18px; background: var(--u0-control); color: var(--u0-text);
+    font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center;
+  }
+  .action.primary { background: color-mix(in srgb, var(--u0-locked) 25%, transparent); color: var(--u0-locked); }
+  .action:disabled { opacity: .4; cursor: default; }
+  .errors { color: var(--error-color, #db4437); margin-top: 14px; font-size: 0.92rem; }
+  button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 3px; }
+`;
+
+/** The Nest's temperature lock as a lock tile: locking asks for the PIN to
+ * set, then the range (or one temperature) the setpoint is kept in; unlocking
+ * asks for four digits, which the Nest doesn't check over its transports. */
+class Unfr0zenLockCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._flow = null;
+  }
+
+  static getConfigForm() {
+    return {
+      computeLabel: (field) => t(`config_${field.name}`),
+      schema: [
+        { name: "entity", required: true, selector: { entity: { filter: { domain: "lock", integration: "unfr0zen" } } } },
+        { name: "name", selector: { text: {} } },
+        { name: "climate", selector: { entity: { filter: { domain: "climate" } } } },
+      ],
+    };
+  }
+
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find(
+      (id) => id.startsWith("lock.") && hass.states[id].attributes.pin_settable !== undefined,
+    );
+    return { entity: entity ?? "" };
+  }
+
+  setConfig(config) {
+    if (!config?.entity) throw new Error(t("choose_lock"));
+    this._config = config;
+    this._rendered = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    useLanguage(hass.locale?.language ?? hass.language).then(() => {
+      if (this._language !== language) {
+        this._render();
+        this._renderFlow();
+      }
+    });
+    fahrenheit = hass.config?.unit_system?.temperature === "°F";
+    const state = hass.states[this._config?.entity];
+    if (state !== this._rendered) {
+      this._rendered = state;
+      this._render();
+    }
+  }
+
+  getCardSize() {
+    return 2;
+  }
+
+  getGridOptions() {
+    return { columns: 6, min_columns: 4, rows: 2 };
+  }
+
+  get _state() {
+    return this._hass?.states[this._config?.entity];
+  }
+
+  _render() {
+    if (!this._config || !this.shadowRoot) return;
+    if (!this.shadowRoot.querySelector("ha-card")) {
+      this.shadowRoot.innerHTML = `<style>${LOCK_STYLES}</style><ha-card></ha-card><dialog aria-labelledby="lock-title"></dialog>`;
+      this.shadowRoot.addEventListener("click", (e) => this._click(e));
+      this.shadowRoot.addEventListener("keydown", (e) => this._key(e));
+      this.shadowRoot.addEventListener("input", (e) => this._typed(e));
+      const dialog = this.shadowRoot.querySelector("dialog");
+      dialog.addEventListener("close", () => (this._flow = null));
+      dialog.addEventListener("pointerdown", (e) => this._dragStart(e));
+      dialog.addEventListener("pointermove", (e) => this._dragMove(e));
+      dialog.addEventListener("pointerup", () => (this._drag = null));
+      dialog.addEventListener("pointercancel", () => (this._drag = null));
+    }
+    if (!this._hass) return;
+    const card = this.shadowRoot.querySelector("ha-card");
+    const state = this._state;
+    if (!state) {
+      card.innerHTML = `<div class="warning">${escapeHtml(t("entity_not_found", { entity: this._config.entity }))}</div>`;
+      return;
+    }
+    this._language = language;
+    this.setAttribute("lang", language);
+    card.innerHTML = this._tileHtml(state);
+  }
+
+  _stateText(state) {
+    if (unavailable(state)) return t("unavailable");
+    if (state.state !== "locked") return t("unlocked");
+    const { temperature_low: low, temperature_high: high } = state.attributes;
+    if (typeof low !== "number" || typeof high !== "number") return t("locked");
+    return low === high
+      ? t("locked_at", { temp: degrees(low) })
+      : t("locked_range", { low: degrees(low), high: degrees(high) });
+  }
+
+  _tileHtml(state) {
+    const locked = state.state === "locked";
+    const kind = unavailable(state) ? "unknown" : locked ? "locked" : "unlocked";
+    const name = this._config.name || state.attributes.friendly_name || this._config.entity;
+    const action = locked ? "unlock" : "lock";
+    return `
+      <div class="tile ${kind}">
+        <span class="badge"><ha-icon icon="${locked ? "mdi:lock" : "mdi:lock-open-variant"}"></ha-icon></span>
+        <div class="names"><div class="name">${escapeHtml(name)}</div><div class="state">${escapeHtml(this._stateText(state))}</div></div>
+      </div>
+      <div class="buttons">
+        <button class="toggle" data-action="start" data-mode="${action}" aria-label="${t(action)}" title="${t(action)}"
+          ${unavailable(state) ? "disabled" : ""}><ha-icon icon="${locked ? "mdi:lock-open" : "mdi:lock"}"></ha-icon></button>
+      </div>`;
+  }
+
+  // ----- The flow: the PIN, then (locking) the range -----
+
+  _start() {
+    const a = this._state.attributes;
+    const [min, max] = [a.min_temp ?? 4.5, a.max_temp ?? 35];
+    const low = typeof a.temperature_low === "number" ? a.temperature_low : 20;
+    const high = typeof a.temperature_high === "number" ? a.temperature_high : low;
+    // Over Matter the Nest's own PIN stands: locking asks for none.
+    const step = a.pin_settable === false ? "range" : "pin";
+    this._flow = {
+      step, code: "", show: false, error: null, busy: false,
+      kind: low === high ? "temperature" : "range",
+      low, high, active: "low", min, max, step_by: a.temperature_step ?? 0.5,
+    };
+    // A range set on the Nest in °F can be off the step.
+    this._flow.low = this._snap(low);
+    this._flow.high = this._snap(high);
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._renderFlow();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  _close() {
+    this.shadowRoot.querySelector("dialog")?.close();
+  }
+
+  _renderFlow() {
+    const f = this._flow;
+    const dialog = this.shadowRoot?.querySelector("dialog");
+    if (!f || !dialog) return;
+    const title = t("lock");
+    const body = f.step === "pin" ? this._padHtml(f) : this._rangeHtml(f);
+    dialog.innerHTML = `
+      <div class="panel" role="document">
+        <div class="panel-head">
+          <button class="icon-button" data-action="close" aria-label="${t("close")}" title="${t("close_hint")}"><ha-icon icon="mdi:close"></ha-icon></button>
+          <span class="panel-title" id="lock-title">${escapeHtml(title)}</span>
+        </div>
+        ${body}
+        ${f.error ? `<div class="errors">${escapeHtml(f.error)}</div>` : ""}
+      </div>`;
+    // With a keyboard at hand the PIN goes straight to its field; on touch,
+    // the pad stands in for the on-screen keyboard.
+    const input = dialog.querySelector(".code-text");
+    if (input && window.matchMedia?.("(pointer: fine)").matches) {
+      input.focus();
+      input.setSelectionRange(f.code.length, f.code.length);
+    }
+  }
+
+  _padHtml(f) {
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+      .map((d) => `<button class="key" data-action="digit" data-digit="${d}" ${f.code.length >= 4 ? "disabled" : ""}>${d}</button>`)
+      .join("");
+    return `
+      <div class="code">
+        <input class="code-text" type="${f.show ? "text" : "password"}" inputmode="numeric" autocomplete="off" maxlength="4"
+          value="${escapeHtml(f.code)}" placeholder="${t("pin_new")}" aria-label="${t("pin_new")}">
+        <button class="icon-button" data-action="show" aria-label="${t(f.show ? "hide_code" : "show_code")}" title="${t(f.show ? "hide_code" : "show_code")}">
+          <ha-icon icon="${f.show ? "mdi:eye-off" : "mdi:eye"}"></ha-icon></button>
+      </div>
+      <div class="pad">
+        ${keys}
+        <button class="key clear" data-action="clear" aria-label="${t("clear")}" title="${t("clear")}" ${f.code ? "" : "disabled"}><ha-icon icon="mdi:close"></ha-icon></button>
+        <button class="key" data-action="digit" data-digit="0" ${f.code.length >= 4 ? "disabled" : ""}>0</button>
+        <button class="key confirm" data-action="confirm" aria-label="${t("confirm")}" title="${t("confirm")}" ${f.code.length === 4 && !f.busy ? "" : "disabled"}><ha-icon icon="mdi:check"></ha-icon></button>
+      </div>`;
+  }
+
+  _rangeHtml(f) {
+    const range = f.kind === "range";
+    const at = (v) => dialAlong(v, f.min, f.max);
+    const track = `<path class="track" d="${arc(0, 1)}"></path>`;
+    const fills = range
+      ? `<path class="heat" d="${arc(0, at(f.low))}"></path><path class="cool" d="${arc(at(f.high), 1)}"></path>`
+      : `<path class="heat" d="${arc(0, at(f.low))}"></path>`;
+    const handle = (which, value) => {
+      const [x, y] = dialPoint(at(value));
+      const label = t(range ? which : "temperature");
+      return `<g class="handle ${range ? which : "low"}${f.active === which ? " active" : ""}" tabindex="0" role="slider" data-which="${which}"
+        aria-label="${label}" aria-valuemin="${f.min}" aria-valuemax="${f.max}" aria-valuenow="${value}" aria-valuetext="${degrees(value)}">
+        <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="11"></circle></g>`;
+    };
+    const handles = range ? handle("low", f.low) + handle("high", f.high) : handle("low", f.low);
+    const values = range
+      ? `<span class="value${f.active === "low" ? "" : " dim"}">${bigTemp(f.low)}</span><span class="value${f.active === "high" ? "" : " dim"}">${bigTemp(f.high)}</span>`
+      : `<span class="value one">${bigTemp(f.low)}</span>`;
+    const which = range ? f.active : "low";
+    const blocked = (by) => {
+      const next = this._next(which, by);
+      return next === f[which] || (range && (which === "low" ? next > f.high : next < f.low));
+    };
+    // The room's temperature, from the thermostat, in Home Assistant's unit.
+    const climate = this._hass?.states[this._config.climate ?? this._state?.attributes.climate];
+    const current = climate?.attributes.current_temperature;
+    const now = typeof current === "number" ? current : null;
+    const nowC = now === null ? null : fahrenheit ? ((now - 32) * 5) / 9 : now;
+    const marker = nowC === null ? "" : (() => {
+      const [x, y] = dialPoint(at(nowC));
+      return `<circle class="now" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="3"></circle>`;
+    })();
+    return `
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-action="kind" data-kind="range" aria-selected="${range}">${t("range")}</button>
+        <button class="tab" role="tab" data-action="kind" data-kind="temperature" aria-selected="${!range}">${t("temperature")}</button>
+      </div>
+      <div class="dial">
+        <svg viewBox="0 0 ${DIAL.size} ${DIAL.size}" aria-hidden="false">${track}${fills}${marker}${handles}</svg>
+        <div class="readout"><span class="label">${t(range ? "keep_between" : "keep_at")}</span><span class="values">${values}</span>
+          ${now === null ? "" : `<span class="current">${escapeHtml(t("currently", { temp: shown(now) }))}</span>`}</div>
+      </div>
+      <div class="steps">
+        <button class="round ${which}" data-action="step" data-by="-1" aria-label="${t("cooler")}" ${blocked(-1) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+        <button class="round ${which}" data-action="step" data-by="1" aria-label="${t("warmer")}" ${blocked(1) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button>
+      </div>
+      <div class="actions">
+        ${this._state?.attributes.pin_settable === false ? "<span></span>" : `<button class="action" data-action="back">${t("back")}</button>`}
+        <button class="action primary" data-action="submit" ${f.busy ? "disabled" : ""}><ha-icon icon="mdi:lock"></ha-icon>${t(f.busy ? "locking" : "lock")}</button>
+      </div>`;
+  }
+
+  /** `value` on the step and within the limits. */
+  _snap(value) {
+    const f = this._flow;
+    const stepped = Math.round((value - f.min) / f.step_by) * f.step_by + f.min;
+    return Math.min(f.max, Math.max(f.min, Number(stepped.toFixed(2))));
+  }
+
+  /** Where a step of `by` (±1) takes `which`: the next step, or in °F the
+   * next step shown as another whole degree. */
+  _next(which, by) {
+    const f = this._flow;
+    if (!fahrenheit) return this._snap(f[which] + by * f.step_by);
+    const shownF = (c) => Math.round((c * 9) / 5 + 32);
+    const from = shownF(f[which]);
+    const end = by > 0 ? f.max : f.min;
+    let target = from;
+    let next;
+    do {
+      target += by;
+      next = this._snap(((target - 32) * 5) / 9);
+    } while (shownF(next) === from && next !== end);
+    return next;
+  }
+
+  /** Sets `which` to `value`, on the step, within the limits and keeping low at or below high. */
+  _set(which, value) {
+    const f = this._flow;
+    let v = this._snap(value);
+    if (f.kind === "range") {
+      if (which === "low") v = Math.min(v, f.high);
+      else v = Math.max(v, f.low);
+      f[which] = v;
+    } else {
+      f.low = f.high = v;
+    }
+  }
+
+  _click(event) {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+    const action = target.dataset.action;
+    if (action === "start") return target.dataset.mode === "unlock" ? this._unlock() : this._start();
+    const f = this._flow;
+    if (!f) return;
+    f.error = null;
+    switch (action) {
+      case "close":
+        return this._close();
+      case "digit":
+        if (f.code.length < 4) f.code += target.dataset.digit;
+        break;
+      case "clear":
+        f.code = "";
+        break;
+      case "show":
+        f.show = !f.show;
+        break;
+      case "confirm":
+        if (f.code.length !== 4) return;
+        f.step = "range";
+        break;
+      case "kind":
+        if (target.dataset.kind === f.kind) break;
+        f.kind = target.dataset.kind;
+        if (f.kind === "temperature") {
+          f.lastRange = { low: f.low, high: f.high };
+          f.high = f.low;
+        } else if (f.lastRange && f.lastRange.low < f.lastRange.high) {
+          // Back to the range left.
+          ({ low: f.low, high: f.high } = f.lastRange);
+        } else {
+          // No range yet: a degree either side of the temperature, whole.
+          const middle = Math.round(f.low);
+          f.low = this._snap(middle - 1);
+          f.high = this._snap(middle + 1);
+        }
+        f.active = "low";
+        break;
+      case "step": {
+        const which = f.kind === "range" ? f.active : "low";
+        this._set(which, this._next(which, Number(target.dataset.by)));
+        break;
+      }
+      case "back":
+        f.step = "pin";
+        break;
+      case "submit":
+        return this._submit();
+      default:
+        return;
+    }
+    this._renderFlow();
+  }
+
+  _key(event) {
+    const f = this._flow;
+    if (!f) return;
+    if (f.step === "pin") {
+      // The field takes its own digits; elsewhere in the dialog they go to it.
+      const field = event.target.classList?.contains("code-text");
+      if (!field && /^\d$/.test(event.key) && f.code.length < 4) f.code += event.key;
+      else if (!field && event.key === "Backspace") f.code = f.code.slice(0, -1);
+      else if (event.key === "Enter" && f.code.length === 4) {
+        event.preventDefault();
+        f.step = "range";
+      } else return;
+      this._renderFlow();
+      return;
+    }
+    const handle = event.target.closest?.(".handle");
+    if (!handle) return;
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const which = handle.dataset.which;
+    f.active = which;
+    this._set(which, this._next(which, by));
+    this._renderFlow();
+    this.shadowRoot.querySelector(`.handle[data-which="${which}"]`)?.focus();
+  }
+
+  _typed(event) {
+    const f = this._flow;
+    if (!f || !event.target.classList?.contains("code-text")) return;
+    f.code = event.target.value.replace(/\D/g, "").slice(0, 4);
+    f.error = null;
+    this._renderFlow();
+  }
+
+  _dragStart(event) {
+    const f = this._flow;
+    const svg = event.target.closest?.(".dial svg");
+    if (!f || f.step !== "range" || !svg) return;
+    const box = svg.getBoundingClientRect();
+    const value = f.min + dialFraction(event.clientX, event.clientY, box) * (f.max - f.min);
+    // The handle nearer the press moves; in a range, the low when they meet below it.
+    const which = f.kind === "range" ? (Math.abs(value - f.low) <= Math.abs(value - f.high) && value <= f.high ? "low" : "high") : "low";
+    this._drag = { which, box };
+    f.active = which;
+    svg.setPointerCapture?.(event.pointerId);
+    this._dragMove(event);
+  }
+
+  _dragMove(event) {
+    const f = this._flow;
+    if (!this._drag || !f) return;
+    const value = f.min + dialFraction(event.clientX, event.clientY, this._drag.box) * (f.max - f.min);
+    this._set(this._drag.which, value);
+    this._renderFlow();
+  }
+
+  /** Unlocks at once: the Nest's PIN isn't known here, so none is asked for. */
+  async _unlock() {
+    try {
+      await this._hass.callService("lock", "unlock", {}, { entity_id: this._config.entity });
+    } catch {
+      // Home Assistant shows the failure itself.
+    }
+  }
+
+  async _submit() {
+    const f = this._flow;
+    const entity_id = this._config.entity;
+    f.busy = true;
+    this._renderFlow();
+    try {
+      const data = { low: f.low, high: f.kind === "range" ? f.high : f.low };
+      if (f.code) data.code = f.code;
+      await this._hass.callService("unfr0zen", "lock_temperature", data, { entity_id });
+      this._close();
+    } catch (err) {
+      f.busy = false;
+      f.error = err?.message ?? String(err);
+      this._renderFlow();
+    }
+  }
+}
+
 customElements.get("unfr0zen-heating-card") || customElements.define("unfr0zen-heating-card", Unfr0zenHeatingCard);
 customElements.get("unfr0zen-hot-water-card") || customElements.define("unfr0zen-hot-water-card", Unfr0zenHotWaterCard);
+customElements.get("unfr0zen-lock-card") || customElements.define("unfr0zen-lock-card", Unfr0zenLockCard);
 
 pickerEntries();

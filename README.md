@@ -41,6 +41,8 @@ or remove a change, and the Nest takes it, over whichever way Home Assistant rea
 - **Edit from Home Assistant.** Create, move or delete events in the calendar panel, a card or an automation; the
   Nest takes the change and the calendar follows what the unit does.
 - **Hot water schedule**, on a unit with hot water control (Heat Link), as its own calendar of on periods.
+- **Temperature lock**, as a lock entity and a card: lock the Nest with a PIN, keeping its setpoint in a range or at one
+  temperature, and unlock it again.
 - **Every transport unfr0zen speaks:** MQTT, Zigbee2MQTT, ZHA and Matter.
 - **Found on its own** when the Nest publishes over MQTT.
 - **On the Nest's own device**, beside its climate and sensors; nothing in the cloud.
@@ -240,6 +242,56 @@ data:
 
 In heat-cool, each setpoint is a `low` and a `high` instead of a `temp`:
 `sat: [{ time: "08:00", low: 20.5, high: 24 }]`.
+
+### Temperature lock
+
+A Nest running unfr0zen firmware v0.6.2 or later locks with no Nest account. The integration adds a
+`lock.<nest>_temperature_lock` entity, and the lock card shows and changes it:
+
+```yaml
+type: custom:unfr0zen-lock-card
+entity: lock.nest_thermostat_temperature_lock
+```
+
+**Lock** asks for the PIN the Nest will take, then the range its setpoint stays in, or one temperature, the dial
+showing the room's temperature; changing the setpoint on the Nest then needs that PIN. **Unlock** asks for nothing: over
+its transports the Nest only keeps its PIN's hash, which none of them reports, so Home Assistant is the way back from a
+forgotten PIN, the Nest's own *Forgot PIN* needing Nest's service. Over Matter, which can't carry a PIN, the Nest keeps
+the PIN set on it or over another transport, and its range is in whole °C. In °F the dial steps whole degrees.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/lock-card-dark.png">
+    <img src="docs/images/lock-card-light.png" alt="The lock card: the Nest locked between 19° and 22°" width="260">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/lock-pin-dark.png">
+    <img src="docs/images/lock-pin-light.png" alt="Locking: the PIN the Nest will take" width="260">
+  </picture>
+</p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/lock-range-dark.png">
+    <img src="docs/images/lock-range-light.png" alt="Locking: the range the setpoint stays in" width="260">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/lock-temperature-dark.png">
+    <img src="docs/images/lock-temperature-light.png" alt="Locking: one temperature" width="260">
+  </picture>
+</p>
+
+Automations lock with `unfr0zen.lock_temperature`, which sets the PIN (`code`, left out to keep the Nest's) and the
+range (`low`, and `high`, left out for one temperature), then locks; `lock.unlock` unlocks:
+
+```yaml
+action: unfr0zen.lock_temperature
+target:
+  entity_id: lock.nest_thermostat_temperature_lock
+data:
+  code: "0421"
+  low: 19
+  high: 22
+```
 
 ## Languages
 

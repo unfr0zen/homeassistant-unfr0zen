@@ -18,6 +18,7 @@ from playwright.sync_api import APIRequestContext, Browser, Locator, Page, expec
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
 HEATING = "calendar.nest_thermostat_heating_schedule"
+LOCK = {"temperature_lock_low": 19, "temperature_lock_high": 22, "temperature_lock_pin_set": True}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -80,7 +81,7 @@ def prepare(api, page, compose):
     if result["type"] != "create_entry":
         raise RuntimeError(f"MQTT setup failed: {result.get('errors')}")
     publish(compose, "availability", "online")
-    publish(compose, "state", {"schedules": True})
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK})
     weekday = [dict(on="06:00", off="07:30"), dict(on="17:30", off="19:00")]
     weekend = [dict(on="07:30", off="09:00"), dict(on="18:00", off="19:30")]
     publish(compose, "hot_water_times", {"days": {day: weekend if day in ("sat", "sun") else weekday for day in DAYS}})
@@ -199,6 +200,39 @@ def capture(page: Page, api, compose, theme, output):
             shot(calendar.locator("ha-card"), "calendar")
 
 
+def capture_lock(page: Page, api: APIRequestContext, compose, theme, output):
+    def shot(target, name):
+        screenshot(target, output / f"{name}-{theme}.png")
+
+    # The room's temperature the dial shows.
+    api.post(
+        "/api/states/climate.preview",
+        data=dict(state="heat", attributes={"temperature": 21, "current_temperature": 20.5}),
+        fail_on_status_code=True,
+    )
+
+    host = page.locator("unfr0zen-lock-card")
+    host.evaluate("el => el.style.width = '260px'")
+    expect(host.locator(".state")).to_have_text("Locked · 19°–22°")  # noqa: RUF001
+    shot(host.locator("ha-card"), "lock-card")
+    # Locking from unlocked: the PIN to set, then the range.
+    publish(compose, "state", {"schedules": True, "temperature_lock": False, **LOCK})
+    expect(host.locator(".state")).to_have_text("Unlocked")
+    host.locator('[data-action="start"]').click()
+    panel = host.locator("dialog[open] .panel")
+    for digit in "042":
+        panel.locator(f'[data-digit="{digit}"]').click()
+    shot(panel, "lock-pin")
+    panel.locator('[data-digit="1"]').click()
+    panel.locator('[data-action="confirm"]').click()
+    expect(panel.locator(".dial")).to_be_visible()
+    shot(panel, "lock-range")
+    panel.locator('[data-kind="temperature"]').click()
+    shot(panel, "lock-temperature")
+    page.keyboard.press("Escape")
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK})
+
+
 def generate(browser: Browser, playwright, compose, url, output):
     api = playwright.request.new_context(base_url=url)
     tokens = onboard(api, url)
@@ -232,6 +266,7 @@ def generate(browser: Browser, playwright, compose, url, output):
                 HEATING,
             )
             capture(page, api, compose, theme, output)
+            capture_lock(page, api, compose, theme, output)
     api.dispose()
 
 

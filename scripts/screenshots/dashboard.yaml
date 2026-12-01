@@ -12,6 +12,10 @@ views:
             switch: switch.preview_water_schedule
             active: binary_sensor.preview_water_active
             boost: select.preview_boost
+          - type: custom:unfr0zen-lock-card
+            entity: lock.nest_thermostat_temperature_lock
+            name: Living Room Thermostat
+            climate: climate.preview
           - type: calendar
             entities: [calendar.nest_thermostat_heating_schedule]
             initial_view: listWeek
