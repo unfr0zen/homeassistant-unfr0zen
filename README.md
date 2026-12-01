@@ -4,7 +4,7 @@
 
 # unfr0zen for Home Assistant
 
-**Your Nest's own heating and hot water schedules, as Home Assistant calendars you can edit.**
+**Home Assistant cards for looking after a Nest freed by unfr0zen.**
 
 [![Marketplace](https://img.shields.io/badge/Marketplace-custom-41BDF5?logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=unfr0zen&repository=homeassistant-unfr0zen&category=integration)
 [![Release](https://img.shields.io/github/v/release/unfr0zen/homeassistant-unfr0zen?logo=github)](https://github.com/unfr0zen/homeassistant-unfr0zen/releases)
@@ -18,9 +18,9 @@
 
 </div>
 
-A Nest Learning Thermostat freed by [unfr0zen](https://github.com/unfr0zen/unfr0zen) keeps running its own weekly
-schedule. This integration puts that schedule in Home Assistant, as calendars and as dashboard cards: read it, add, move
-or remove a change, and the Nest takes it, over whichever way Home Assistant reaches it.
+A set of Home Assistant dashboard cards, and the integration behind them, for managing a Nest Learning Thermostat freed
+by [unfr0zen](https://github.com/unfr0zen/unfr0zen): its weekly heating and hot water schedules, its temperature lock,
+and its screen and firmware, over whichever way Home Assistant reaches it.
 
 <p align="center">
   <picture>
