@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Tempo di spegnimento dello schermo"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Blocco temperatura"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Giorni",
           "description": "Per giorno (da mon a sun), un elenco di periodi di accensione, ciascuno con un orario di accensione e uno di spegnimento (HH:MM); uno spegnimento prima della sua accensione prosegue oltre la mezzanotte. I giorni non indicati mantengono i propri."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Blocca temperatura",
+      "description": "Imposta PIN e intervallo del blocco, poi blocca il Nest: il suo setpoint resta nell'intervallo e modificarlo sul dispositivo richiede il PIN.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Quattro cifre: il PIN da impostare. Senza, il Nest mantiene il suo."
+        },
+        "low": {
+          "name": "Minima",
+          "description": "Il minimo dell'intervallo, °C. Da sola, il Nest mantiene questa sola temperatura."
+        },
+        "high": {
+          "name": "Massima",
+          "description": "Il massimo dell'intervallo, °C, almeno pari al minimo."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "La programmazione del Nest è cambiata durante la lettura: riprova"
+    },
+    "lock_unavailable": {
+      "message": "Il blocco temperatura del Nest non è disponibile"
+    },
+    "lock_pin_not_settable": {
+      "message": "Non si può impostare un PIN tramite Matter: impostalo sul Nest, poi blocca"
+    },
+    "lock_pin_format": {
+      "message": "Un PIN è di quattro cifre"
+    },
+    "lock_range_value": {
+      "message": "{value} °C è fuori da {low}–{high} °C a passi di {step}"
+    },
+    "lock_range_order": {
+      "message": "Il minimo ({low} °C) è sopra il massimo ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "Il Nest ha rifiutato {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "Il Nest ha rifiutato il blocco: serve un PIN, impostato sul Nest o tramite MQTT o Zigbee"
     }
   }
 }

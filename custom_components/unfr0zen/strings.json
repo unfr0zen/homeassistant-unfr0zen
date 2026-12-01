@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Screen timeout"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Temperature lock"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Days",
           "description": "By day (mon to sun), a list of on periods, each an on and an off time (HH:MM); an off before its on runs past midnight. Days not named keep theirs."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Lock temperature",
+      "description": "Sets the lock's PIN and range, then locks the Nest: its setpoint stays within the range and changes on it need the PIN.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Four digits: the PIN to set. Left out, the Nest keeps the one it has."
+        },
+        "low": {
+          "name": "Low",
+          "description": "The range's low, °C. Alone, the Nest keeps this one temperature."
+        },
+        "high": {
+          "name": "High",
+          "description": "The range's high, °C, at or above the low."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "The Nest's schedule changed while being read: try again"
+    },
+    "lock_unavailable": {
+      "message": "The Nest's temperature lock is unavailable"
+    },
+    "lock_pin_not_settable": {
+      "message": "A PIN can't be set over Matter: set it on the Nest, then lock"
+    },
+    "lock_pin_format": {
+      "message": "A PIN is four digits"
+    },
+    "lock_range_value": {
+      "message": "{value} °C is outside {low}–{high} °C in steps of {step}"
+    },
+    "lock_range_order": {
+      "message": "The low ({low} °C) is above the high ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "The Nest refused {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "The Nest refused to lock: it takes a PIN, set on the Nest or over MQTT or Zigbee"
     }
   }
 }

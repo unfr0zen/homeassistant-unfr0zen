@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Tid før skjermen slås av"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Temperaturlås"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Dager",
           "description": "Per dag (mon til sun) en liste med perioder på, hver med et på- og et av-klokkeslett (HH:MM); en av før sin på går forbi midnatt. Dager som ikke er nevnt, beholder sine."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Lås temperatur",
+      "description": "Setter låsens PIN og område og låser så Nest: settpunktet holder seg i området, og endringer på enheten krever PIN.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Fire sifre: PIN-en som settes. Utelatt beholder Nest sin egen."
+        },
+        "low": {
+          "name": "Lav",
+          "description": "Områdets nedre grense, °C. Alene holder Nest denne ene temperaturen."
+        },
+        "high": {
+          "name": "Høy",
+          "description": "Områdets øvre grense, °C, minst den nedre."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "Nests tidsplan endret seg under lesingen: prøv igjen"
+    },
+    "lock_unavailable": {
+      "message": "Nests temperaturlås er utilgjengelig"
+    },
+    "lock_pin_not_settable": {
+      "message": "En PIN kan ikke settes over Matter: sett den på Nest, og lås så"
+    },
+    "lock_pin_format": {
+      "message": "En PIN er fire sifre"
+    },
+    "lock_range_value": {
+      "message": "{value} °C er utenfor {low}–{high} °C i trinn på {step}"
+    },
+    "lock_range_order": {
+      "message": "Den nedre grensen ({low} °C) er over den øvre ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "Nest avviste {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "Nest avviste å låse: den krever en PIN, satt på Nest eller over MQTT eller Zigbee"
     }
   }
 }

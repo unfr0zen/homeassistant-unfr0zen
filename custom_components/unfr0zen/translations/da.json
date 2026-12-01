@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Tid før skærmen slukker"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Temperaturlås"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Dage",
           "description": "Pr. dag (mon til sun) en liste af perioder, hver med et tænd- og et sluktidspunkt (HH:MM); et sluk før sit tænd løber forbi midnat. Dage, der ikke er nævnt, beholder deres."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Lås temperatur",
+      "description": "Indstiller låsens PIN og interval og låser derefter Nest: dens indstilling holder sig i intervallet, og ændringer på den kræver PIN.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Fire cifre: den PIN, der indstilles. Udeladt beholder Nest sin egen."
+        },
+        "low": {
+          "name": "Lav",
+          "description": "Intervallets nedre grænse, °C. Alene holder Nest denne ene temperatur."
+        },
+        "high": {
+          "name": "Høj",
+          "description": "Intervallets øvre grænse, °C, mindst den nedre."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "Nests tidsplan ændrede sig under læsningen: prøv igen"
+    },
+    "lock_unavailable": {
+      "message": "Nests temperaturlås er utilgængelig"
+    },
+    "lock_pin_not_settable": {
+      "message": "En PIN kan ikke indstilles over Matter: indstil den på Nest, og lås så"
+    },
+    "lock_pin_format": {
+      "message": "En PIN er fire cifre"
+    },
+    "lock_range_value": {
+      "message": "{value} °C er uden for {low}–{high} °C i trin på {step}"
+    },
+    "lock_range_order": {
+      "message": "Den nedre grænse ({low} °C) er over den øvre ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "Nest afviste {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "Nest afviste at låse: den kræver en PIN, indstillet på Nest eller over MQTT eller Zigbee"
     }
   }
 }

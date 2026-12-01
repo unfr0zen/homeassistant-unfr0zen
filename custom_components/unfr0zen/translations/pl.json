@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Czas wygaszania ekranu"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Blokada temperatury"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Dni",
           "description": "Dla każdego dnia (mon do sun) lista okresów włączenia, każdy z godziną włączenia i wyłączenia (HH:MM); wyłączenie przed włączeniem przechodzi przez północ. Dni niewymienione zachowują swoje."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Zablokuj temperaturę",
+      "description": "Ustawia PIN i zakres blokady, a potem blokuje Nesta: jego nastawa pozostaje w zakresie, a zmiany na urządzeniu wymagają PIN-u.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Cztery cyfry: PIN do ustawienia. Bez niego Nest zachowuje swój."
+        },
+        "low": {
+          "name": "Dolna",
+          "description": "Dolna granica zakresu, °C. Sama trzyma Nesta na tej jednej temperaturze."
+        },
+        "high": {
+          "name": "Górna",
+          "description": "Górna granica zakresu, °C, co najmniej równa dolnej."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "Harmonogram Nesta zmienił się podczas odczytu: spróbuj ponownie"
+    },
+    "lock_unavailable": {
+      "message": "Blokada temperatury Nesta jest niedostępna"
+    },
+    "lock_pin_not_settable": {
+      "message": "Przez Matter nie można ustawić PIN-u: ustaw go na Neście, potem zablokuj"
+    },
+    "lock_pin_format": {
+      "message": "PIN ma cztery cyfry"
+    },
+    "lock_range_value": {
+      "message": "{value} °C jest poza {low}–{high} °C z krokiem {step}"
+    },
+    "lock_range_order": {
+      "message": "Dolna granica ({low} °C) jest powyżej górnej ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "Nest odrzucił {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "Nest odmówił zablokowania: wymaga PIN-u ustawionego na Neście albo przez MQTT lub Zigbee"
     }
   }
 }

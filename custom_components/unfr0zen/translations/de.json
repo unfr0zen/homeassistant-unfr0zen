@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Zeit bis zum Ausschalten des Displays"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Temperatursperre"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Tage",
           "description": "Je Tag (mon bis sun) eine Liste von Einschaltzeiträumen, jeder mit Ein- und Ausschaltzeit (HH:MM); liegt Aus vor Ein, läuft der Zeitraum über Mitternacht. Nicht genannte Tage behalten ihre."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Temperatur sperren",
+      "description": "Setzt PIN und Bereich der Sperre und sperrt dann das Nest: Sein Sollwert bleibt im Bereich, Änderungen am Gerät brauchen die PIN.",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "Vier Ziffern: die zu setzende PIN. Ohne sie behält das Nest seine."
+        },
+        "low": {
+          "name": "Unten",
+          "description": "Untergrenze des Bereichs, °C. Allein hält das Nest diese eine Temperatur."
+        },
+        "high": {
+          "name": "Oben",
+          "description": "Obergrenze des Bereichs, °C, mindestens die Untergrenze."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "Der Zeitplan des Nest hat sich beim Lesen geändert: versuche es erneut"
+    },
+    "lock_unavailable": {
+      "message": "Die Temperatursperre des Nest ist nicht verfügbar"
+    },
+    "lock_pin_not_settable": {
+      "message": "Über Matter lässt sich keine PIN setzen: am Nest setzen, dann sperren"
+    },
+    "lock_pin_format": {
+      "message": "Eine PIN hat vier Ziffern"
+    },
+    "lock_range_value": {
+      "message": "{value} °C liegt außerhalb von {low}–{high} °C in Schritten von {step}"
+    },
+    "lock_range_order": {
+      "message": "Die Untergrenze ({low} °C) liegt über der Obergrenze ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "Das Nest hat {setting} abgelehnt: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "Das Nest hat das Sperren abgelehnt: Es braucht eine PIN, am Nest oder über MQTT oder Zigbee gesetzt"
     }
   }
 }

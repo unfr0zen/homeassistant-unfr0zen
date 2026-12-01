@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "Time-out van het scherm"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "Temperatuurvergrendeling"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "Dagen",
           "description": "Per dag (mon tot sun) een lijst aan-periodes, elk met een aan- en een uittijd (HH:MM); een uittijd vóór de aantijd loopt door na middernacht. Niet genoemde dagen houden de hunne."
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "Temperatuur vergrendelen",
+      "description": "Stelt de pincode en het bereik van de vergrendeling in en vergrendelt dan de Nest: zijn instelling blijft binnen het bereik en wijzigen op het apparaat vraagt de pincode.",
+      "fields": {
+        "code": {
+          "name": "Pincode",
+          "description": "Vier cijfers: de in te stellen pincode. Zonder houdt de Nest de zijne."
+        },
+        "low": {
+          "name": "Laag",
+          "description": "De ondergrens van het bereik, °C. Alleen houdt de Nest deze ene temperatuur."
+        },
+        "high": {
+          "name": "Hoog",
+          "description": "De bovengrens van het bereik, °C, minstens de ondergrens."
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "Het schema van de Nest veranderde tijdens het lezen: probeer het opnieuw"
+    },
+    "lock_unavailable": {
+      "message": "De temperatuurvergrendeling van de Nest is niet beschikbaar"
+    },
+    "lock_pin_not_settable": {
+      "message": "Via Matter kan geen pincode worden ingesteld: stel hem in op de Nest en vergrendel dan"
+    },
+    "lock_pin_format": {
+      "message": "Een pincode heeft vier cijfers"
+    },
+    "lock_range_value": {
+      "message": "{value} °C ligt buiten {low}–{high} °C in stappen van {step}"
+    },
+    "lock_range_order": {
+      "message": "De ondergrens ({low} °C) ligt boven de bovengrens ({high} °C)"
+    },
+    "lock_refused": {
+      "message": "De Nest weigerde {setting}: {status}"
+    },
+    "lock_needs_pin": {
+      "message": "De Nest weigerde te vergrendelen: hij vraagt een pincode, ingesteld op de Nest of via MQTT of Zigbee"
     }
   }
 }

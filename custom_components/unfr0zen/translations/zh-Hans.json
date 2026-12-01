@@ -88,6 +88,11 @@
       "screen_timeout": {
         "name": "屏幕超时时间"
       }
+    },
+    "lock": {
+      "temperature_lock": {
+        "name": "温度锁"
+      }
     }
   },
   "services": {
@@ -108,6 +113,24 @@
         "days": {
           "name": "日期",
           "description": "按日（mon 至 sun）列出开启时段，每个时段包含开启和关闭时间（HH:MM）；关闭时间早于开启时间的时段跨越午夜。未指定的日期保持不变。"
+        }
+      }
+    },
+    "lock_temperature": {
+      "name": "锁定温度",
+      "description": "设置锁的 PIN 和范围，然后锁定 Nest：其设定温度保持在范围内，在设备上更改需要 PIN。",
+      "fields": {
+        "code": {
+          "name": "PIN",
+          "description": "四位数字：要设置的 PIN。省略时 Nest 保留原有 PIN。"
+        },
+        "low": {
+          "name": "下限",
+          "description": "范围下限，°C。单独设置时 Nest 保持这一个温度。"
+        },
+        "high": {
+          "name": "上限",
+          "description": "范围上限，°C，不低于下限。"
         }
       }
     }
@@ -271,6 +294,27 @@
     },
     "zha_mixed_week": {
       "message": "读取时 Nest 的计划发生了变化：请重试"
+    },
+    "lock_unavailable": {
+      "message": "Nest 的温度锁不可用"
+    },
+    "lock_pin_not_settable": {
+      "message": "无法通过 Matter 设置 PIN：请在 Nest 上设置后再锁定"
+    },
+    "lock_pin_format": {
+      "message": "PIN 为四位数字"
+    },
+    "lock_range_value": {
+      "message": "{value} °C 超出 {low}–{high} °C（步长 {step}）"
+    },
+    "lock_range_order": {
+      "message": "下限（{low} °C）高于上限（{high} °C）"
+    },
+    "lock_refused": {
+      "message": "Nest 拒绝了 {setting}：{status}"
+    },
+    "lock_needs_pin": {
+      "message": "Nest 拒绝锁定：需要先在 Nest 上或通过 MQTT 或 Zigbee 设置 PIN"
     }
   }
 }

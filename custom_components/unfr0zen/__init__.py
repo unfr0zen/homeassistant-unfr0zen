@@ -39,11 +39,20 @@ from .device import register_thermostat, track_mqtt_firmware
 from .display import DisplaySettings
 from .matter_backend import MatterBackend, MatterHotWater
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
+from .templock import TemperatureLock
 from .zha_backend import ZhaBackend, ZhaHotWater
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BUTTON, Platform.UPDATE, Platform.SELECT, Platform.SWITCH, Platform.NUMBER, Platform.CALENDAR]
+PLATFORMS = [
+    Platform.BUTTON,
+    Platform.UPDATE,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.NUMBER,
+    Platform.LOCK,
+    Platform.CALENDAR,
+]
 
 # How long an entry whose hot water failed to start waits to try again.
 HOT_WATER_RETRY = dt.timedelta(minutes=5)
@@ -85,6 +94,7 @@ class Runtime:
     schedule: ScheduleCoordinator
     device: dr.DeviceEntry
     display: DisplaySettings
+    temperature_lock: TemperatureLock
     hot_water: ScheduleCoordinator | None = None
 
 
@@ -166,7 +176,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> 
     backend = backend_for(hass, dict(entry.data))
     display = DisplaySettings(hass, entry)
     await display.async_start()
-    entry.runtime_data = Runtime(ScheduleCoordinator(hass, entry, backend), device, display)
+    temperature_lock = TemperatureLock(hass, entry)
+    entry.runtime_data = Runtime(ScheduleCoordinator(hass, entry, backend), device, display, temperature_lock)
+    await temperature_lock.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
