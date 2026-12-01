@@ -167,7 +167,7 @@ class BoilerEntity(CoordinatorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{parent.id}_opentherm")},
             name=f"{parent.name_by_user or parent.name} Domestic hot water",
-            model="OpenTherm boiler",
+            model="Domestic hot water via Heat Link (OpenTherm)",
             via_device=next(iter(parent.identifiers)),
         )
 
