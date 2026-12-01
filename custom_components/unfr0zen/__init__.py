@@ -45,11 +45,14 @@ from .zha_backend import ZhaBackend, ZhaHotWater
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.UPDATE,
     Platform.SELECT,
     Platform.SWITCH,
     Platform.NUMBER,
+    Platform.CLIMATE,
     Platform.LOCK,
     Platform.CALENDAR,
 ]
@@ -96,6 +99,7 @@ class Runtime:
     display: DisplaySettings
     temperature_lock: TemperatureLock
     hot_water: ScheduleCoordinator | None = None
+    boiler: DataUpdateCoordinator | None = None
 
 
 type ScheduleConfigEntry = ConfigEntry[Runtime]

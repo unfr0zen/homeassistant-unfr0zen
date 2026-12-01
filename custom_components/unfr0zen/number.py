@@ -1,12 +1,13 @@
 """Thermostat display brightness and timeout."""
 
 from homeassistant.components.number import NumberEntity
-from homeassistant.const import PERCENTAGE, UnitOfTime
+from homeassistant.const import PERCENTAGE, Platform, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScheduleConfigEntry
+from .boiler import BoilerSetpoint, setup_boiler
 from .display import DisplayEntity, add_display_entities
 
 
@@ -14,6 +15,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     add_display_entities(entry, async_add_entities, "number", DisplayNumber)
+    await setup_boiler(hass, entry, async_add_entities, BoilerTarget, Platform.NUMBER)
 
 
 class DisplayNumber(DisplayEntity, NumberEntity):
@@ -37,3 +39,22 @@ class DisplayNumber(DisplayEntity, NumberEntity):
         if not float(value).is_integer():
             raise ServiceValidationError("The thermostat requires a whole number")
         await self.coordinator.async_write(self.key, int(value), self._context)
+
+
+class BoilerTarget(BoilerSetpoint, NumberEntity):
+    _attr_native_step = 1
+
+    @property
+    def native_min_value(self):
+        return min(self.modes, default=0)
+
+    @property
+    def native_max_value(self):
+        return max(self.modes, default=0)
+
+    @property
+    def native_value(self):
+        return self.reading
+
+    async def async_set_native_value(self, value):
+        await self.async_write_target(value)
