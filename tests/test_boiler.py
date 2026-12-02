@@ -30,6 +30,10 @@ async def test_live_supply_uses_only_advertised_modes(hass):
         ),
     )
     target = BoilerTarget(coordinator, entry, metric)
+    assert target.device_info["name"] == "Nest OpenTherm Boiler"
+    assert target.device_info["model"] == "Boiler via Heat Link (OpenTherm)"
+    assert target.device_info["identifiers"] == {("unfr0zen", "nest_opentherm")}
+    assert target.device_info["via_device"] == ("matter", "nest")
     assert target.available and target.native_value == 55
     assert (target.native_min_value, target.native_max_value) == (50, 60)
     with pytest.raises(ServiceValidationError):
@@ -61,18 +65,20 @@ async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass):
     )
     data = {
         mode_path(77): 50,
-        mode_path(77, 2): [{"1": n} for n in range(42, 61)],
+        mode_path(77, 2): [{"1": n} for n in range(35, 73)],
         PREFIX + "17": 43.5,
         PREFIX + "2": False,
     }
     coordinator = Mock(hass=hass, last_update_success=True, data=data, async_refresh=AsyncMock())
     dhw = DomesticHotWater(coordinator, entry, next(t for t in TARGETS if t[0] == 77))
+    assert dhw.name == "Domestic hot water"
+    assert dhw.device_info["name"] == "Nest OpenTherm Boiler"
     assert dhw.available and dhw.hvac_modes == [HVACMode.HEAT]
     assert (dhw.current_temperature, dhw.target_temperature, dhw.hvac_action) == (43.5, 50, HVACAction.IDLE)
-    assert (dhw.min_temp, dhw.max_temp, dhw.target_temperature_step) == (42, 60, 1)
-    await dhw.async_set_temperature(temperature=53)
+    assert (dhw.min_temp, dhw.max_temp, dhw.target_temperature_step) == (35, 72, 1)
+    await dhw.async_set_temperature(temperature=72)
     node, endpoint, command = client.send_device_command.await_args.args
-    assert (node, endpoint, command.newMode) == (80, 77, 53)
+    assert (node, endpoint, command.newMode) == (80, 77, 72)
     data[PREFIX + "17"] = data[PREFIX + "2"] = None
     assert dhw.current_temperature is None and dhw.hvac_action is None
     del data[mode_path(77)]
