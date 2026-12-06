@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util.unit_system import METRIC_SYSTEM
 import pytest
 
 from custom_components.unfr0zen.boiler import TARGETS, mode_path
@@ -47,7 +48,7 @@ async def test_live_supply_uses_only_advertised_modes(hass):
     assert not target.available
 
 
-async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass):
+async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass, caplog):
     from homeassistant.components.climate import HVACAction, HVACMode
 
     from custom_components.unfr0zen.boiler import PREFIX
@@ -71,15 +72,20 @@ async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass):
     }
     coordinator = Mock(hass=hass, last_update_success=True, data=data, async_refresh=AsyncMock())
     dhw = DomesticHotWater(coordinator, entry, next(t for t in TARGETS if t[0] == 77))
+    dhw.hass = hass
+    hass.config.units = METRIC_SYSTEM
     assert dhw.name == "Domestic hot water"
     assert dhw.device_info["name"] == "Nest OpenTherm Boiler"
     assert dhw.available and dhw.hvac_modes == [HVACMode.HEAT]
-    assert (dhw.current_temperature, dhw.target_temperature, dhw.hvac_action) == (43.5, 50, HVACAction.IDLE)
+    assert dhw.state_attributes["current_temperature"] == 43.5
+    assert dhw.state_attributes["temperature"] == 50
+    assert dhw.hvac_action == HVACAction.IDLE
     assert (dhw.min_temp, dhw.max_temp, dhw.target_temperature_step) == (35, 72, 1)
     await dhw.async_set_temperature(temperature=72)
     node, endpoint, command = client.send_device_command.await_args.args
     assert (node, endpoint, command.newMode) == (80, 77, 72)
     data[PREFIX + "17"] = data[PREFIX + "2"] = None
-    assert dhw.current_temperature is None and dhw.hvac_action is None
+    assert dhw.state_attributes["current_temperature"] is None and dhw.hvac_action is None
     del data[mode_path(77)]
     assert not dhw.available
+    assert not any("deprecated" in message and "DomesticHotWater" in message for message in caplog.messages)

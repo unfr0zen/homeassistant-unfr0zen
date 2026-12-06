@@ -14,7 +14,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class DomesticHotWater(BoilerSetpoint, ClimateEntity):
     _attr_icon = "mdi:faucet"
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes: ClassVar[list[HVACMode]] = [HVACMode.HEAT]
     _attr_hvac_mode = HVACMode.HEAT
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
@@ -22,12 +22,18 @@ class DomesticHotWater(BoilerSetpoint, ClimateEntity):
     _enable_turn_on_off_backwards_compatibility = False
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.reading
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return (self.coordinator.data or {}).get(PREFIX + "17")
+
+    # Home Assistant 2026.10 still reads the legacy temperature members.
+    if not hasattr(ClimateEntity, "native_temperature_unit"):
+        _attr_temperature_unit = _attr_native_temperature_unit
+        target_temperature = native_target_temperature
+        current_temperature = native_current_temperature
 
     @property
     def hvac_action(self):
