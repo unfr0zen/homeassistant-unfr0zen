@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Add the schedule for {thermostat}?"
+        "description": "Add {thermostat} to unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "No heating_times on that topic: check the prefix and serial",
+      "no_schedule": "No heating_times or theme inventory on that topic: check the prefix and serial",
       "no_device": "Zigbee2MQTT lists no unfr0zen Nest under that base topic"
     },
     "abort": {
-      "already_configured": "This Nest's schedule is already added",
+      "already_configured": "This Nest is already added",
       "mqtt_not_ready": "MQTT is not set up in Home Assistant",
       "no_device": "No unfr0zen Nest in that integration",
-      "not_a_schedule": "That topic holds no schedule"
+      "not_a_schedule": "That topic holds no supported schedule or theme inventory"
     }
   },
   "entity": {
@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "The Nest refused to lock: it takes a PIN, set on the Nest or over MQTT or Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Could not download the theme package."
+    },
+    "theme_download_too_large": {
+      "message": "The theme package is larger than its catalogue entry allows."
+    },
+    "theme_download_timeout": {
+      "message": "Downloading the theme timed out."
+    },
+    "theme_package_invalid": {
+      "message": "The theme's signed manifest is invalid."
+    },
+    "theme_package_mismatch": {
+      "message": "The downloaded theme package does not match its signed manifest."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "The saved theme package no longer matches its manifest. Cancel and install it again."
+    },
+    "theme_no_response": {
+      "message": "No response from the thermostat. Check its connection and retry."
+    },
+    "theme_offline": {
+      "message": "The thermostat is offline."
+    },
+    "theme_busy": {
+      "message": "A theme operation is already running."
+    },
+    "theme_no_pending": {
+      "message": "There is no interrupted installation."
+    },
+    "theme_retry_pending": {
+      "message": "Retry the interrupted operation to get its result."
+    },
+    "theme_resolve_pending": {
+      "message": "Retry or cancel the interrupted operation first."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "The theme catalogue is unavailable."
+    },
+    "theme_not_in_catalogue": {
+      "message": "This theme is no longer in the catalogue. Refresh and try again."
+    },
+    "theme_local_conflict": {
+      "message": "A theme of your own already uses this name on the thermostat."
+    },
+    "theme_already_installed": {
+      "message": "This version of the theme is already installed."
+    },
+    "theme_not_installed": {
+      "message": "This theme is not installed."
+    },
+    "theme_stock_not_removable": {
+      "message": "The Stock theme cannot be deleted."
+    },
+    "theme_remove_active": {
+      "message": "Pick another theme before deleting this one."
+    },
+    "theme_transfer_stalled": {
+      "message": "The thermostat stopped accepting the theme. Retry to resume."
+    },
+    "theme_install_unconfirmed": {
+      "message": "The thermostat did not confirm the installation."
+    },
+    "theme_wrong_package": {
+      "message": "The thermostat installed a different package than the one sent."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "The thermostat did not confirm the cancellation."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "The thermostat did not confirm the operation."
+    },
+    "theme_reply_invalid": {
+      "message": "The thermostat's reply could not be read. Retry the operation."
+    },
+    "theme_select_required": {
+      "message": "Choose an unfr0zen home screen theme selector."
+    },
+    "theme_unsupported": {
+      "message": "This thermostat's firmware does not support theme deployment."
+    },
+    "theme_matter_unavailable": {
+      "message": "Theme deployment over Matter is unavailable. Update the thermostat's firmware and check its connection."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Theme deployment over Zigbee is unavailable. Check the thermostat and its Zigbee connection."
+    },
+    "theme_matter_refused": {
+      "message": "The thermostat refused the theme transfer over Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "The thermostat refused the theme transfer over Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Could not refresh the catalogue; showing the last one received."
+    },
+    "theme_catalogue_missing": {
+      "message": "Could not load the theme catalogue."
+    },
+    "theme_device_busy": {
+      "message": "The thermostat is busy. Try again in a moment."
+    },
+    "theme_device_installing": {
+      "message": "Another installation is in progress on the thermostat."
+    },
+    "theme_device_unavailable": {
+      "message": "The thermostat's theme installer is unavailable."
+    },
+    "theme_device_storage_full": {
+      "message": "The thermostat's theme storage is full. Delete a theme you don't use first."
+    },
+    "theme_device_no_space": {
+      "message": "The thermostat does not have enough free space for this theme."
+    },
+    "theme_device_cannot_draw": {
+      "message": "The thermostat could not draw this theme, so it was not installed."
+    },
+    "theme_device_bad_package": {
+      "message": "The thermostat rejected the theme package."
+    },
+    "theme_device_changed": {
+      "message": "The theme changed on the thermostat in the meantime. Try again."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "The thermostat did not confirm the theme switch."
+    },
+    "theme_device_protocol": {
+      "message": "The thermostat and Home Assistant lost track of the transfer. Retry it."
+    },
+    "theme_device_error": {
+      "message": "The thermostat refused the theme operation."
+    },
+    "theme_download_http": {
+      "message": "Could not download the theme package (HTTP {status})."
     }
   }
 }

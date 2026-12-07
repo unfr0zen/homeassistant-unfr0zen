@@ -82,9 +82,11 @@ Copy `custom_components/unfr0zen` into your configuration's `custom_components/`
 ## Setup
 
 Click **Add integration** above, or go to **Settings → Devices & services → Add integration → unfr0zen**, and pick how
-Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by itself.
+Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by itself when it publishes a heating
+schedule or a compatible theme inventory. Both capabilities use the same entry; calendars appear when schedules
+are available.
 
-Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. The current Matter firmware exposes none of these display settings. Device controls work independently of the calendars.
+Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
 
 ## Using the calendars
 
@@ -168,9 +170,55 @@ protocol is in unfr0zen's [protocol reference](https://unfr0zen.com/protocols/).
 
 </details>
 
+## Home screen themes
+
+Add the **unfr0zen themes** dashboard card and choose the thermostat's home screen theme select entity:
+
+```yaml
+type: custom:unfr0zen-themes-card
+entity: select.nest_thermostat_home_screen_theme
+```
+
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
+    <img src="docs/images/themes-card-light.png" alt="Installed themes with their versions, the active one checked, delete buttons and the marketplace button" width="400">
+</picture>
+
+With compatible firmware over MQTT, Zigbee2MQTT, ZHA or Matter, the card lists the installed themes with the active one checked; tap a theme
+to activate it. The storefront button opens the theme marketplace, which loads the published
+[theme catalogue](https://unfr0zen.github.io/themes/) from GitHub Pages. Home Assistant
+downloads signed packages anonymously from GitHub Container Registry (GHCR) using their content digests rather than
+mutable tags. No GitHub account or token configuration is needed. Installation runs in Home Assistant, not the browser.
+Home Assistant and the thermostat verify the Ed25519-signed manifest and check the package's size and SHA-256.
+Installation does not activate a theme automatically.
+
+- **MQTT:** deployment uses the direct nestlocal topic for that thermostat.
+- **Zigbee2MQTT:** use the current unfr0zen converter. Already paired thermostats may need a re-interview after
+  updating firmware so Zigbee2MQTT discovers the theme deployment cluster.
+- **ZHA:** uses the thermostat's manufacturer-specific theme cluster. Re-interview the device if that cluster
+  is absent after updating firmware.
+- **Matter:** when one Home Assistant device holds several Matter nodes of the same thermostat, the
+  integration uses the one that is reachable.
+
+Radio transfers use smaller chunks and may take longer than MQTT; keep the thermostat and controller connected.
+
+Every theme but Stock can be deleted, including local ones; pick another theme before deleting the active one.
+Catalogue themes show their version and can be updated from the marketplace. Installs never
+overwrite Stock or a local theme. Previously bundled dials kept locally after a firmware update, including modified
+copies, keep their own labels and show as installed in the marketplace when their IDs match catalogue entries;
+the marketplace never offers an install or update over them. Deployment operations require
+a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
+persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
+the thermostat advertises its inventory. Cancel stops an installation in progress or an interrupted one; resolve it before starting another. Activation and removal
+also keep the same job ID when retrying an interrupted command.
+The last successfully fetched catalogue is available when the catalogue server cannot be reached.
+
+With older firmware and other transports that expose installed themes, the card lists them for picking,
+without the marketplace or delete.
+
 ## Dashboard cards
 
-Two cards come with the integration, in the card picker as **unfr0zen heating** and **unfr0zen hot water**:
+The schedule cards are in the card picker as **unfr0zen heating** and **unfr0zen hot water**:
 
 ```yaml
 type: custom:unfr0zen-heating-card

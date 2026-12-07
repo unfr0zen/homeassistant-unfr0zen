@@ -151,6 +151,16 @@ class NestlocalBackend(_MqttBackend):
     def value_of(self, payload: Any) -> Any:
         return self.parse(payload) if self.supported else None
 
+    async def async_wait_initial(self) -> bool:
+        """Give retained topics time to arrive before deferring optional calendars."""
+        if self.latest is not None:
+            return True
+        try:
+            await self._await(_any, _nothing, PRESENCE_TIMEOUT)
+        except TimeoutError:
+            return False
+        return True
+
     async def async_read(self) -> Any:
         if not self.supported:
             raise error("nestlocal_too_old_mqtt")

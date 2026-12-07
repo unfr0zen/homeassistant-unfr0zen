@@ -43,13 +43,13 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     """The entry's schedule, and hot water on a unit that has it."""
-    await async_start_calendars(hass, entry)
-    runtime = entry.runtime_data
-    source = thermostat_device(hass, entry.data)
-    entities: list[CalendarEntity] = [ScheduleCalendar(runtime.schedule, source)]
-    if runtime.hot_water is not None:
-        entities.append(HotWaterCalendar(runtime.hot_water, source))
-    async_add_entities(entities)
+    if await async_start_calendars(hass, entry):
+        runtime = entry.runtime_data
+        source = thermostat_device(hass, entry.data)
+        entities: list[CalendarEntity] = [ScheduleCalendar(runtime.schedule, source)]
+        if runtime.hot_water is not None:
+            entities.append(HotWaterCalendar(runtime.hot_water, source))
+        async_add_entities(entities)
     # The cards' way to write a whole day; registered once for every entry.
     platform = entity_platform.async_get_current_platform()
 

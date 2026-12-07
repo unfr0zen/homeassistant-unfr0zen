@@ -47,6 +47,46 @@ SYSTEM_MODE = {"heat": 4, "cool": 3, "range": 1}
 STATUS = {0x87: "constraint error", 0x89: "resource exhausted", 0x9C: "busy", 0xCB: "invalid in state"}
 
 
+def pick_node(nodes: list[Any]) -> Any:
+    """The node to use among those of one device: one that is up, the newest.
+
+    A unit commissioned again keeps its earlier, now unreachable, nodes on the
+    same Home Assistant device until they are removed from the Matter server."""
+    return max(nodes, key=lambda node: (bool(node.available), node.node_id), default=None)
+
+
+def unit_node(hass: HomeAssistant, device_id: str) -> tuple[Any, Any]:
+    """The Matter client and the node of the unit behind a Home Assistant device."""
+    try:
+        from homeassistant.components.matter.const import DOMAIN, ID_TYPE_DEVICE_ID
+        from homeassistant.components.matter.helpers import get_device_id, get_matter
+
+        device = dr.async_get(hass).async_get(device_id)
+        client = get_matter(hass).matter_client
+        info = client.server_info
+        if device is None or info is None:
+            raise KeyError(device_id)
+        # Home Assistant's own lookup takes the first of the device's node
+        # identifiers, which may name an unreachable node.
+        prefix = f"{ID_TYPE_DEVICE_ID}_"
+        wanted = {
+            identifier.removeprefix(prefix)
+            for domain, identifier in device.identifiers
+            if domain == DOMAIN and identifier.startswith(prefix)
+        }
+        nodes = [
+            node
+            for node in client.get_nodes()
+            if any(get_device_id(info, endpoint) in wanted for endpoint in node.endpoints.values())
+        ]
+        node = pick_node(nodes)
+        if node is None:
+            raise KeyError(device_id)
+        return client, node
+    except (ImportError, KeyError, IndexError, AttributeError, RuntimeError) as err:
+        raise error("matter_no_node", device=device_id, error=repr(err)) from err
+
+
 class MatterBackend(Backend):
     """One unit's heating on Matter, by its Home Assistant device."""
 
@@ -59,16 +99,7 @@ class MatterBackend(Backend):
 
     def _node(self) -> tuple[Any, Any]:
         """The Matter client and the unit's node."""
-        try:
-            from homeassistant.components.matter.helpers import get_matter, get_node_from_device_entry
-
-            device = dr.async_get(self.hass).async_get(self.device_id)
-            node = get_node_from_device_entry(self.hass, device) if device else None
-            if node is None:
-                raise KeyError(self.device_id)
-            return get_matter(self.hass).matter_client, node
-        except (ImportError, KeyError, IndexError, AttributeError, RuntimeError) as err:
-            raise error("matter_no_node", device=self.device_id, error=repr(err)) from err
+        return unit_node(self.hass, self.device_id)
 
     def _endpoint(self, node: Any) -> int:
         """The endpoint whose Thermostat cluster holds the schedule."""

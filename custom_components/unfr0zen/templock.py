@@ -31,7 +31,6 @@ from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -189,16 +188,9 @@ class TemperatureLock(DataUpdateCoordinator[dict[str, Any]]):
         self._refresh = poll
 
     def _matter_node(self) -> tuple[Any, Any]:
-        try:
-            from homeassistant.components.matter.helpers import get_matter, get_node_from_device_entry
+        from .matter_backend import unit_node
 
-            device = dr.async_get(self.hass).async_get(self.entry.data[CONF_DEVICE])
-            node = get_node_from_device_entry(self.hass, device) if device else None
-            if node is None:
-                raise KeyError(self.entry.data[CONF_DEVICE])
-            return get_matter(self.hass).matter_client, node
-        except (ImportError, KeyError, IndexError, AttributeError, RuntimeError) as err:
-            raise error("matter_no_node", device=self.entry.data[CONF_DEVICE], error=repr(err)) from err
+        return unit_node(self.hass, self.entry.data[CONF_DEVICE])
 
     def _read_matter(self, node: Any) -> dict[str, Any] | None:
         # The client keeps reports on the node's endpoints; its node_data is

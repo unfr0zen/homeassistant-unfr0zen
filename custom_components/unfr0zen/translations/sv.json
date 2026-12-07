@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Lägg till schemat för {thermostat}?"
+        "description": "Lägg till {thermostat} i unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "Inget heating_times på det ämnet: kontrollera prefix och serienummer",
+      "no_schedule": "Inga heating_times eller temalistor på ämnet: kontrollera prefix och serienummer",
       "no_device": "Zigbee2MQTT listar ingen Nest med unfr0zen under det basämnet"
     },
     "abort": {
-      "already_configured": "Schemat för den här Nest är redan tillagt",
+      "already_configured": "Denna Nest har redan lagts till",
       "mqtt_not_ready": "MQTT är inte konfigurerat i Home Assistant",
       "no_device": "Ingen Nest med unfr0zen i den integrationen",
-      "not_a_schedule": "Det ämnet innehåller inget schema"
+      "not_a_schedule": "Ämnet innehåller inget schema som stöds eller någon temalista"
     }
   },
   "entity": {
@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Nest vägrade låsa: den kräver en PIN, inställd på Nest eller via MQTT eller Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Det gick inte att ladda ned temapaketet."
+    },
+    "theme_download_http": {
+      "message": "Det gick inte att ladda ned temapaketet (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Temapaketet är större än katalogposten tillåter."
+    },
+    "theme_download_timeout": {
+      "message": "Nedladdningen av temat tog för lång tid."
+    },
+    "theme_package_invalid": {
+      "message": "Temats signerade manifest är ogiltigt."
+    },
+    "theme_package_mismatch": {
+      "message": "Det nedladdade temapaketet stämmer inte med sitt signerade manifest."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Det sparade temapaketet stämmer inte längre med sitt manifest. Avbryt och installera det igen."
+    },
+    "theme_no_response": {
+      "message": "Inget svar från termostaten. Kontrollera anslutningen och försök igen."
+    },
+    "theme_offline": {
+      "message": "Termostaten är offline."
+    },
+    "theme_busy": {
+      "message": "En temaåtgärd pågår redan."
+    },
+    "theme_no_pending": {
+      "message": "Det finns ingen avbruten installation."
+    },
+    "theme_retry_pending": {
+      "message": "Försök igen med den avbrutna åtgärden för att få resultatet."
+    },
+    "theme_resolve_pending": {
+      "message": "Försök igen med eller avbryt den avbrutna åtgärden först."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Temakatalogen är inte tillgänglig."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Det här temat finns inte längre i katalogen. Uppdatera och försök igen."
+    },
+    "theme_local_conflict": {
+      "message": "Ett av dina egna teman använder redan det här namnet på termostaten."
+    },
+    "theme_already_installed": {
+      "message": "Den här versionen av temat är redan installerad."
+    },
+    "theme_not_installed": {
+      "message": "Det här temat är inte installerat."
+    },
+    "theme_stock_not_removable": {
+      "message": "Temat Original kan inte raderas."
+    },
+    "theme_remove_active": {
+      "message": "Välj ett annat tema innan du raderar det här."
+    },
+    "theme_transfer_stalled": {
+      "message": "Termostaten tar inte längre emot temat. Försök igen för att fortsätta."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Termostaten bekräftade inte installationen."
+    },
+    "theme_wrong_package": {
+      "message": "Termostaten installerade ett annat paket än det som skickades."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Termostaten bekräftade inte avbrottet."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Termostaten bekräftade inte åtgärden."
+    },
+    "theme_reply_invalid": {
+      "message": "Termostatens svar kunde inte läsas. Försök igen med åtgärden."
+    },
+    "theme_select_required": {
+      "message": "Välj en unfr0zen-temaväljare för startskärmen."
+    },
+    "theme_unsupported": {
+      "message": "Den här termostatens firmware stöder inte installation av teman."
+    },
+    "theme_matter_unavailable": {
+      "message": "Installation av teman via Matter är inte tillgänglig. Uppdatera termostatens firmware och kontrollera anslutningen."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Installation av teman via Zigbee är inte tillgänglig. Kontrollera termostaten och dess Zigbee-anslutning."
+    },
+    "theme_matter_refused": {
+      "message": "Termostaten nekade överföringen av temat via Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "Termostaten nekade överföringen av temat via Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Det gick inte att uppdatera katalogen; den senast mottagna visas."
+    },
+    "theme_catalogue_missing": {
+      "message": "Det gick inte att läsa in temakatalogen."
+    },
+    "theme_device_busy": {
+      "message": "Termostaten är upptagen. Försök igen om en stund."
+    },
+    "theme_device_installing": {
+      "message": "En annan installation pågår på termostaten."
+    },
+    "theme_device_unavailable": {
+      "message": "Termostatens temainstallation är inte tillgänglig."
+    },
+    "theme_device_storage_full": {
+      "message": "Termostatens temalagring är full. Radera först ett tema som du inte använder."
+    },
+    "theme_device_no_space": {
+      "message": "Termostaten har inte tillräckligt med ledigt utrymme för det här temat."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Termostaten kunde inte rita det här temat, så det installerades inte."
+    },
+    "theme_device_bad_package": {
+      "message": "Termostaten nekade temapaketet."
+    },
+    "theme_device_changed": {
+      "message": "Temat ändrades på termostaten under tiden. Försök igen."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Termostaten bekräftade inte temabytet."
+    },
+    "theme_device_protocol": {
+      "message": "Termostaten och Home Assistant tappade bort överföringen. Försök igen."
+    },
+    "theme_device_error": {
+      "message": "Termostaten nekade temaåtgärden."
     }
   }
 }

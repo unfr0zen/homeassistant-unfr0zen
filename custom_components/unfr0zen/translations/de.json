@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Zeitplan für {thermostat} hinzufügen?"
+        "description": "{thermostat} zu unfr0zen hinzufügen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "Keine heating_times auf diesem Topic: Präfix und Seriennummer prüfen",
+      "no_schedule": "Keine heating_times oder Designliste auf diesem Topic: Präfix und Seriennummer prüfen",
       "no_device": "Zigbee2MQTT führt unter diesem Basis-Topic keinen unfr0zen-Nest"
     },
     "abort": {
-      "already_configured": "Der Zeitplan dieses Nest ist bereits hinzugefügt",
+      "already_configured": "Dieser Nest ist bereits hinzugefügt",
       "mqtt_not_ready": "MQTT ist in Home Assistant nicht eingerichtet",
       "no_device": "Kein unfr0zen-Nest in dieser Integration",
-      "not_a_schedule": "Dieses Topic enthält keinen Zeitplan"
+      "not_a_schedule": "Dieses Topic enthält keinen unterstützten Zeitplan und keine Designliste"
     }
   },
   "entity": {
@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Das Nest hat das Sperren abgelehnt: Es braucht eine PIN, am Nest oder über MQTT oder Zigbee gesetzt"
+    },
+    "theme_download_failed": {
+      "message": "Das Design-Paket konnte nicht heruntergeladen werden."
+    },
+    "theme_download_http": {
+      "message": "Das Design-Paket konnte nicht heruntergeladen werden (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Das Design-Paket ist größer, als sein Katalogeintrag erlaubt."
+    },
+    "theme_download_timeout": {
+      "message": "Der Download des Designs hat zu lange gedauert."
+    },
+    "theme_package_invalid": {
+      "message": "Das signierte Manifest des Designs ist ungültig."
+    },
+    "theme_package_mismatch": {
+      "message": "Das heruntergeladene Design-Paket passt nicht zu seinem signierten Manifest."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Das gespeicherte Design-Paket passt nicht mehr zu seinem Manifest. Brich ab und installiere es erneut."
+    },
+    "theme_no_response": {
+      "message": "Keine Antwort vom Thermostat. Prüfe seine Verbindung und versuche es erneut."
+    },
+    "theme_offline": {
+      "message": "Das Thermostat ist offline."
+    },
+    "theme_busy": {
+      "message": "Es läuft bereits ein Design-Vorgang."
+    },
+    "theme_no_pending": {
+      "message": "Es gibt keine unterbrochene Installation."
+    },
+    "theme_retry_pending": {
+      "message": "Wiederhole den unterbrochenen Vorgang, um sein Ergebnis zu erhalten."
+    },
+    "theme_resolve_pending": {
+      "message": "Wiederhole oder breche zuerst den unterbrochenen Vorgang ab."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Der Design-Katalog ist nicht verfügbar."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Dieses Design ist nicht mehr im Katalog. Aktualisiere und versuche es erneut."
+    },
+    "theme_local_conflict": {
+      "message": "Ein eigenes Design verwendet diesen Namen bereits auf dem Thermostat."
+    },
+    "theme_already_installed": {
+      "message": "Diese Version des Designs ist bereits installiert."
+    },
+    "theme_not_installed": {
+      "message": "Dieses Design ist nicht installiert."
+    },
+    "theme_stock_not_removable": {
+      "message": "Das Design Original kann nicht gelöscht werden."
+    },
+    "theme_remove_active": {
+      "message": "Wähle ein anderes Design, bevor du dieses löschst."
+    },
+    "theme_transfer_stalled": {
+      "message": "Das Thermostat nimmt das Design nicht mehr an. Wiederhole, um fortzufahren."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Das Thermostat hat die Installation nicht bestätigt."
+    },
+    "theme_wrong_package": {
+      "message": "Das Thermostat hat ein anderes Paket installiert als das gesendete."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Das Thermostat hat den Abbruch nicht bestätigt."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Das Thermostat hat den Vorgang nicht bestätigt."
+    },
+    "theme_reply_invalid": {
+      "message": "Die Antwort des Thermostats konnte nicht gelesen werden. Wiederhole den Vorgang."
+    },
+    "theme_select_required": {
+      "message": "Wähle eine unfr0zen-Auswahl für das Startbildschirm-Design."
+    },
+    "theme_unsupported": {
+      "message": "Die Firmware dieses Thermostats unterstützt keine Design-Installation."
+    },
+    "theme_matter_unavailable": {
+      "message": "Design-Installation über Matter ist nicht verfügbar. Aktualisiere die Firmware des Thermostats und prüfe seine Verbindung."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Design-Installation über Zigbee ist nicht verfügbar. Prüfe das Thermostat und seine Zigbee-Verbindung."
+    },
+    "theme_matter_refused": {
+      "message": "Das Thermostat hat die Design-Übertragung über Matter abgelehnt."
+    },
+    "theme_zigbee_refused": {
+      "message": "Das Thermostat hat die Design-Übertragung über Zigbee abgelehnt."
+    },
+    "theme_catalogue_stale": {
+      "message": "Der Katalog konnte nicht aktualisiert werden; der zuletzt empfangene wird angezeigt."
+    },
+    "theme_catalogue_missing": {
+      "message": "Der Design-Katalog konnte nicht geladen werden."
+    },
+    "theme_device_busy": {
+      "message": "Das Thermostat ist beschäftigt. Versuche es gleich noch einmal."
+    },
+    "theme_device_installing": {
+      "message": "Auf dem Thermostat läuft bereits eine andere Installation."
+    },
+    "theme_device_unavailable": {
+      "message": "Das Design-Installationsprogramm des Thermostats ist nicht verfügbar."
+    },
+    "theme_device_storage_full": {
+      "message": "Der Design-Speicher des Thermostats ist voll. Lösche zuerst ein Design, das du nicht verwendest."
+    },
+    "theme_device_no_space": {
+      "message": "Das Thermostat hat nicht genug freien Speicher für dieses Design."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Das Thermostat konnte dieses Design nicht darstellen, daher wurde es nicht installiert."
+    },
+    "theme_device_bad_package": {
+      "message": "Das Thermostat hat das Design-Paket abgelehnt."
+    },
+    "theme_device_changed": {
+      "message": "Das Design hat sich inzwischen auf dem Thermostat geändert. Versuche es erneut."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Das Thermostat hat den Designwechsel nicht bestätigt."
+    },
+    "theme_device_protocol": {
+      "message": "Thermostat und Home Assistant haben die Übertragung aus den Augen verloren. Wiederhole sie."
+    },
+    "theme_device_error": {
+      "message": "Das Thermostat hat den Design-Vorgang abgelehnt."
     }
   }
 }

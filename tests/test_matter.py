@@ -418,3 +418,14 @@ async def test_editing_the_active_named_week_preserves_its_name_and_the_other_we
 
     finally:
         patcher.stop()
+
+
+def test_a_device_with_several_nodes_uses_the_one_that_is_up():
+    from types import SimpleNamespace
+
+    from custom_components.unfr0zen.matter_backend import pick_node
+
+    dead, older, live = (SimpleNamespace(node_id=i, available=a) for i, a in ((79, False), (81, True), (82, True)))
+    assert pick_node([live, dead, older]) is live
+    assert pick_node([dead, SimpleNamespace(node_id=81, available=False)]).node_id == 81
+    assert pick_node([]) is None

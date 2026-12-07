@@ -96,6 +96,7 @@ function pickerEntries() {
   for (const card of [
     { type: "unfr0zen-heating-card", name: t("picker_heating_name"), description: t("picker_heating_description") },
     { type: "unfr0zen-hot-water-card", name: t("picker_hot_water_name"), description: t("picker_hot_water_description") },
+    { type: "unfr0zen-themes-card", name: t("picker_themes_name"), description: t("picker_themes_description") },
     { type: "unfr0zen-lock-card", name: t("picker_lock_name"), description: t("picker_lock_description") },
   ]) {
     const entry = window.customCards.find((c) => c.type === card.type);
@@ -2412,5 +2413,577 @@ class Unfr0zenLockCard extends HTMLElement {
 customElements.get("unfr0zen-heating-card") || customElements.define("unfr0zen-heating-card", Unfr0zenHeatingCard);
 customElements.get("unfr0zen-hot-water-card") || customElements.define("unfr0zen-hot-water-card", Unfr0zenHotWaterCard);
 customElements.get("unfr0zen-lock-card") || customElements.define("unfr0zen-lock-card", Unfr0zenLockCard);
+
+const THEME_STYLES = `
+  :host {
+    --u0-accent: var(--primary-color, #03a9f4);
+    --u0-card: var(--ha-card-background, var(--card-background-color, #1c1c1e));
+    --u0-surface: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1e)));
+    --u0-text: var(--primary-text-color, #e1e1e1);
+    --u0-muted: var(--secondary-text-color, #9b9b9b);
+    --u0-control: color-mix(in srgb, var(--u0-text) 14%, transparent);
+    --u0-error: var(--error-color, #db4437);
+    display: block;
+    container-type: inline-size;
+  }
+  ha-card { padding: 12px; color: var(--u0-text); container-type: inline-size; }
+  .tile { display: flex; align-items: center; gap: 12px; padding-left: 4px; }
+  .names { flex: 1; min-width: 0; }
+  .name, .state, .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* The schedule cards' title, which narrows at the same card width (their
+     420px content box less their wider padding). */
+  .name { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+  @container (max-width: 436px) {
+    .name { font-size: 1.2rem; }
+  }
+  .state { color: var(--u0-muted); font-size: 0.95rem; margin-top: 4px; }
+  .state.error, .notice.error { color: var(--u0-error); }
+  .bar { height: 4px; border-radius: 2px; background: var(--u0-control); margin-top: 6px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--u0-accent); }
+  .list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 170px; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+  .row.active { background: color-mix(in srgb, var(--u0-accent) 14%, transparent); }
+  .pick {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 8px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--u0-text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .pick ha-icon { color: var(--u0-muted); flex: none; --mdc-icon-size: 20px; }
+  .active .pick ha-icon { color: var(--u0-accent); }
+  .active .pick { cursor: default; }
+  .label { flex: 1; min-width: 0; }
+  .version { color: var(--u0-muted); font-size: 0.8rem; font-weight: 400; flex: none; }
+  .pick:not(:disabled):hover, .icon-button:not(:disabled):hover { background: var(--u0-control); }
+  .icon-button {
+    border: 0; background: transparent; color: var(--u0-text); width: 36px; height: 36px; border-radius: 50%; flex: none;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; --mdc-icon-size: 20px;
+  }
+  .icon-button.spacer { visibility: hidden; }
+  .icon-button.filled { width: 40px; height: 40px; background: var(--u0-control); }
+  .icon-button.filled:not(:disabled):hover { background: color-mix(in srgb, var(--u0-text) 24%, transparent); }
+  button:disabled { opacity: .4; cursor: default; }
+  .active .pick:disabled { opacity: 1; }
+  .notice { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--u0-muted); margin-top: 10px; }
+  .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .text-button {
+    border: 0; border-radius: 999px; padding: 6px 14px; background: var(--u0-control); color: var(--u0-text);
+    font: inherit; font-weight: 600; font-size: 0.875rem; cursor: pointer; flex: none;
+  }
+  .text-button.primary { background: color-mix(in srgb, var(--u0-accent) 22%, transparent); color: var(--u0-accent); }
+  dialog {
+    border: 0; padding: 0; background: var(--u0-surface); color: var(--u0-text); border-radius: 28px;
+    width: min(520px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.45);
+  }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .panel-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px; }
+  .panel-title { flex: 1; font-size: 1.3rem; font-weight: 500; }
+  .search {
+    display: flex; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 0 12px; height: 40px; border-radius: 999px;
+    background: var(--u0-control); color: var(--u0-muted); --mdc-icon-size: 20px;
+  }
+  .search input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--u0-text); font: inherit; padding: 0;
+  }
+  .search input::placeholder { color: var(--u0-muted); opacity: 1; }
+  .search:focus-within { outline: 2px solid var(--u0-accent); }
+  .market { flex: 1; overflow-y: auto; padding: 0 20px 20px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .item + .item { border-top: 1px solid var(--divider-color, var(--u0-control)); }
+  .preview { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; background: var(--u0-control); }
+  .about { flex: 1; min-width: 0; }
+  .about .label { font-weight: 500; }
+  .description {
+    color: var(--u0-muted); font-size: 0.85rem; line-height: 1.35; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  /* Every row holds its language's three labels unseen, so the column takes
+     the widest and the actions line up whatever the language. */
+  .act { flex: none; display: grid; }
+  .act > * { grid-area: 1 / 1; justify-content: center; text-align: center; }
+  .act > .sizer { visibility: hidden; }
+  .tag { color: var(--u0-muted); font-size: 0.85rem; flex: none; display: inline-flex; align-items: center; gap: 4px; --mdc-icon-size: 18px; }
+  .market > .notice:first-child { margin-top: 0; }
+  .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 16px; }
+  .shots figure { margin: 0; text-align: center; color: var(--u0-muted); font-size: 0.75rem; }
+  .shots img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--u0-control); margin-bottom: 4px; }
+  .detail-text { margin: 0 0 14px; line-height: 1.45; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 0.9rem; }
+  .facts dt { color: var(--u0-muted); }
+  .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .facts a { color: var(--u0-accent); }
+  .detail-action { display: flex; justify-content: flex-end; }
+  button:focus-visible { outline: 2px solid var(--u0-accent); outline-offset: 2px; }
+`;
+
+/** A theme's version to show: MAJOR.MINOR.PATCH, never an older
+ * catalogue's digest-named version. */
+function themeVersion(version) {
+  return /^\d+\.\d+\.\d+$/.test(version ?? "") ? version : "";
+}
+
+// Progress states and recovery actions, as the cards' locale keys.
+const THEME_BUSY = { downloading: "downloading", receiving: "installing", activate: "activating", rollback: "rolling_back", remove: "deleting" };
+const THEME_RECOVERY = { rolled_back: "recovered_previous", stock: "recovered_stock", error: "recovery_failed" };
+
+/** The Nest's home screen themes: the installed ones as a list to pick from,
+ * and, where the firmware deploys themes, the catalogue in a dialog. */
+class Unfr0zenThemesCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._catalog = null;
+    this._dismissed = null;
+  }
+
+  static getConfigForm() {
+    return {
+      computeLabel: (field) => t(field.name === "entity" ? "themes_config_entity" : `config_${field.name}`),
+      schema: [
+      { name: "entity", required: true, selector: { entity: { filter: { domain: "select", integration: "unfr0zen" } } } },
+      { name: "name", selector: { text: {} } },
+    ] };
+  }
+
+  static getStubConfig(hass) {
+    const entities = Object.keys(hass.states).filter(id => id.startsWith("select."));
+    return { entity: entities.find(id => hass.states[id].attributes.theme_inventory)
+      ?? entities.find(id => hass.states[id].attributes.theme_selector === true)
+      ?? entities.find(id => id.endsWith("_theme")) ?? "" };
+  }
+
+  setConfig(config) {
+    if (!config?.entity) throw new Error(t("themes_choose"));
+    this._config = config;
+    this._state = this._hass?.states[config.entity];
+    this._catalog = null;
+    this._loadedOnce = false;
+    this._last = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    useLanguage(hass.locale?.language ?? hass.language).then(() => {
+      if (this._language !== language) {
+        this._language = language;
+        this.setAttribute?.("lang", language);
+        this._render();
+        // The integration's errors, which the card shows by their keys.
+        hass.loadBackendTranslation?.("exceptions", "unfr0zen")?.then?.(() => this._render());
+      }
+    });
+    const state = hass.states[this._config?.entity];
+    if (state !== this._state) {
+      this._state = state;
+      this._render();
+    }
+  }
+
+  getCardSize() { return 3; }
+
+  getGridOptions() { return { columns: 6, min_columns: 4 }; }
+
+  /** The attributes to show: Home Assistant drops them while the entity is
+   * unavailable, so the last report stays, with every action disabled. */
+  get _attributes() {
+    const state = this._state;
+    if (state && !unavailable(state)) this._last = { attributes: state.attributes, option: state.state };
+    return (unavailable(state) ? this._last?.attributes : state?.attributes) ?? {};
+  }
+
+  get _admin() { return this._hass?.user?.is_admin !== false; }
+
+  _view() {
+    const attr = this._attributes;
+    const inv = attr.theme_inventory;
+    const offline = unavailable(this._state);
+    const busy = !!(attr.theme_busy || this._sending);
+    const pending = !!attr.theme_pending;
+    return { attr, inv, offline, busy, pending, locked: offline || busy || pending || !this._admin };
+  }
+
+  _label(inv, id) {
+    const installed = inv?.themes.find(theme => theme.id === id);
+    if (installed) return this._installedLabel(installed);
+    return this._themeName(this._catalog?.themes?.find(theme => theme.id === id)) || (id === "stock" ? t("themes_stock") : id);
+  }
+
+  /** An installed theme's name: Stock's in the cards' language, a catalogue theme's as the catalogue
+   * translates it, a theme of the user's own as its theme.lua names it. */
+  _installedLabel(theme) {
+    if (theme.id === "stock" && theme.source === "bundled") return t("themes_stock");
+    const release = theme.source === "managed" && this._catalog?.themes?.find(item => item.id === theme.id);
+    return release ? this._themeName(release) : theme.label;
+  }
+
+  /** A catalogue theme's name and description in the cards' language, where the catalogue has them. */
+  _themeName(theme) {
+    return theme?.translations?.[language]?.name ?? theme?.name ?? "";
+  }
+
+  _themeDescription(theme) {
+    return theme?.translations?.[language]?.description ?? theme?.description ?? "";
+  }
+
+  /** An error the integration gave, in the user's language from its key, or as it came. */
+  _say(problem) {
+    if (!problem) return "";
+    if (typeof problem === "string") return problem;
+    const said = problem.key && this._hass?.localize?.(`component.unfr0zen.exceptions.${problem.key}.message`, problem.placeholders ?? {});
+    return said || problem.text || "";
+  }
+
+  /** The error a rejected call carries: its text, and its key when the integration gave one. */
+  static _problem(err) {
+    return { text: err?.message ?? String(err), key: err?.translation_key, placeholders: err?.translation_placeholders };
+  }
+
+  /** A theme progress report's error. */
+  static _progressProblem(p) {
+    return p?.error ? { text: p.error, key: p.error_key, placeholders: p.error_placeholders } : null;
+  }
+
+  _iconButton(op, id, icon, label, disabled, kind = "") {
+    return `<button class="icon-button${kind ? ` ${kind}` : ""}" data-op="${op}" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(label)}"
+      title="${escapeHtml(label)}" ${disabled ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
+  }
+
+  _textButton(op, label, primary = false, disabled = false) {
+    return `<button class="text-button${primary ? " primary" : ""}" data-op="${op}" ${disabled ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+  }
+
+  /** The line under the title: what is happening, or nothing. */
+  _status(v) {
+    if (!this._state) return { text: t("entity_not_found", { entity: this._config.entity }), error: true };
+    if (v.offline) return { text: t("unavailable") };
+    const p = v.attr.theme_progress ?? {};
+    if (v.busy && THEME_BUSY[p.state]) {
+      const percent = p.state === "receiving" && p.size > 0 ? Math.round((100 * p.offset) / p.size) : null;
+      const doing = t(`themes_${THEME_BUSY[p.state]}_name`, { name: this._label(v.inv, p.id) });
+      return { text: `${doing}${percent === null ? "" : ` · ${percent}%`}`, percent };
+    }
+    if (v.busy) return { text: t("themes_working") };
+    if (v.pending) return { text: t("themes_interrupted"), error: true };
+    if (v.inv && !this._admin) return { text: t("themes_admin") };
+    return null;
+  }
+
+  _cardHtml() {
+    const v = this._view();
+    const status = this._status(v);
+    const p = v.attr.theme_progress ?? {};
+    const error = this._say(this._error ?? (!v.busy && p.state === "error" ? Unfr0zenThemesCard._progressProblem(p) : null));
+    const failure = v.inv?.last_failure;
+    const name = this._config.name ?? t("themes_title");
+    return `
+      <div class="tile">
+        <div class="names"><div class="name">${escapeHtml(name)}</div>
+          ${status ? `<div class="state${status.error ? " error" : ""}" role="status">${escapeHtml(status.text)}</div>` : ""}
+          ${status?.percent != null ? `<div class="bar"><span style="width:${status.percent}%"></span></div>` : ""}
+        </div>
+        ${v.busy && this._admin && ["downloading", "receiving"].includes(p.state)
+          ? this._iconButton("cancel", "", "mdi:close-circle-outline", t("themes_cancel_install"), v.offline) : ""}
+        ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", t("themes_marketplace"), v.offline, "filled") : ""}
+      </div>
+      ${v.pending && !v.busy ? `<div class="notice"><span>${escapeHtml(t("themes_unfinished", { name: this._label(v.inv, p.id) }))}</span>
+        ${v.attr.theme_can_cancel ? this._textButton("cancel", t("themes_cancel"), false, v.offline || !this._admin) : ""}
+        ${this._textButton("retry", t("themes_retry"), true, v.offline || !this._admin)}</div>` : ""}
+      ${error && error !== this._dismissed ? `<div class="notice error" role="alert"><span>${escapeHtml(error)}</span>
+        ${this._iconButton("dismiss", error, "mdi:close", t("themes_dismiss"), false)}</div>` : ""}
+      ${failure ? `<div class="notice error"><span>${escapeHtml(t("themes_failed", { name: this._label(v.inv, failure.id) }))}${
+        THEME_RECOVERY[failure.action] ? ` · ${escapeHtml(t(`themes_${THEME_RECOVERY[failure.action]}`))}` : ""}</span></div>` : ""}
+      ${this._state ? `<div class="list" role="list">${v.inv ? this._installed(v) : this._options(v)}</div>` : ""}`;
+  }
+
+  _installed(v) {
+    const { inv, locked } = v;
+    const deletable = inv.themes.some(theme => theme.source !== "bundled");
+    return inv.themes.map(theme => {
+      const active = theme.id === inv.active;
+      const version = this._installedVersion(theme);
+      const release = theme.source === "managed" && this._catalog?.themes?.some(item => item.id === theme.id);
+      return `<div class="row${active ? " active" : ""}" role="listitem">
+        <button class="pick" data-op="activate" data-id="${escapeHtml(theme.id)}" aria-pressed="${active}" ${locked || active ? "disabled" : ""}>
+          <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
+          <span class="label">${escapeHtml(this._installedLabel(theme))}</span>
+          ${version ? `<span class="version">${escapeHtml(version)}</span>` : ""}
+        </button>
+        ${release ? this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: this._installedLabel(theme) }), false) : ""}
+        ${theme.source !== "bundled"
+          ? this._iconButton("remove", theme.id, "mdi:delete-outline", active ? t("themes_delete_active") : t("themes_delete", { name: this._installedLabel(theme) }), locked || active)
+          : deletable ? '<span class="icon-button spacer"></span>' : ""}
+      </div>`;
+    }).join("");
+  }
+
+  /** An installed theme's version: its own, or, where it was installed under
+   * a digest-named version, the marketplace's for the same package. */
+  _installedVersion(theme) {
+    if (themeVersion(theme.version) || theme.source !== "managed") return themeVersion(theme.version);
+    const release = this._catalog?.themes?.find(item => item.id === theme.id && item.url?.slice(-64) === theme.sha256);
+    return themeVersion(release?.version);
+  }
+
+  /** Firmware without theme deployment: its themes, picked through the select. */
+  _options(v) {
+    const current = this._last?.option;
+    return (v.attr.options ?? []).map(option => {
+      const active = option === current;
+      return `<div class="row${active ? " active" : ""}" role="listitem">
+        <button class="pick" data-option="${escapeHtml(option)}" aria-pressed="${active}" ${v.offline || active ? "disabled" : ""}>
+          <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
+          <span class="label">${escapeHtml(option === "Stock" ? t("themes_stock") : option)}</span>
+        </button></div>`;
+    }).join("");
+  }
+
+  /** The marketplace's head, built once as it opens so typing keeps the search's focus. */
+  _marketShell() {
+    return `
+      <div class="panel-head">
+        ${this._iconButton("close", "", "mdi:close", t("close"), false)}
+        <span class="panel-title" id="themes-market-title">${escapeHtml(t("themes_marketplace"))}</span>
+        ${this._iconButton("refresh", "", "mdi:refresh", t("themes_refresh"), false)}
+      </div>
+      <label class="search"><ha-icon icon="mdi:magnify"></ha-icon>
+        <input type="search" placeholder="${escapeHtml(t("themes_search"))}" aria-label="${escapeHtml(t("themes_search"))}" autocomplete="off"></label>
+      <div class="market"></div>`;
+  }
+
+  _actionSizers() {
+    return ["themes_install", "themes_update"]
+      .map((key) => `<span class="text-button primary sizer" aria-hidden="true">${escapeHtml(t(key))}</span>`)
+      .join("") + `<span class="tag sizer" aria-hidden="true"><ha-icon icon="mdi:check"></ha-icon>${escapeHtml(t("themes_installed"))}</span>`;
+  }
+
+  /** What the marketplace offers for a theme: install, update, its progress, or that it is installed. */
+  _marketAction(v, theme) {
+    const p = v.attr.theme_progress ?? {};
+    const installed = v.inv?.themes.find(item => item.id === theme.id);
+    // The package, not the version string, tells an update: a release that
+    // only renamed its version is the same package.
+    const update = installed?.source === "managed" && installed.sha256 !== theme.url?.slice(-64);
+    if (v.busy && p.id === theme.id && THEME_BUSY[p.state]) {
+      const percent = p.state === "receiving" && p.size > 0 ? ` ${Math.round((100 * p.offset) / p.size)}%` : "";
+      return `<span class="tag">${escapeHtml(t(`themes_${THEME_BUSY[p.state]}`))}${percent}</span>`;
+    }
+    if (installed && !update) return `<span class="tag"><ha-icon icon="mdi:check"></ha-icon>${escapeHtml(t("themes_installed"))}</span>`;
+    return `<button class="text-button primary" data-op="install" data-id="${escapeHtml(theme.id)}"
+      ${v.locked ? "disabled" : ""}>${escapeHtml(t(update ? "themes_update" : "themes_install"))}</button>`;
+  }
+
+  /** A theme's author or contributor: a name, linked to their page, and their email. */
+  _person(person) {
+    if (typeof person === "string") return escapeHtml(person);
+    const name = escapeHtml(person?.name);
+    const page = /^https:\/\/[^\s]+$/.test(person?.url ?? "")
+      ? `<a href="${escapeHtml(person.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
+    const email = /^[^@\s<>]+@[^@\s<>]+$/.test(person?.email ?? "")
+      ? ` · <a href="mailto:${escapeHtml(person.email)}">${escapeHtml(person.email)}</a>` : "";
+    return page + email;
+  }
+
+  /** A failed download or transfer of a marketplace theme, for the marketplace to show. */
+  _transferError(v, id) {
+    const p = v.attr.theme_progress ?? {};
+    const error = this._say(Unfr0zenThemesCard._progressProblem(p));
+    if (v.busy || p.state !== "error" || !error || error === this._dismissed) return "";
+    const theme = this._catalog?.themes?.find(item => item.id === p.id && (id === undefined || item.id === id));
+    return theme ? `<div class="notice error" role="alert"><span>${escapeHtml(this._themeName(theme))}: ${escapeHtml(error)}</span></div>` : "";
+  }
+
+  /** One marketplace theme in full: its previews, version, people and license. */
+  _detailsHtml() {
+    const v = this._view();
+    const theme = this._catalog?.themes?.find(item => item.id === this._details);
+    const back = this._detailsFrom === "market"
+      ? this._iconButton("back", "", "mdi:arrow-left", t("back"), false)
+      : this._iconButton("close", "", "mdi:close", t("close"), false);
+    const head = `<div class="panel-head">${back}
+      <span class="panel-title" id="themes-market-title">${escapeHtml(this._themeName(theme) || this._details)}</span></div>`;
+    if (!theme) return `${head}<div class="market"><div class="notice"><span>${escapeHtml(t("themes_gone"))}</span></div></div>`;
+    const shots = [["heating", t("heating")], ["cooling", t("cooling")], ["idle", t("themes_idle")], ["off", t("off")]]
+      .filter(([state]) => theme.previews?.[state])
+      .map(([state, label]) => `<figure><img src="${escapeHtml(theme.previews[state])}" alt="${label}" loading="lazy"
+        referrerpolicy="no-referrer"><figcaption>${label}</figcaption></figure>`).join("");
+    const fact = (term, value) => (value ? `<dt>${term}</dt><dd>${value}</dd>` : "");
+    const contributors = Array.isArray(theme.contributors) ? theme.contributors.map(person => this._person(person)).join("<br>") : "";
+    return `${head}<div class="market">
+      ${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._say(this._marketError))}</span></div>` : ""}
+      ${this._transferError(v, theme.id)}
+      ${shots ? `<div class="shots">${shots}</div>` : ""}
+      ${this._themeDescription(theme) ? `<p class="detail-text">${escapeHtml(this._themeDescription(theme))}</p>` : ""}
+      <dl class="facts">
+        ${fact(t("themes_version"), escapeHtml(themeVersion(theme.version)))}
+        ${fact(t("themes_author"), theme.author ? this._person(theme.author) : "")}
+        ${fact(t("themes_contributors"), contributors)}
+        ${fact(t("themes_license"), escapeHtml(theme.license ?? ""))}
+      </dl>
+      <div class="detail-action">${this._marketAction(v, theme)}</div>
+    </div>`;
+  }
+
+  /** The marketplace's themes that match the search. */
+  _marketHtml() {
+    const v = this._view();
+    const catalog = this._catalog;
+    const query = (this._query ?? "").trim().toLowerCase();
+    const matches = (catalog?.themes ?? []).filter(theme =>
+      !query || [theme.name, theme.description, this._themeName(theme), this._themeDescription(theme), theme.id]
+        .some(text => String(text ?? "").toLowerCase().includes(query)));
+    const items = matches.map(theme => `<div class="item">
+        <img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <div class="about"><div class="label">${escapeHtml(this._themeName(theme))}${
+          themeVersion(theme.version) ? ` <span class="version">${escapeHtml(theme.version)}</span>` : ""}</div>
+          ${this._themeDescription(theme) ? `<div class="description">${escapeHtml(this._themeDescription(theme))}</div>` : ""}</div>
+        ${this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: this._themeName(theme) }), false)}
+        <div class="act">${this._actionSizers()}${this._marketAction(v, theme)}</div></div>`).join("");
+    let body = items;
+    const notice = (text) => `<div class="notice"><span>${escapeHtml(text)}</span></div>`;
+    if (this._loading && !catalog) body = notice(t("themes_loading"));
+    else if (catalog && !catalog.themes?.length) body = notice(t("themes_empty"));
+    else if (catalog && !items) body = notice(t("themes_no_match", { query: this._query.trim() }));
+    return `${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._say(this._marketError))}</span></div>` : ""}
+      ${this._transferError(v)}
+      ${catalog?.warning ? `<div class="notice"><span>${escapeHtml(this._say({ text: catalog.warning, key: catalog.warning_key }))}</span></div>` : ""}
+      ${body}`;
+  }
+
+  _render() {
+    if (!this._config || !this.shadowRoot) return;
+    if (!this.shadowRoot.querySelector("ha-card")) {
+      this.shadowRoot.innerHTML = `<style>${THEME_STYLES}</style><ha-card></ha-card><dialog aria-labelledby="themes-market-title"></dialog>`;
+      this.shadowRoot.addEventListener("click", (event) => this._click(event));
+      this.shadowRoot.addEventListener("input", (event) => {
+        if (!event.target.matches?.(".search input")) return;
+        this._query = event.target.value;
+        this._render();
+      });
+      const dialog = this.shadowRoot.querySelector("dialog");
+      // A click on the dialog itself, outside its content, is on the backdrop.
+      dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+      dialog.addEventListener("close", () => (this._details = null));
+    }
+    // The marketplace names the versions of themes installed under digest-named ones.
+    if (!this._catalog && !this._loading && !this._loadedOnce && this._attributes.theme_inventory && this._admin && this._hass) {
+      this._loadedOnce = true;
+      this._load();
+      return;
+    }
+    // Only a change is written, so the lists keep their scroll and previews.
+    const card = this.shadowRoot.querySelector("ha-card");
+    const html = this._cardHtml();
+    if (html !== this._cardShown) {
+      const scroll = card.querySelector(".list")?.scrollTop ?? 0;
+      card.innerHTML = html;
+      this._cardShown = html;
+      const list = card.querySelector(".list");
+      if (list) list.scrollTop = scroll;
+    }
+    const dialog = this.shadowRoot.querySelector("dialog");
+    if (dialog.open && this._details) {
+      const details = this._detailsHtml();
+      if (details !== this._detailsShown) dialog.innerHTML = this._detailsShown = details;
+      return;
+    }
+    const market = dialog.open && dialog.querySelector(".market");
+    if (market) {
+      const items = this._marketHtml();
+      if (items !== this._marketShown) market.innerHTML = this._marketShown = items;
+    }
+  }
+
+  async _request(op, id = "") {
+    return this._hass.callWS({ type: "unfr0zen/themes", entity_id: this._config.entity, op, theme_id: id });
+  }
+
+  async _load(refresh = false) {
+    this._loading = true;
+    this._marketError = null;
+    this._render();
+    try { this._catalog = await this._request(refresh ? "refresh" : "browse"); }
+    catch (err) { this._marketError = Unfr0zenThemesCard._problem(err); }
+    finally { this._loading = false; this._render(); }
+  }
+
+  _openMarket() {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._query = "";
+    this._details = null;
+    this._marketShown = null;
+    dialog.innerHTML = this._marketShell();
+    if (!dialog.open) dialog.showModal();
+    this._render();
+    if (!this._catalog && !this._loading) this._load();
+  }
+
+  _openDetails(id) {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._detailsFrom = dialog.open && !this._details ? "market" : "card";
+    this._marketScroll = dialog.querySelector(".market")?.scrollTop ?? 0;
+    this._details = id;
+    this._detailsShown = null;
+    if (!dialog.open) dialog.showModal();
+    this._render();
+  }
+
+  /** Back from a theme's details to the marketplace, as it was left. */
+  _backToMarket() {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._details = null;
+    this._marketShown = null;
+    dialog.innerHTML = this._marketShell();
+    dialog.querySelector(".search input").value = this._query ?? "";
+    this._render();
+    dialog.querySelector(".market").scrollTop = this._marketScroll ?? 0;
+  }
+
+  _confirm(op, id) {
+    const label = this._label(this._view().inv, id);
+    const question = { remove: t("themes_delete_question", { name: label }), cancel: t("themes_cancel_question") }[op];
+    return !question || window.confirm(question);
+  }
+
+  async _click(event) {
+    const button = event.target.closest?.("button");
+    if (!button || button.disabled) return;
+    const { op, id, option } = button.dataset;
+    if (option !== undefined) return this._select(option);
+    switch (op) {
+      case "market": return this._openMarket();
+      case "details": return this._openDetails(id);
+      case "back": return this._backToMarket();
+      case "close": return this.shadowRoot.querySelector("dialog")?.close();
+      case "refresh": return this._loading ? undefined : this._load(true);
+      case "dismiss": this._dismissed = id; this._error = null; return this._render();
+      case undefined: return;
+    }
+    if (this._sending || !this._confirm(op, id)) return;
+    this._sending = true;
+    // A new attempt shows its own failure, even one dismissed before.
+    this._dismissed = null;
+    this._error = null;
+    this._marketError = null;
+    this._render();
+    try { await this._request(op, id ?? ""); }
+    catch (err) {
+      const problem = Unfr0zenThemesCard._problem(err);
+      if (op === "install") this._marketError = problem;
+      else this._error = problem;
+    }
+    finally { this._sending = false; this._render(); }
+  }
+
+  async _select(option) {
+    try {
+      await this._hass.callService("select", "select_option", { option }, { entity_id: this._config.entity });
+    } catch (err) {
+      this._error = Unfr0zenThemesCard._problem(err);
+      this._render();
+    }
+  }
+}
+
+customElements.get("unfr0zen-themes-card") || customElements.define("unfr0zen-themes-card", Unfr0zenThemesCard);
 
 pickerEntries();

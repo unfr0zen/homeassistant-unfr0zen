@@ -144,3 +144,83 @@ async def test_matter_picks_a_nest_from_its_devices(hass):
         "Lounge · Matter",
         {"transport": "matter", "device_id": nest.id},
     )
+
+
+def inventory_info(base="custom/02AA01AC", payload=None):
+    if payload is None:
+        payload = {
+            "protocol": 1,
+            "chunk_size": 16384,
+            "active": "stock",
+            "themes": [
+                {"id": "stock", "label": "Stock", "source": "bundled"},
+            ],
+        }
+    return MqttServiceInfo(
+        topic=f"{base}/theme_install/inventory",
+        payload=json.dumps(payload),
+        qos=1,
+        retain=True,
+        subscribed_topic="+/+/theme_install/inventory",
+        timestamp=0,
+    )
+
+
+async def test_theme_inventory_discovers_unit_and_deduplicates_heating_flow(hass, mqtt_mock):
+    mqtt_entry = MockConfigEntry(domain="mqtt")
+    mqtt_entry.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=mqtt_entry.entry_id,
+        identifiers={("mqtt", "nestlocal_02aa01ac")},
+        name="Hall Nest",
+    )
+    info = inventory_info()
+    first = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=info)
+    assert first["step_id"] == "confirm"
+    assert first["description_placeholders"] == {"thermostat": "Hall Nest · MQTT"}
+    schedule = MqttServiceInfo(
+        topic="custom/02AA01AC/heating_times",
+        payload=json.dumps(week()),
+        qos=1,
+        retain=True,
+        subscribed_topic="+/+/heating_times",
+        timestamp=0,
+    )
+    second = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=schedule
+    )
+    assert second["type"] == FlowResultType.ABORT
+    assert second["reason"] == "already_in_progress"
+    configured = await hass.config_entries.flow.async_configure(first["flow_id"], {})
+    assert configured["data"] == {"transport": "nestlocal", "base": "custom/02AA01AC"}
+    assert configured["result"].unique_id == "nestlocal:custom/02AA01AC"
+    duplicate = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=schedule
+    )
+    assert duplicate["reason"] == "already_configured"
+
+
+async def test_theme_discovery_refuses_wrong_protocol(hass, mqtt_mock):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_MQTT},
+        data=inventory_info(payload={"protocol": 2, "chunk_size": 16384, "active": "stock", "themes": []}),
+    )
+    assert result["reason"] == "not_a_schedule"
+
+
+@pytest.mark.parametrize("capability", ["theme_install/inventory", "heating_times"])
+async def test_manual_direct_setup_accepts_either_capability(hass, mqtt_mock, capability):
+    base = "custom_prefix/02AA01AC"
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "nestlocal"})
+    configure = hass.async_create_task(
+        hass.config_entries.flow.async_configure(result["flow_id"], {"base": f" {base}/ "})
+    )
+    payload = inventory_info(base).payload if capability == "theme_install/inventory" else json.dumps(week())
+    while not configure.done():
+        async_fire_mqtt_message(hass, f"{base}/{capability}", payload, retain=True)
+        await asyncio.sleep(0.01)
+    result = await configure
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {"transport": "nestlocal", "base": base}
