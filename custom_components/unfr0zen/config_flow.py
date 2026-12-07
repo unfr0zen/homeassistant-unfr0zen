@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import SelectOptionDict, SelectSelector, SelectSelectorConfig
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
@@ -28,8 +29,11 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import thermostat_device, thermostat_title
+from .device import thermostat_device, thermostat_name, thermostat_title
+from .link import CONF_CONNECTIONS, connection_key, stored
+from .merge import connection_serial, connections, entry_serial
 from .themes import validated_inventory
+from .zha_backend import ZhaBackend
 
 # How long to wait for a retained message when asked to look at a topic.
 RETAINED_TIMEOUT = 5
@@ -38,7 +42,7 @@ RETAINED_TIMEOUT = 5
 class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
     """Adds one unit and its supported controls."""
 
-    VERSION = 1
+    VERSION = 3
 
     def __init__(self) -> None:
         self._base = ""
@@ -60,10 +64,10 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             base = topic.removesuffix("/heating_times")
         else:
             return self.async_abort(reason="not_a_schedule")
-        await self.async_set_unique_id(f"{NESTLOCAL}:{base}")
-        self._abort_if_unique_id_configured()
-        self._base = base
         data = {CONF_TRANSPORT: NESTLOCAL, CONF_BASE: base}
+        await self.async_set_unique_id(connection_serial(self.hass, data))
+        self._abort_if_connected(data)
+        self._base = base
         self.context["title_placeholders"] = {"thermostat": self._title(data)}
         return await self.async_step_confirm()
 
@@ -72,7 +76,7 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         title = self._title(data)
         if user_input is None:
             return self.async_show_form(step_id="confirm", description_placeholders={"thermostat": title})
-        return self.async_create_entry(title=title, data=data)
+        return await self._finish(data, title)
 
     async def async_step_nestlocal(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors = {}
@@ -85,11 +89,11 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 # Claim this exact topic before subscribing: the retained reply
                 # can also start an MQTT discovery flow.
-                await self.async_set_unique_id(f"{NESTLOCAL}:{base}")
-                self._abort_if_unique_id_configured()
+                data = {CONF_TRANSPORT: NESTLOCAL, CONF_BASE: base}
+                await self.async_set_unique_id(connection_serial(self.hass, data))
+                self._abort_if_connected(data)
                 if await _has_capability(self, base):
-                    data = {CONF_TRANSPORT: NESTLOCAL, CONF_BASE: base}
-                    return self.async_create_entry(title=self._title(data), data=data)
+                    return await self._finish(data, self._title(data))
                 await self.async_set_unique_id(None)
                 errors["base"] = "no_schedule"
         return self.async_show_form(
@@ -124,10 +128,9 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             name = user_input[CONF_NAME]
             ieee = self._z2m[name]
-            await self.async_set_unique_id(f"{Z2M}:{ieee}")
-            self._abort_if_unique_id_configured()
             data = {CONF_TRANSPORT: Z2M, CONF_BASE: self._base, CONF_NAME: name, CONF_IEEE: ieee}
-            return self.async_create_entry(title=self._title(data), data=data)
+            # Its serial comes with its first report: the entry joins its unit's then.
+            return await self._finish(data, self._title(data))
         labels = {
             name: self._title({CONF_TRANSPORT: Z2M, CONF_NAME: name, CONF_IEEE: ieee})
             for name, ieee in sorted(self._z2m.items())
@@ -143,10 +146,10 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             device = devices[user_input[CONF_DEVICE]]
             ieee = next(i for domain, i in device.identifiers if domain == ZHA)
-            await self.async_set_unique_id(f"{ZHA}:{ieee}")
-            self._abort_if_unique_id_configured()
             data = {CONF_TRANSPORT: ZHA, CONF_IEEE: ieee}
-            return self.async_create_entry(title=thermostat_title(data, device), data=data)
+            self._abort_if_connected(data)
+            serial = await ZhaBackend(self.hass, ieee).async_serial()
+            return await self._finish(data, thermostat_title(data, device), serial)
         return self._pick_device(ZHA, devices)
 
     async def async_step_matter(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -155,10 +158,9 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="no_device")
         if user_input is not None:
             device = devices[user_input[CONF_DEVICE]]
-            await self.async_set_unique_id(f"{MATTER}:{device.id}")
-            self._abort_if_unique_id_configured()
             data = {CONF_TRANSPORT: MATTER, CONF_DEVICE: device.id}
-            return self.async_create_entry(title=thermostat_title(data, device), data=data)
+            self._abort_if_connected(data)
+            return await self._finish(data, thermostat_title(data, device))
         return self._pick_device(MATTER, devices)
 
     @callback
@@ -183,6 +185,34 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id=step,
             data_schema=vol.Schema({vol.Required(CONF_DEVICE): SelectSelector(SelectSelectorConfig(options=options))}),
         )
+
+    @callback
+    def _abort_if_connected(self, connection: dict[str, Any]) -> None:
+        """Aborts when an entry already has this connection."""
+        key = connection_key(connection)
+        for entry in self._async_current_entries(include_ignore=False):
+            if any(connection_key(c) == key for c in connections(entry)):
+                raise AbortFlow("already_configured")
+
+    async def _finish(self, connection: dict[str, Any], title: str, serial: str | None = None) -> ConfigFlowResult:
+        """Adds the connection to the entry of its unit, or makes the unit's
+        entry: keyed by its serial, or by the connection until a Zigbee unit
+        reports its serial."""
+        self._abort_if_connected(connection)
+        serial = (serial or connection_serial(self.hass, connection) or "").upper() or None
+        if serial:
+            for entry in self._async_current_entries(include_ignore=False):
+                if entry.unique_id == serial or entry_serial(self.hass, entry) == serial:
+                    self.hass.config_entries.async_update_entry(
+                        entry, data={**entry.data, CONF_CONNECTIONS: [*stored(entry), dict(connection)]}
+                    )
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                    return self.async_abort(reason="already_configured")
+        await self.async_set_unique_id(serial or connection_key(connection), raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        # Titled with the unit's name, which its devices are named after.
+        name = thermostat_name(connection, thermostat_device(self.hass, connection))
+        return self.async_create_entry(title=name, data={CONF_CONNECTIONS: [dict(connection)]})
 
     def _title(self, data: dict) -> str:
         return thermostat_title(data, thermostat_device(self.hass, data))

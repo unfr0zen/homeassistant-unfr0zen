@@ -24,6 +24,7 @@ async def test_live_supply_uses_only_advertised_modes(hass):
     backend = Mock()
     backend._node.return_value = client, SimpleNamespace(node_id=80)
     entry = SimpleNamespace(
+        data={},
         unique_id="preview",
         runtime_data=SimpleNamespace(
             device=SimpleNamespace(id="nest", name_by_user=None, name="Nest", identifiers={("matter", "nest")}),
@@ -58,6 +59,7 @@ async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass, cap
     backend = Mock()
     backend._node.return_value = client, SimpleNamespace(node_id=80)
     entry = SimpleNamespace(
+        data={},
         unique_id="preview",
         runtime_data=SimpleNamespace(
             device=SimpleNamespace(id="nest", name_by_user=None, name="Nest", identifiers={("matter", "nest")}),

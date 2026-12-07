@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.unfr0zen.const import DOMAIN
 from custom_components.unfr0zen.mqtt_backend import Z2mHotWater
 
-from .conftest import hot_water, week
+from .conftest import hot_water, only, week
 
 DEVICE = "zigbee2mqtt/Hallway"
 IEEE = "0x00124b0012345678"
@@ -64,7 +64,7 @@ async def setup(hass, mqtt_mock, listed, state):
 async def test_reads_and_writes_hot_water_times(hass, mqtt_mock, hass_ws_client):
     state = {"heating_times": week(), "hot_water_times": hot_water(mon=[("06:00", "08:00")])}
     entry, sent = await setup(hass, mqtt_mock, devices("64513"), state)
-    assert entry.runtime_data.hot_water.data.days[0][0].on == 360
+    assert only(entry).runtime_data.hot_water.data.days[0][0].on == 360
     assert (f"{DEVICE}/get", {"hot_water_times": ""}) in sent
 
     client = await hass_ws_client(hass)
@@ -82,12 +82,12 @@ async def test_reads_and_writes_hot_water_times(hass, mqtt_mock, hass_ws_client)
     )
     assert (await client.receive_json())["success"]
     assert (f"{DEVICE}/set", {"hot_water_times": {"sat": [{"on": "09:00", "off": "10:00"}]}}) in sent
-    assert entry.runtime_data.hot_water.data.days[5][0].off == 600
+    assert only(entry).runtime_data.hot_water.data.days[5][0].off == 600
 
 
 async def test_no_calendar_without_the_hot_water_cluster(hass, mqtt_mock):
     entry, sent = await setup(hass, mqtt_mock, devices(), {"heating_times": week()})
-    assert entry.runtime_data.hot_water is None
+    assert only(entry).runtime_data.hot_water is None
     assert hass.states.get(ENTITY) is None
     assert hass.states.get("calendar.hallway_heating_schedule") is not None
     assert all("hot_water_times" not in payload for _, payload in sent)
@@ -108,6 +108,6 @@ async def test_heating_comes_up_when_the_hot_water_does_not(hass, mqtt_mock):
     # A converter that lists the cluster but answers no hot_water_times.
     with patch("custom_components.unfr0zen.mqtt_backend.READ_TIMEOUT", 0.05):
         entry, _ = await setup(hass, mqtt_mock, devices("64513"), {"heating_times": week()})
-    assert entry.runtime_data.hot_water is None
+    assert only(entry).runtime_data.hot_water is None
     assert hass.states.get(ENTITY) is None
     assert hass.states.get("calendar.hallway_heating_schedule") is not None

@@ -28,6 +28,8 @@ THERMOSTAT = 0x0201
 # to 0x0006 Sunday, "06:00-08:00,17:00-20:00"; on endpoint 1 only with hot water.
 HOT_WATER = 0xFC01
 NEST_LABS = 0x10D6
+# Basic's SerialNumber: the serial MQTT and Matter report.
+SERIAL_NUMBER = 0x000D
 CHAR_STRING = 0x42
 
 
@@ -51,6 +53,18 @@ class ZhaBackend(Backend):
             return self._device().device.endpoints[ENDPOINT].in_clusters[cluster_id]
         except (ImportError, KeyError, AttributeError, ValueError) as err:
             raise error("zha_no_cluster", cluster=f"0x{cluster_id:04X}", ieee=self.ieee, error=repr(err)) from err
+
+    async def async_serial(self) -> str | None:
+        """The serial in Basic's SerialNumber; None from firmware without it."""
+        from zigpy.zcl.clusters.general import Basic
+
+        try:
+            found, _ = await self._cluster(Basic.cluster_id).read_attributes([SERIAL_NUMBER], allow_cache=False)
+        except Exception:
+            # Firmware without it, or ZHA not ready: no serial.
+            return None
+        value = found.get(SERIAL_NUMBER)
+        return value if isinstance(value, str) and value else None
 
     async def async_wake_screen(self) -> None:
         from zigpy.zcl.clusters.general import Identify

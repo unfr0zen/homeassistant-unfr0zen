@@ -159,5 +159,22 @@
   "themes_config_entity": "Temavelger",
   "picker_themes_name": "unfr0zen-temaer",
   "picker_themes_description": "Installerer og administrerer temaer for startskjermen",
-  "themes_stock": "Original"
+  "themes_stock": "Original",
+  "panel_overview": "Oversikt",
+  "panel_thermostats": "Termostater",
+  "panel_empty": "Ingen termostater ennå. Legg til en under Innstillinger → Enheter og tjenester.",
+  "panel_area": "Område",
+  "panel_serial": "Serienummer",
+  "panel_firmware": "Fastvare",
+  "panel_update_available": "Oppdatering tilgjengelig",
+  "panel_connections": "Tilkoblinger",
+  "panel_in_use": "I bruk",
+  "panel_available": "Tilgjengelig",
+  "panel_open_device": "Åpne {protocol}-enheten",
+  "panel_about": "Om",
+  "panel_load_failed": "Kunne ikke laste inn termostatene: {error}",
+  "panel_menu": "Meny",
+  "panel_rename": "Gi nytt navn",
+  "panel_name": "Navn",
+  "panel_themes": "Temaer"
 }

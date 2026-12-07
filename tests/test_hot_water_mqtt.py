@@ -17,7 +17,7 @@ from custom_components.unfr0zen.const import DOMAIN
 from custom_components.unfr0zen.hotwater import from_json
 from custom_components.unfr0zen.mqtt_backend import NestlocalHotWater
 
-from .conftest import hot_water, week
+from .conftest import hot_water, only, week
 
 BASE = "nestlocal/02AA01AC"
 ENTITY = "calendar.nest_thermostat_hot_water_schedule"
@@ -29,7 +29,10 @@ async def setup(hass, retained):
     """Sets the entry up while the broker holds `retained` (topic: payload)."""
     await hass.config.async_set_time_zone("Europe/London")
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     task = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
@@ -201,7 +204,7 @@ async def test_the_calendar_goes_when_hot_water_does(hass, calendar):
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.hot_water is None
+    assert only(entry).runtime_data.hot_water is None
 
 
 async def test_between_periods_the_calendar_turns_on_at_the_next(hass, calendar, freezer):

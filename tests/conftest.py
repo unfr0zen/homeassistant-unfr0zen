@@ -49,3 +49,11 @@ def hot_water(**days):
     """A hot_water_times object: every day empty but those given."""
     names = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     return {"days": {n: [{"on": a, "off": b} for a, b in days.get(n, [])] for n in names}}
+
+
+def only(entry):
+    """An entry's one connection, which holds what was the entry's runtime."""
+    from custom_components.unfr0zen.link import links
+
+    (item,) = links(entry)
+    return item

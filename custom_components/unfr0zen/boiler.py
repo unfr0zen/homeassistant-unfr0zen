@@ -11,6 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_TRANSPORT, DOMAIN, MATTER
+from .link import entity_prefix, link
 
 CLUSTER = 0xFFF1FC00
 PREFIX = f"64/{CLUSTER}/"
@@ -94,7 +95,7 @@ def mode_path(endpoint, attribute=3):
 
 
 async def setup_boiler(hass, entry, add, entity_class, platform):
-    if entry.data[CONF_TRANSPORT] != MATTER:
+    if link(entry)[CONF_TRANSPORT] != MATTER:
         return
     runtime = entry.runtime_data
     if runtime.boiler is None:
@@ -158,7 +159,7 @@ class BoilerEntity(CoordinatorEntity):
         super().__init__(coordinator)
         attr, key, name, _, unit, device_class, category = metric
         self.path = PREFIX + str(attr)
-        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_opentherm_{key}"
+        self._attr_unique_id = f"{entity_prefix(entry)}_opentherm_{key}"
         self._attr_name = name
         self._attr_entity_category = EntityCategory(category) if category else None
         self._attr_device_class = device_class or None

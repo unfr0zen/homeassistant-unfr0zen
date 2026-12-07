@@ -25,5 +25,6 @@ TEMP_STEP = 0.5
 
 # What the cards load, served from the integration.
 # The cards and their locales, served from frontend/.
-FRONTEND_URL = "/unfr0zen"
+# Not /unfr0zen: that is the sidebar panel.
+FRONTEND_URL = "/unfr0zen_static"
 CARDS_URL = f"{FRONTEND_URL}/unfr0zen-cards.js"

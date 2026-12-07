@@ -9,9 +9,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import ScheduleConfigEntry
 from .boiler import BoilerSetpoint, setup_boiler
 from .display import DisplayEntity, add_display_entities
+from .link import per_link
 
 
-async def async_setup_entry(
+async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     add_display_entities(entry, async_add_entities, "number", DisplayNumber)
@@ -58,3 +59,6 @@ class BoilerTarget(BoilerSetpoint, NumberEntity):
 
     async def async_set_native_value(self, value):
         await self.async_write_target(value)
+
+
+async_setup_entry = per_link(_setup_connection)

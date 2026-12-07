@@ -18,6 +18,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 
 from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
+from .link import entity_prefix, link
 
 # ZHA identifies these standard Analog Output and Binary Output clusters by endpoint.
 ZHA_OUTPUTS = {
@@ -52,7 +53,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, logging.getLogger(__name__), name="Thermostat display", config_entry=entry)
         self.data = {}
         self.entry = entry
-        self.transport = entry.data[CONF_TRANSPORT]
+        self.transport = link(entry)[CONF_TRANSPORT]
         self.online = True
         self.sources: dict[str, str] = {}
         self._reported: dict[str, Any] = {}
@@ -64,9 +65,9 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_start(self) -> None:
         if self.transport in (NESTLOCAL, Z2M):
-            base = self.entry.data[CONF_BASE]
+            base = link(self.entry)[CONF_BASE]
             direct = self.transport == NESTLOCAL
-            self.topic = base if direct else f"{base}/{self.entry.data[CONF_NAME]}"
+            self.topic = base if direct else f"{base}/{link(self.entry)[CONF_NAME]}"
             state = f"{base}/state" if direct else self.topic
             self.entry.async_on_unload(await mqtt.async_subscribe(self.hass, state, self._received))
             self.entry.async_on_unload(
@@ -161,7 +162,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         @callback
         def bind(event: Event | None = None) -> None:
             nonlocal unsubscribe
-            source = thermostat_device(self.hass, self.entry.data)
+            source = thermostat_device(self.hass, link(self.entry))
             entities = er.async_entries_for_device(er.async_get(self.hass), source.id) if source else ()
             sources = {}
             for entity in entities:
@@ -175,7 +176,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                     matches = name == label or name.endswith(f"({label})")
                     if self.transport == ZHA and key in ZHA_OUTPUTS:
                         ep, cluster = ZHA_OUTPUTS[key]
-                        matches = matches or entity.unique_id == f"{self.entry.data[CONF_IEEE]}-{ep}-{cluster}"
+                        matches = matches or entity.unique_id == f"{link(self.entry)[CONF_IEEE]}-{ep}-{cluster}"
                     if matches:
                         sources[key] = entity.entity_id
             if sources == self.sources:
@@ -234,7 +235,7 @@ class DisplayEntity(CoordinatorEntity[DisplaySettings]):
         super().__init__(entry.runtime_data.display)
         self.key = key
         self._attr_translation_key = key
-        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}-{key}"
+        self._attr_unique_id = f"{entity_prefix(entry)}-{key}"
         self.device_entry = entry.runtime_data.device
 
     @property

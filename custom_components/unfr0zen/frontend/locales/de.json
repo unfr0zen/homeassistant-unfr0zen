@@ -159,5 +159,22 @@
   "themes_config_entity": "Design-Auswahl",
   "picker_themes_name": "unfr0zen Designs",
   "picker_themes_description": "Installiert und verwaltet Startbildschirm-Designs",
-  "themes_stock": "Original"
+  "themes_stock": "Original",
+  "panel_overview": "Übersicht",
+  "panel_thermostats": "Thermostate",
+  "panel_empty": "Noch keine Thermostate. Füge eines unter Einstellungen → Geräte & Dienste hinzu.",
+  "panel_area": "Bereich",
+  "panel_serial": "Seriennummer",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Update verfügbar",
+  "panel_connections": "Verbindungen",
+  "panel_in_use": "In Verwendung",
+  "panel_available": "Verfügbar",
+  "panel_open_device": "{protocol}-Gerät öffnen",
+  "panel_about": "Info",
+  "panel_load_failed": "Die Thermostate konnten nicht geladen werden: {error}",
+  "panel_menu": "Menü",
+  "panel_rename": "Umbenennen",
+  "panel_name": "Name",
+  "panel_themes": "Designs"
 }

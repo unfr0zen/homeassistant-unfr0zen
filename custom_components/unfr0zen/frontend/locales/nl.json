@@ -159,5 +159,22 @@
   "themes_config_entity": "Themakeuze",
   "picker_themes_name": "unfr0zen-thema's",
   "picker_themes_description": "Installeert en beheert thema's voor het startscherm",
-  "themes_stock": "Origineel"
+  "themes_stock": "Origineel",
+  "panel_overview": "Overzicht",
+  "panel_thermostats": "Thermostaten",
+  "panel_empty": "Nog geen thermostaten. Voeg er een toe via Instellingen → Apparaten & diensten.",
+  "panel_area": "Ruimte",
+  "panel_serial": "Serienummer",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Update beschikbaar",
+  "panel_connections": "Verbindingen",
+  "panel_in_use": "In gebruik",
+  "panel_available": "Beschikbaar",
+  "panel_open_device": "{protocol}-apparaat openen",
+  "panel_about": "Info",
+  "panel_load_failed": "De thermostaten konden niet worden geladen: {error}",
+  "panel_menu": "Menu",
+  "panel_rename": "Naam wijzigen",
+  "panel_name": "Naam",
+  "panel_themes": "Thema's"
 }

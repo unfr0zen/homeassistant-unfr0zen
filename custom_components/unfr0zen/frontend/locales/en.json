@@ -159,5 +159,22 @@
   "themes_config_entity": "Theme selector",
   "picker_themes_name": "unfr0zen themes",
   "picker_themes_description": "Install and manage home screen themes",
-  "themes_stock": "Stock"
+  "themes_stock": "Stock",
+  "panel_overview": "Overview",
+  "panel_thermostats": "Thermostats",
+  "panel_empty": "No thermostats yet. Add one in Settings → Devices & services.",
+  "panel_area": "Area",
+  "panel_serial": "Serial number",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Update available",
+  "panel_connections": "Connections",
+  "panel_in_use": "In use",
+  "panel_available": "Available",
+  "panel_open_device": "Open the {protocol} device",
+  "panel_about": "About",
+  "panel_load_failed": "The thermostats could not be loaded: {error}",
+  "panel_menu": "Menu",
+  "panel_rename": "Rename",
+  "panel_name": "Name",
+  "panel_themes": "Themes"
 }

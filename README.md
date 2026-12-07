@@ -43,7 +43,9 @@ and its screen and firmware, over whichever way Home Assistant reaches it.
 - **Hot water schedule**, on a unit with hot water control (Heat Link), as its own calendar of on periods.
 - **Temperature lock**, as a lock entity and a card: lock the Nest with a PIN, keeping its setpoint in a range or at one
   temperature, and unlock it again.
-- **Every transport unfr0zen speaks:** MQTT, Zigbee2MQTT, ZHA and Matter.
+- **Every transport unfr0zen speaks:** MQTT, Zigbee2MQTT, ZHA and Matter. A Nest reached over several is one entry,
+  with a device per transport.
+- **A sidebar panel** listing every Nest, with its connections, overview, schedules and themes in one place.
 - **Found on its own** when the Nest publishes over MQTT.
 - **On the Nest's own device**, beside its climate and sensors; nothing in the cloud.
 - **In 13 languages**, following the one you use Home Assistant in.
@@ -86,7 +88,26 @@ Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by
 schedule or a compatible theme inventory. Both capabilities use the same entry; calendars appear when schedules
 are available.
 
-Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
+Each Nest is one entry, however many transports reach it, with one device per transport under it, named after the Nest
+and the transport, such as **Hallway · Matter**. Every transport keeps working with its own entities. Adding the same
+Nest over another transport adds it to the Nest's entry; a Zigbee Nest joins once it reports its serial (unfr0zen
+firmware with the Zigbee serial). Entries made by earlier versions, one per transport, become one: their devices and
+entities move to the Nest's entry keeping their ids, and only the emptied entries go. Renaming the Nest in the sidebar
+panel renames the entry and its devices. The panel shows each Nest over its preferred transport: the first that
+reaches it in this order, MQTT, Matter, Zigbee2MQTT, ZHA.
+
+Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
+
+## Sidebar panel
+
+**unfr0zen** in the sidebar lists every Nest, with an icon for its mode, lit while it heats or cools, and its room
+temperature. For the Nest picked:
+
+- the icons beside its name are its connections, the preferred one highlighted; each opens that connection's device;
+- the pencil renames it, as its device in Home Assistant (administrators);
+- **Overview** shows its area, serial number, firmware and connections, Home Assistant's thermostat card and the lock;
+- **Heating** and **Hot water** show the schedule cards; **Themes** shows the installed themes beside the marketplace,
+  on firmware with themes.
 
 ## Using the calendars
 
@@ -176,13 +197,15 @@ Add the **unfr0zen themes** dashboard card and choose the thermostat's home scre
 
 ```yaml
 type: custom:unfr0zen-themes-card
-entity: select.nest_thermostat_home_screen_theme
+entity: select.nest_thermostat_mqtt_home_screen_theme
 ```
 
-<picture>
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
     <img src="docs/images/themes-card-light.png" alt="Installed themes with their versions, the active one checked, delete buttons and the marketplace button" width="400">
-</picture>
+  </picture>
+</p>
 
 With compatible firmware over MQTT, Zigbee2MQTT, ZHA or Matter, the card lists the installed themes with the active one checked; tap a theme
 to activate it. The storefront button opens the theme marketplace, which loads the published
@@ -298,7 +321,7 @@ A Nest running unfr0zen firmware v0.6.2 or later locks with no Nest account. The
 
 ```yaml
 type: custom:unfr0zen-lock-card
-entity: lock.nest_thermostat_temperature_lock
+entity: lock.nest_thermostat_mqtt_temperature_lock
 ```
 
 **Lock** asks for the PIN the Nest will take, then the range its setpoint stays in, or one temperature, the dial
@@ -334,7 +357,7 @@ range (`low`, and `high`, left out for one temperature), then locks; `lock.unloc
 ```yaml
 action: unfr0zen.lock_temperature
 target:
-  entity_id: lock.nest_thermostat_temperature_lock
+  entity_id: lock.nest_thermostat_mqtt_temperature_lock
 data:
   code: "0421"
   low: 19

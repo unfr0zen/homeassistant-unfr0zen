@@ -13,11 +13,11 @@ views:
             active: binary_sensor.preview_water_active
             boost: select.preview_boost
           - type: custom:unfr0zen-lock-card
-            entity: lock.nest_thermostat_temperature_lock
+            entity: lock.nest_thermostat_mqtt_temperature_lock
             name: Living Room Thermostat
             climate: climate.preview
           - type: custom:unfr0zen-themes-card
-            entity: select.nest_thermostat_home_screen_theme
+            entity: select.nest_thermostat_mqtt_home_screen_theme
           - type: calendar
             entities: [calendar.nest_thermostat_heating_schedule]
             initial_view: listWeek

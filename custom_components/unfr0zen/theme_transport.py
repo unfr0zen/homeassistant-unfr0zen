@@ -17,6 +17,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, NESTLOCAL
 from .errors import error
+from .link import link
 
 ZIGBEE_THEME_CLUSTER = "64516"
 INVENTORY_KEY = "theme_install_inventory"
@@ -41,9 +42,9 @@ class MqttThemeTransport:
     def __init__(self, hass: HomeAssistant, entry) -> None:
         self.hass = hass
         self.entry = entry
-        self.direct = entry.data[CONF_TRANSPORT] == NESTLOCAL
-        self.base = entry.data[CONF_BASE]
-        self.topic = self.base if self.direct else f"{self.base}/{entry.data[CONF_NAME]}"
+        self.direct = link(entry)[CONF_TRANSPORT] == NESTLOCAL
+        self.base = link(entry)[CONF_BASE]
+        self.topic = self.base if self.direct else f"{self.base}/{link(entry)[CONF_NAME]}"
         self.timeout = None if self.direct else 60
         self.chunk_limit = 16384 if self.direct else 512
         self.online = True
@@ -110,7 +111,9 @@ class MqttThemeTransport:
             self._capability(True)
         if INVENTORY_KEY in payload:
             if isinstance(payload[INVENTORY_KEY], dict) and payload[INVENTORY_KEY].get("protocol") == 1:
-                self.supported = True
+                # As the bridge's device list does, whichever comes first: the
+                # unit is asked for its inventory once it is known to have one.
+                self._capability(True)
             self.inventory(payload[INVENTORY_KEY])
         status = payload.get(STATUS_KEY)
         if (
@@ -130,7 +133,7 @@ class MqttThemeTransport:
         if not isinstance(devices, list):
             return
         for device in devices:
-            if not isinstance(device, dict) or device.get("ieee_address") != self.entry.data[CONF_IEEE]:
+            if not isinstance(device, dict) or device.get("ieee_address") != link(self.entry)[CONF_IEEE]:
                 continue
             endpoint = (device.get("endpoints") or {}).get("1") or {}
             clusters = (endpoint.get("clusters") or {}).get("input") or []
