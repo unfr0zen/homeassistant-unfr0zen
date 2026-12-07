@@ -2414,11 +2414,6 @@ customElements.get("unfr0zen-heating-card") || customElements.define("unfr0zen-h
 customElements.get("unfr0zen-hot-water-card") || customElements.define("unfr0zen-hot-water-card", Unfr0zenHotWaterCard);
 customElements.get("unfr0zen-lock-card") || customElements.define("unfr0zen-lock-card", Unfr0zenLockCard);
 
-// Digest-suffixed versions stay exact for comparison; only their labels are shortened.
-function themeVersion(version) {
-  return String(version).replace(/\+([a-f0-9]{8})[a-f0-9]{24}$/, "+$1…");
-}
-
 const THEME_STYLES = `
   :host {
     --u0-accent: var(--primary-color, #03a9f4);
@@ -2454,7 +2449,6 @@ const THEME_STYLES = `
   .active .pick ha-icon { color: var(--u0-accent); }
   .active .pick { cursor: default; }
   .label { flex: 1; min-width: 0; }
-  .version { color: var(--u0-muted); font-size: 0.8rem; flex: none; }
   .pick:not(:disabled):hover, .icon-button:not(:disabled):hover { background: var(--u0-control); }
   .icon-button {
     border: 0; background: transparent; color: var(--u0-text); width: 36px; height: 36px; border-radius: 50%; flex: none;
@@ -2635,7 +2629,6 @@ class Unfr0zenThemesCard extends HTMLElement {
         <button class="pick" data-op="activate" data-id="${escapeHtml(theme.id)}" aria-pressed="${active}" ${locked || active ? "disabled" : ""}>
           <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
           <span class="label">${escapeHtml(theme.label)}</span>
-          ${theme.version ? `<span class="version">${escapeHtml(themeVersion(theme.version))}</span>` : ""}
         </button>
         ${rollback ? this._iconButton("rollback", theme.id, "mdi:history", `Roll back ${theme.label}`, locked) : ""}
         ${theme.source !== "bundled"
@@ -2690,7 +2683,7 @@ class Unfr0zenThemesCard extends HTMLElement {
         action = `<span class="tag"><ha-icon icon="mdi:check"></ha-icon>Installed</span>`;
       } else {
         action = `<button class="text-button primary" data-op="install" data-id="${escapeHtml(theme.id)}"
-          title="${escapeHtml(themeVersion(theme.version))}" ${v.locked ? "disabled" : ""}>${update ? "Update" : "Install"}</button>`;
+          ${v.locked ? "disabled" : ""}>${update ? "Update" : "Install"}</button>`;
       }
       return `<div class="item"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <div class="about"><div class="label">${escapeHtml(theme.name)}</div>

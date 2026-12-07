@@ -136,13 +136,13 @@ test("without admin rights nothing can be changed and the market is hidden", () 
   assert.match(html(), /Administrator access/);
 });
 
-test("digest-suffixed versions are shortened only for display", () => {
+test("versions are compared for updates but never shown", () => {
   const current = "1.0.0+12345678" + "a".repeat(24);
-  const offeredVersion = "1.0.0+12345678" + "b".repeat(24);
   const { c, html, market } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], version: current }] } });
-  assert.ok(html().includes("1.0.0+12345678…"));
-  assert.ok(!html().includes(current));
-  c._catalog = { themes: [{ ...offered, version: offeredVersion }] };
-  assert.ok(market().includes("1.0.0+12345678…"));
+  assert.ok(!html().includes("1.0.0"));
+  c._catalog = { themes: [{ ...offered, version: "1.0.0+12345678" + "b".repeat(24) }] };
+  assert.ok(!market().includes("1.0.0"));
   assert.match(market(), /data-op="install"[^]*Update/);
+  c._catalog = { themes: [{ ...offered, version: current }] };
+  assert.match(market(), /Installed/);
 });
