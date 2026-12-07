@@ -23,25 +23,26 @@ MANIFEST = {
     "schema": 1,
     "api": 1,
     "id": "paper",
-    "version": "1.0.0",
+    "version": f"1.0.0+{SHA256[:32]}",
     "size": len(PACKAGE),
     "sha256": SHA256,
     "unpacked_size": 100,
 }
-URL = "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/1.0.0/"
-LEGACY_URL = "https://github.com/unfr0zen/themes/releases/download/v0.2.0/"
+URL = themes.BLOB_ROOT + SHA256
+PREVIEW_ROOT = themes.CATALOG_ROOT + "previews/paper/"
+TOKEN = "anonymous-token"
 TEST_KEY = Ed25519PrivateKey.generate()
 SIGNED = json.dumps(MANIFEST).encode()
 ITEM = {
     "id": "paper",
     "name": "Paper",
-    "version": "1.0.0",
+    "version": MANIFEST["version"],
     "author": "Will",
     "description": "Paper dial",
     "license": "MIT",
-    "url": URL + "theme.tar.gz",
-    "preview": URL + "heating.png",
-    "previews": {state: URL + f"{state}.png" for state in themes.PREVIEWS},
+    "url": URL,
+    "preview": PREVIEW_ROOT + "heating.png",
+    "previews": {state: PREVIEW_ROOT + f"{state}.png" for state in themes.PREVIEWS},
     "manifest": base64.b64encode(SIGNED).decode(),
     "signature": base64.b64encode(TEST_KEY.sign(SIGNED)).decode(),
 }
@@ -398,18 +399,19 @@ async def test_cancel_already_committed_job_requires_matching_package(hass, mqtt
 @pytest.mark.parametrize(
     "url",
     [
-        URL + "heating.png",  # A preview cannot be used as a package.
-        URL + "theme.tar.gz?other=1",
-        URL + "theme.tar.gz#fragment",
-        URL.replace("/paper/", "/other/") + "theme.tar.gz",
-        URL.replace("/1.0.0/", "/2.0.0/") + "theme.tar.gz",
-        URL.replace("/main/", "/dev/") + "theme.tar.gz",
-        URL.replace("/paper/", "/paper/../paper/") + "theme.tar.gz",
-        URL.replace("/paper/", "/%70aper/") + "theme.tar.gz",
-        URL.replace("https://", "http://") + "theme.tar.gz",
-        URL.replace("raw.githubusercontent.com", "raw.githubusercontent.com.example.org") + "theme.tar.gz",
-        URL.replace("raw.githubusercontent.com", "raw.githubusercontent.com@other.example") + "theme.tar.gz",
-        LEGACY_URL + "paper-1.0.0.tar.gz",  # New catalogue cannot depend on releases.
+        PREVIEW_ROOT + "heating.png",
+        URL + "?other=1",
+        URL + "#fragment",
+        themes.BLOB_ROOT + "0" * 64,  # URL must match the signed digest.
+        URL.replace("/themes/", "/other/"),
+        URL.replace("/blobs/", "/manifests/"),
+        URL.replace("sha256:", "sha256%3A"),
+        URL.replace("https://", "http://"),
+        URL.replace("ghcr.io", "ghcr.io.example.org"),
+        URL.replace("ghcr.io", "ghcr.io@other.example"),
+        URL.replace("ghcr.io", "ghcr.io:443"),
+        "https://github.com/unfr0zen/themes/releases/download/v0.2.0/paper-1.0.0.tar.gz",
+        "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/1.0.0/theme.tar.gz",
     ],
 )
 def test_live_catalogue_rejects_wrong_package_paths(url):
@@ -419,13 +421,21 @@ def test_live_catalogue_rejects_wrong_package_paths(url):
 
 def test_live_catalogue_validates_every_preview():
     assert validate_catalog({"schema": 1, "themes": [ITEM]}) == [ITEM]
+    suffix = f"?v={SHA256[:32]}"
+    versioned = ITEM | {
+        "preview": ITEM["preview"] + suffix,
+        "previews": {state: url + suffix for state, url in ITEM["previews"].items()},
+    }
+    assert validate_catalog({"schema": 1, "themes": [versioned]}) == [versioned]
     with pytest.raises(ValueError, match="Invalid theme preview URL"):
-        validate_catalog({"schema": 1, "themes": [ITEM | {"preview": URL + "theme.tar.gz"}]})
+        validate_catalog({"schema": 1, "themes": [ITEM | {"preview": ITEM["preview"] + "?v=" + "0" * 32}]})
+    with pytest.raises(ValueError, match="Invalid theme preview URL"):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"preview": PREVIEW_ROOT + "theme.tar.gz"}]})
     with pytest.raises(ValueError, match="Invalid theme preview URLs"):
         validate_catalog(
             {
                 "schema": 1,
-                "themes": [ITEM | {"previews": ITEM["previews"] | {"off": URL + "heating.png"}}],
+                "themes": [ITEM | {"previews": ITEM["previews"] | {"off": PREVIEW_ROOT + "heating.png"}}],
             }
         )
     with pytest.raises(ValueError, match="Invalid theme preview URLs"):
@@ -437,34 +447,103 @@ def test_live_catalogue_validates_every_preview():
         )
 
 
-async def test_saved_release_catalogue_and_pending_manifest_remain_valid(hass):
-    cached = {k: v for k, v in ITEM.items() if k != "previews"} | {
-        "url": LEGACY_URL + "paper-1.0.0.tar.gz",
-        "preview": LEGACY_URL + "paper-1.0.0.png",
-    }
-    # Stored installation jobs can still be verified and replayed.
-    assert themes.manifest_for(cached) == MANIFEST
-    catalog = ThemeCatalog(hass)
-    await catalog.store.async_save([cached])
-    with patch.object(themes, "download", side_effect=TimeoutError):
-        result = await ThemeCatalog(hass).get()
-    assert result["themes"] == [cached]
-    assert "cached" in result["warning"]
-    with patch.object(themes, "download", return_value=CATALOG_BYTES) as fetch:
-        assert (await ThemeCatalog(hass).get())["themes"] == [ITEM]
-    fetch.assert_awaited_once_with(hass, CATALOG, themes.MAX_CATALOG)
-
-
-async def test_raw_catalogue_cannot_redirect_outside_the_requested_asset(hass, aioclient_mock):
+async def test_pages_catalogue_is_anonymous_and_cannot_redirect_to_other_origins(hass, aioclient_mock):
     aioclient_mock.get(CATALOG, status=302, headers={"Location": "https://example.com/index.json"})
     with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
         await themes.download(hass, CATALOG, themes.MAX_CATALOG)
     assert len(aioclient_mock.mock_calls) == 1
+    assert not aioclient_mock.mock_calls[0][3]
 
 
-async def test_legacy_release_assets_can_redirect_to_signed_github_cdn(hass, aioclient_mock):
-    asset = LEGACY_URL + "paper-1.0.0.tar.gz"
-    cdn = "https://release-assets.githubusercontent.com/package?token=test"
-    aioclient_mock.get(asset, status=302, headers={"Location": cdn})
-    aioclient_mock.get(cdn, content=PACKAGE)
-    assert await themes.download(hass, asset, len(PACKAGE)) == PACKAGE
+async def test_ghcr_token_and_blob_download_strip_auth_on_cdn(hass, aioclient_mock):
+    cdn = f"https://{themes.CONTAINER_CDN}/ghcr1/blobs/sha256:{SHA256}?sig=temporary"
+    final = cdn.replace("/ghcr1/", "/ghcr2/")
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, status=307, headers={"Location": cdn})
+    aioclient_mock.get(cdn, status=307, headers={"Location": final})
+    aioclient_mock.get(final, content=PACKAGE)
+    assert await themes.download(hass, URL, len(PACKAGE)) == PACKAGE
+    calls = aioclient_mock.mock_calls
+    assert [str(call[1]) for call in calls] == [themes.REGISTRY_TOKEN, URL, cdn, final]
+    assert not calls[0][3]
+    assert calls[1][3] == {"Authorization": f"Bearer {TOKEN}"}
+    assert not calls[2][3] and not calls[3][3]
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://example.com/package",
+        "http://pkg-containers.githubusercontent.com/package",
+        "https://pkg-containers.githubusercontent.com.example.com/package",
+        "https://pkg-containers.githubusercontent.com:443/package",
+        "https://pkg-containers.githubusercontent.com@other.example/package",
+        themes.BLOB_ROOT + "0" * 64,
+        themes.REGISTRY_TOKEN,
+    ],
+)
+async def test_registry_redirect_never_sends_token_to_other_endpoint(hass, aioclient_mock, location):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, status=307, headers={"Location": location})
+    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+        await themes.download(hass, URL, len(PACKAGE))
+    assert len(aioclient_mock.mock_calls) == 2
+
+
+async def test_token_request_rejects_redirect_without_following(hass, aioclient_mock):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, status=302, headers={"Location": "https://example.com/token"})
+    with pytest.raises(HomeAssistantError, match="token request failed"):
+        await themes.download(hass, URL, len(PACKAGE))
+    assert len(aioclient_mock.mock_calls) == 1
+
+
+@pytest.mark.parametrize(
+    "payload", [{"token": "bad\r\nheader"}, {"token": "x" * themes.MAX_TOKEN}, {"error": "denied"}]
+)
+async def test_token_response_invalid_or_too_large_never_fetches_blob(hass, aioclient_mock, payload):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json=payload)
+    with pytest.raises(HomeAssistantError):
+        await themes.download(hass, URL, len(PACKAGE))
+    assert len(aioclient_mock.mock_calls) == 1
+
+
+async def test_download_http_error_does_not_disclose_signed_cdn_url(hass, aioclient_mock):
+    cdn = f"https://{themes.CONTAINER_CDN}/ghcr1/blobs/sha256:{SHA256}?sig=temporary"
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, status=307, headers={"Location": cdn})
+    aioclient_mock.get(cdn, status=403)
+    with pytest.raises(HomeAssistantError, match=r"^Theme download failed \(HTTP 403\)$") as result:
+        await themes.download(hass, URL, len(PACKAGE))
+    assert TOKEN not in str(result.value) and "temporary" not in str(result.value)
+
+
+async def test_pages_catalogue_does_not_request_registry_token(hass, aioclient_mock):
+    aioclient_mock.get(CATALOG, content=CATALOG_BYTES)
+    assert await themes.download(hass, CATALOG, themes.MAX_CATALOG) == CATALOG_BYTES
+    assert len(aioclient_mock.mock_calls) == 1
+    assert not aioclient_mock.mock_calls[0][3]
+
+
+async def test_ghcr_blob_can_be_served_directly(hass, aioclient_mock):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, content=PACKAGE)
+    assert await themes.download(hass, URL, len(PACKAGE)) == PACKAGE
+    assert aioclient_mock.mock_calls[1][3] == {"Authorization": f"Bearer {TOKEN}"}
+
+
+async def test_cdn_cannot_redirect_elsewhere_and_never_receives_bearer(hass, aioclient_mock):
+    cdn = f"https://{themes.CONTAINER_CDN}/ghcr1/blobs/sha256:{SHA256}?sig=temporary"
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, status=307, headers={"Location": cdn})
+    aioclient_mock.get(cdn, status=307, headers={"Location": "https://example.com/package"})
+    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+        await themes.download(hass, URL, len(PACKAGE))
+    assert len(aioclient_mock.mock_calls) == 3
+    assert not aioclient_mock.mock_calls[2][3]
+
+
+async def test_token_timeout_is_actionable_without_blob_request(hass, aioclient_mock):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, exc=TimeoutError)
+    with pytest.raises(HomeAssistantError, match="Theme HTTP request timed out"):
+        await themes.download(hass, URL, len(PACKAGE))
+    assert len(aioclient_mock.mock_calls) == 1

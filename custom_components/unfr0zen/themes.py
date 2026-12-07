@@ -23,81 +23,96 @@ import voluptuous as vol
 
 from .const import DOMAIN
 
-CATALOG_ROOT = "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/"
+CATALOG_ROOT = "https://unfr0zen.github.io/themes/"
 CATALOG = CATALOG_ROOT + "index.json"
+BLOB_ROOT = "https://ghcr.io/v2/unfr0zen/themes/blobs/sha256:"
+REGISTRY_TOKEN = "https://ghcr.io/token?service=ghcr.io&scope=repository:unfr0zen/themes:pull"
+# GitHub documents this exact host for downloading container packages.
+CONTAINER_CDN = "pkg-containers.githubusercontent.com"
 PREVIEWS = ("heating", "cooling", "off", "idle")
 RELEASE_PUBLIC_KEY = "tafbl84PBQkYj86ryemniYIYidLZC3acTWoh7SwoB7Q="
 MAX_CATALOG = 1024 * 1024
 MAX_PACKAGE = 16 * 1024 * 1024
 MAX_UNPACKED = 32 * 1024 * 1024
+MAX_TOKEN = 16 * 1024
 TIMEOUT = 15
 
 
-def release_url(url: str) -> bool:
-    """The old immutable release assets may still be in a saved catalogue or job."""
-    match = re.fullmatch(
-        r"https://github\.com/unfr0zen/themes/releases/download/([a-zA-Z0-9._+-]+)/([a-zA-Z0-9._+-]+)", url
-    )
-    return match is not None and all(part not in (".", "..") for part in match.groups())
+def preview_url(url: str, theme_id: str, state: str, digest: str) -> bool:
+    path = f"{CATALOG_ROOT}previews/{theme_id}/{state}.png"
+    return url in (path, f"{path}?v={digest[:32]}")
 
 
-def repository_asset_url(
-    url: str, theme_id: str | None = None, version: str | None = None, filename: str | None = None
-) -> bool:
-    """Only exact versioned asset paths in the published catalogue."""
-    match = re.fullmatch(
-        re.escape(CATALOG_ROOT) + r"([a-zA-Z0-9_-]{1,64})/([a-zA-Z0-9.\-_+]{1,64})/"
-        r"(theme\.tar\.gz|heating\.png|cooling\.png|off\.png|idle\.png)",
-        url,
-    )
-    if match is None or match[2] in (".", ".."):
-        return False
-    return all(
-        expected is None or actual == expected
-        for actual, expected in zip(match.groups(), (theme_id, version, filename), strict=True)
-    )
+async def _read_limited(response, limit: int) -> bytes:
+    """Bound downloaded bytes even without a Content-Length."""
+    result = bytearray()
+    async for chunk in response.content.iter_chunked(65536):
+        result.extend(chunk)
+        if len(result) > limit:
+            raise HomeAssistantError("Theme download is too large")
+    return bytes(result)
+
+
+async def _registry_token(session) -> str:
+    # Never follow redirects from the fixed anonymous token endpoint.
+    async with asyncio.timeout(10):
+        async with session.get(REGISTRY_TOKEN, allow_redirects=False) as response:
+            if response.status != 200:
+                raise HomeAssistantError(f"Theme registry token request failed (HTTP {response.status})")
+            try:
+                payload = json.loads(await _read_limited(response, MAX_TOKEN))
+                token = payload["token"]
+            except ValueError, KeyError, TypeError:
+                raise HomeAssistantError("Invalid theme registry token response") from None
+            if not isinstance(token, str) or len(token) > 8192 or not re.fullmatch(r"[a-zA-Z0-9._~+/-]+={0,2}", token):
+                raise HomeAssistantError("Invalid theme registry token response")
+            return token
 
 
 async def download(hass: HomeAssistant, url: str, limit: int) -> bytes:
-    legacy = release_url(url)
-    if not legacy and url != CATALOG and not repository_asset_url(url):
+    blob = re.fullmatch(re.escape(BLOB_ROOT) + r"[a-f0-9]{64}", url) is not None
+    if url != CATALOG and not blob:
         raise HomeAssistantError("Unexpected theme download URL")
     original = url
     session = async_get_clientsession(hass)
-    # Limit response size even when the server doesn't give a Content-Length.
-    async with asyncio.timeout(60):
-        for _ in range(5):
-            async with session.get(url, allow_redirects=False) as response:
-                if response.status in (301, 302, 303, 307, 308):
-                    url = str(response.url.join(response.url.__class__(response.headers["Location"])))
-                    parsed = urlparse(url)
-                    # Raw catalogue files need no cross-origin redirects.
-                    # Cached release assets still redirect to GitHub's signed CDN URLs.
-                    if url != original and not (
-                        legacy
-                        and (
-                            release_url(url)
+    try:
+        async with asyncio.timeout(60):
+            token = await _registry_token(session) if blob else None
+            for _ in range(5):
+                # The bearer belongs only to the exact GHCR blob URL, not the
+                # CDN or even another endpoint on the registry.
+                headers = {"Authorization": f"Bearer {token}"} if blob and url == original else {}
+                async with session.get(url, headers=headers, allow_redirects=False) as response:
+                    if response.status in (301, 302, 303, 307, 308):
+                        try:
+                            redirect = response.url.join(response.url.__class__(response.headers["Location"]))
+                            url = str(redirect)
+                        except KeyError, ValueError:
+                            raise HomeAssistantError("Invalid theme download redirect") from None
+                        if not (
+                            (url == original and redirect.raw_authority == urlparse(original).netloc)
                             or (
-                                parsed.scheme == "https"
-                                and parsed.netloc
-                                in ("release-assets.githubusercontent.com", "objects.githubusercontent.com")
-                                and not parsed.fragment
+                                blob
+                                and redirect.scheme == "https"
+                                and redirect.raw_authority == CONTAINER_CDN
+                                and not redirect.fragment
                             )
-                        )
-                    ):
-                        raise HomeAssistantError("Unexpected theme download redirect")
-                    continue
-                response.raise_for_status()
-                result = bytearray()
-                async for chunk in response.content.iter_chunked(65536):
-                    result.extend(chunk)
-                    if len(result) > limit:
-                        raise HomeAssistantError("Theme download is too large")
-                return bytes(result)
+                        ):
+                            raise HomeAssistantError("Unexpected theme download redirect")
+                        continue
+                    if response.status != 200:
+                        # A CDN URL can contain a signed access query. Do not
+                        # expose it (or bearer tokens) in errors shown in HA.
+                        raise HomeAssistantError(f"Theme download failed (HTTP {response.status})")
+                    return await _read_limited(response, limit)
+    except ClientError as err:
+        raise HomeAssistantError(f"Theme HTTP request failed ({type(err).__name__})") from None
+    except TimeoutError:
+        raise HomeAssistantError("Theme HTTP request timed out") from None
     raise HomeAssistantError("Too many theme download redirects")
 
 
-def manifest_for(item: dict, *, allow_legacy: bool = True) -> dict:
+def manifest_for(item: dict) -> dict:
     raw = base64.b64decode(item["manifest"], validate=True)
     signed = json.loads(raw)
     if (
@@ -118,10 +133,7 @@ def manifest_for(item: dict, *, allow_legacy: bool = True) -> dict:
         or not re.fullmatch(r"[a-f0-9]{64}", signed["sha256"])
         or type(signed["unpacked_size"]) is not int
         or not 0 < signed["unpacked_size"] <= MAX_UNPACKED
-        or not (
-            repository_asset_url(item["url"], signed["id"], signed["version"], "theme.tar.gz")
-            or (allow_legacy and release_url(item["url"]))
-        )
+        or item["url"] != BLOB_ROOT + signed["sha256"]
     ):
         raise ValueError("Invalid theme manifest")
     try:
@@ -133,30 +145,25 @@ def manifest_for(item: dict, *, allow_legacy: bool = True) -> dict:
     return signed
 
 
-def validate_catalog(data: Any, *, allow_legacy: bool = False) -> list[dict]:
+def validate_catalog(data: Any) -> list[dict]:
     if data["schema"] != 1 or not isinstance(data["themes"], list):
         raise ValueError("Unsupported theme catalogue")
     themes = []
     ids = set()
     for item in data["themes"]:
-        manifest_for(item, allow_legacy=allow_legacy)
+        signed = manifest_for(item)
         if item["id"] in ids:
             raise ValueError("Duplicate theme in catalogue")
         for key in ("name", "author", "license", "description", "preview"):
             if not isinstance(item[key], str):
                 raise ValueError("Invalid theme metadata")
-        if not (
-            any(
-                repository_asset_url(item["preview"], item["id"], item["version"], f"{state}.png") for state in PREVIEWS
-            )
-            or (allow_legacy and release_url(item["preview"]))
-        ):
+        if not any(preview_url(item["preview"], item["id"], state, signed["sha256"]) for state in PREVIEWS):
             raise ValueError("Invalid theme preview URL")
         if (previews := item.get("previews")) is not None and (
             not isinstance(previews, dict)
             or set(previews) != set(PREVIEWS)
             or not all(
-                isinstance(url, str) and repository_asset_url(url, item["id"], item["version"], f"{state}.png")
+                isinstance(url, str) and preview_url(url, item["id"], state, signed["sha256"])
                 for state, url in previews.items()
             )
         ):
@@ -213,7 +220,7 @@ class ThemeCatalog:
                 if self.items is None:
                     cached = await self.store.async_load()
                     try:
-                        self.items = validate_catalog({"schema": 1, "themes": cached}, allow_legacy=True)
+                        self.items = validate_catalog({"schema": 1, "themes": cached})
                     except ValueError, KeyError, TypeError:
                         self.items = None
                 self.warning = f"Could not refresh catalogue; showing cached themes: {err}"

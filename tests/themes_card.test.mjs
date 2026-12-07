@@ -29,7 +29,7 @@ function card(attr = {}) {
     user: { is_admin: true },
     callWS: async msg => {
       calls.push(msg);
-      return { themes: [{ id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/2/heating.png" }] };
+      return { themes: [{ id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: "https://unfr0zen.github.io/themes/previews/paper/heating.png" }] };
     },
     callService: async (...args) => calls.push(args),
   };
@@ -52,7 +52,7 @@ test("browse loads catalogue via HA, updates an existing managed theme, targets 
   await press({ tab: "browse" });
   assert.equal(calls[0].op, "browse");
   assert.match(c.shadowRoot.innerHTML, /data-op="install"[^]*Update/);
-  assert.ok(c.shadowRoot.innerHTML.includes('src="https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/2/heating.png"'));
+  assert.ok(c.shadowRoot.innerHTML.includes('src="https://unfr0zen.github.io/themes/previews/paper/heating.png"'));
   await press({ op: "install", id: "paper" });
   assert.deepEqual(calls[1], { type: "unfr0zen/themes", entity_id: "select.nest_theme", op: "install", theme_id: "paper" });
 });
@@ -96,4 +96,21 @@ test("a migrated, locally edited dial keeps its label and is not replaced by its
   c._render();
   assert.match(c.shadowRoot.innerHTML, /My edited Paper dial.*Active/);
   assert.match(c.shadowRoot.innerHTML, /data-op="activate" data-id="stock"\s+disabled/);
+});
+
+
+test("digest-suffixed versions are shortened only for display", () => {
+  const current = "1.0.0+12345678" + "a".repeat(24);
+  const offered = "1.0.0+12345678" + "b".repeat(24);
+  const { c } = card({ theme_inventory: { ...inventory, themes: [
+    themes[0], { ...themes[1], version: current },
+  ] } });
+  assert.ok(c.shadowRoot.innerHTML.includes("1.0.0+12345678…"));
+  assert.ok(!c.shadowRoot.innerHTML.includes(current));
+  c._catalog = { themes: [{ id: "paper", name: "Paper", version: offered, author: "A", license: "MIT",
+    description: "Dial", preview: "https://unfr0zen.github.io/themes/previews/paper/heating.png" }] };
+  c._tab = "browse";
+  c._render();
+  assert.ok(c.shadowRoot.innerHTML.includes("1.0.0+12345678…"));
+  assert.match(c.shadowRoot.innerHTML, /data-op="install"[^]*Update/);
 });

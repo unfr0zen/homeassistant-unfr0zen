@@ -185,7 +185,9 @@ entity: select.nest_thermostat_home_screen_theme
 </picture>
 
 With compatible direct MQTT firmware, **Installed** lists bundled, local and managed themes and which theme is active.
-**Browse** loads the published theme catalogue. Download and installation run in Home Assistant, not the browser.
+**Browse** loads the published [theme catalogue](https://unfr0zen.github.io/themes/) from GitHub Pages. Home Assistant
+downloads signed packages anonymously from GitHub Container Registry (GHCR) using their content digests rather than
+mutable tags. No GitHub account or token configuration is needed. Installation runs in Home Assistant, not the browser.
 Home Assistant and the thermostat verify the Ed25519-signed manifest and check the package's size and SHA-256.
 Installation does not activate a theme automatically. Activate it separately from Installed.
 

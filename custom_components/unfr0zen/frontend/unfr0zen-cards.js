@@ -2414,6 +2414,11 @@ customElements.get("unfr0zen-heating-card") || customElements.define("unfr0zen-h
 customElements.get("unfr0zen-hot-water-card") || customElements.define("unfr0zen-hot-water-card", Unfr0zenHotWaterCard);
 customElements.get("unfr0zen-lock-card") || customElements.define("unfr0zen-lock-card", Unfr0zenLockCard);
 
+// Digest-suffixed versions stay exact for comparison; only their labels are shortened.
+function themeVersion(version) {
+  return String(version).replace(/\+([a-f0-9]{8})[a-f0-9]{24}$/, "+$1…");
+}
+
 const THEME_STYLES = `
   :host { display: block; color: var(--primary-text-color); }
   ha-card { padding: 20px; }
@@ -2556,7 +2561,7 @@ class Unfr0zenThemesCard extends HTMLElement {
       const managed = theme.source === "managed";
       return `<div class="theme"><div class="preview"><ha-icon icon="mdi:clock-outline"></ha-icon></div>
         <div class="details"><div class="name">${escapeHtml(theme.label)} ${active ? '<span class="badge">· Active</span>' : ""}</div>
-          <div class="meta">${escapeHtml(theme.source)}${theme.version ? ` · v${escapeHtml(theme.version)}` : ""}</div>
+          <div class="meta">${escapeHtml(theme.source)}${theme.version ? ` · v${escapeHtml(themeVersion(theme.version))}` : ""}</div>
           <div class="actions">
             ${active ? "" : this._button("activate", theme.id, "Activate", disabled, true)}
             ${managed && theme.can_rollback !== false ? this._button("rollback", theme.id, "Rollback", disabled) : ""}
@@ -2579,7 +2584,7 @@ class Unfr0zenThemesCard extends HTMLElement {
         const label = installed ? (update ? "Update" : "Installed") : "Install";
         return `<div class="theme"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
           <div class="details"><div class="name">${escapeHtml(theme.name)}</div>
-            <div class="meta">v${escapeHtml(theme.version)} · ${escapeHtml(theme.author)} · ${escapeHtml(theme.license)}</div>
+            <div class="meta">v${escapeHtml(themeVersion(theme.version))} · ${escapeHtml(theme.author)} · ${escapeHtml(theme.license)}</div>
             <div class="hint">${escapeHtml(theme.description)}</div>
             ${protectedCopy
               ? `<div class="hint">${installed.source === "local" ? "Local copy preserved" : "Bundled copy preserved"} · ${escapeHtml(installed.label)}</div>`
