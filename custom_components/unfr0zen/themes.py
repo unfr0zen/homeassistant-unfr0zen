@@ -32,15 +32,16 @@ CONTAINER_CDN = "pkg-containers.githubusercontent.com"
 PREVIEWS = ("heating", "cooling", "off", "idle")
 RELEASE_PUBLIC_KEY = "tafbl84PBQkYj86ryemniYIYidLZC3acTWoh7SwoB7Q="
 MAX_CATALOG = 1024 * 1024
+MAX_MANIFEST = 4096
 MAX_PACKAGE = 16 * 1024 * 1024
 MAX_UNPACKED = 32 * 1024 * 1024
 MAX_TOKEN = 16 * 1024
 TIMEOUT = 15
 
 
-def preview_url(url: str, theme_id: str, state: str, digest: str) -> bool:
+def preview_url(url: Any, theme_id: str, state: str, digest: str) -> bool:
     path = f"{CATALOG_ROOT}previews/{theme_id}/{state}.png"
-    return url in (path, f"{path}?v={digest[:32]}")
+    return isinstance(url, str) and url in (path, f"{path}?v={digest[:32]}")
 
 
 async def _read_limited(response, limit: int) -> bytes:
@@ -112,41 +113,66 @@ async def download(hass: HomeAssistant, url: str, limit: int) -> bytes:
     raise HomeAssistantError("Too many theme download redirects")
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return fields
+
+
 def manifest_for(item: dict) -> dict:
-    raw = base64.b64decode(item["manifest"], validate=True)
-    signed = json.loads(raw)
+    if not isinstance(item, dict):
+        raise ValueError("Invalid theme catalogue entry")
+    encoded = item.get("manifest")
+    if not isinstance(encoded, str) or len(encoded) > ((MAX_MANIFEST + 2) // 3) * 4:
+        raise ValueError("Invalid theme manifest")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > MAX_MANIFEST:
+            raise ValueError("Manifest is too large")
+        signed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
+    except ValueError, RecursionError:
+        raise ValueError("Invalid theme manifest") from None
     if (
-        len(raw) > 4096
-        or not isinstance(signed, dict)
+        not isinstance(signed, dict)
         or set(signed) != {"schema", "api", "id", "version", "size", "sha256", "unpacked_size"}
-        or len(base64.b64decode(item["signature"], validate=True)) != 64
         or type(signed["schema"]) is not int
         or signed["schema"] != 1
         or type(signed["api"]) is not int
         or signed["api"] != 1
+        or not isinstance(signed["id"], str)
         or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", signed["id"])
-        or signed["id"] != item["id"]
-        or signed["version"] != item["version"]
+        or signed["id"] != item.get("id")
+        or not isinstance(signed["version"], str)
+        or signed["version"] != item.get("version")
         or not re.fullmatch(r"[a-zA-Z0-9.\-_+]{1,64}", signed["version"])
         or type(signed["size"]) is not int
         or not 0 < signed["size"] <= MAX_PACKAGE
+        or not isinstance(signed["sha256"], str)
         or not re.fullmatch(r"[a-f0-9]{64}", signed["sha256"])
         or type(signed["unpacked_size"]) is not int
         or not 0 < signed["unpacked_size"] <= MAX_UNPACKED
-        or item["url"] != BLOB_ROOT + signed["sha256"]
+        or item.get("url") != BLOB_ROOT + signed["sha256"]
     ):
         raise ValueError("Invalid theme manifest")
+    encoded_signature = item.get("signature")
+    if not isinstance(encoded_signature, str) or len(encoded_signature) != 88:
+        raise ValueError("Invalid theme signature")
     try:
-        Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY)).verify(
-            base64.b64decode(item["signature"], validate=True), raw
-        )
-    except InvalidSignature as err:
-        raise ValueError("Invalid theme signature") from err
+        signature = base64.b64decode(encoded_signature, validate=True)
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY)).verify(signature, raw)
+    except ValueError, InvalidSignature:
+        raise ValueError("Invalid theme signature") from None
     return signed
 
 
 def validate_catalog(data: Any) -> list[dict]:
-    if data["schema"] != 1 or not isinstance(data["themes"], list):
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schema")) is not int
+        or data["schema"] != 1
+        or not isinstance(data.get("themes"), list)
+    ):
         raise ValueError("Unsupported theme catalogue")
     themes = []
     ids = set()
@@ -154,18 +180,17 @@ def validate_catalog(data: Any) -> list[dict]:
         signed = manifest_for(item)
         if item["id"] in ids:
             raise ValueError("Duplicate theme in catalogue")
-        for key in ("name", "author", "license", "description", "preview"):
-            if not isinstance(item[key], str):
+        for key, limit in (("name", 64), ("author", 120), ("license", 128), ("description", 512)):
+            if not isinstance(item.get(key), str) or not 0 < len(item[key]) <= limit:
                 raise ValueError("Invalid theme metadata")
-        if not any(preview_url(item["preview"], item["id"], state, signed["sha256"]) for state in PREVIEWS):
+        if not preview_url(item.get("preview"), item["id"], "heating", signed["sha256"]):
             raise ValueError("Invalid theme preview URL")
-        if (previews := item.get("previews")) is not None and (
+        previews = item.get("previews")
+        if (
             not isinstance(previews, dict)
             or set(previews) != set(PREVIEWS)
-            or not all(
-                isinstance(url, str) and preview_url(url, item["id"], state, signed["sha256"])
-                for state, url in previews.items()
-            )
+            or not all(preview_url(url, item["id"], state, signed["sha256"]) for state, url in previews.items())
+            or item["preview"] != previews["heating"]
         ):
             raise ValueError("Invalid theme preview URLs")
         ids.add(item["id"])
@@ -212,18 +237,32 @@ class ThemeCatalog:
             if self.items is not None and not refresh:
                 return {"themes": self.items, "warning": self.warning}
             try:
-                self.items = validate_catalog(json.loads(await download(self.hass, CATALOG, MAX_CATALOG)))
+                self.items = validate_catalog(
+                    json.loads(
+                        (await download(self.hass, CATALOG, MAX_CATALOG)).decode("utf-8"),
+                        object_pairs_hook=_unique_fields,
+                    )
+                )
                 await self.store.async_save(self.items)
                 self.warning = None
                 return {"themes": self.items}
-            except (ClientError, TimeoutError, ValueError, KeyError, TypeError, HomeAssistantError) as err:
+            except (
+                ClientError,
+                TimeoutError,
+                ValueError,
+                KeyError,
+                TypeError,
+                RecursionError,
+                HomeAssistantError,
+            ) as err:
                 if self.items is None:
                     cached = await self.store.async_load()
                     try:
                         self.items = validate_catalog({"schema": 1, "themes": cached})
                     except ValueError, KeyError, TypeError:
                         self.items = None
-                self.warning = f"Could not refresh catalogue; showing cached themes: {err}"
+                fallback = "showing cached themes" if self.items is not None else "no verified cached catalogue"
+                self.warning = f"Could not refresh catalogue; {fallback}: {err}"
                 return {"themes": self.items or [], "warning": self.warning}
 
 
@@ -414,7 +453,7 @@ class ThemeManager:
         signed = manifest_for(item)
         package = base64.b64decode(pending["package"], validate=True)
         if len(package) != signed["size"] or hashlib.sha256(package).hexdigest() != signed["sha256"]:
-            raise HomeAssistantError("Cached package does not match its manifest")
+            raise HomeAssistantError("Cached package does not match its manifest. Cancel and reinstall.")
         self.job = pending["job"]
         self._progress(state="receiving", id=item["id"], offset=0, size=len(package))
         status = await self._request("begin", manifest=item["manifest"], signature=item["signature"])

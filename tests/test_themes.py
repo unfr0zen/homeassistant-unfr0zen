@@ -106,7 +106,7 @@ async def test_catalogue_cached_on_failure_and_rejects_untrusted_assets(hass):
         validate_catalog({"schema": 1, "themes": [ITEM | {"signature": base64.b64encode(b"x" * 64).decode()}]})
 
 
-def firmware(hass, mqtt_mock, *, offset=0, fail=False):
+def firmware(hass, mqtt_mock, *, offset=0, fail=False, finish_error=None):
     messages = []
     bytes_received = bytearray(PACKAGE[:offset])
 
@@ -128,7 +128,10 @@ def firmware(hass, mqtt_mock, *, offset=0, fail=False):
                 status["offset"] = len(bytes_received)
         elif request["op"] == "finish":
             assert bytes_received == PACKAGE
-            status |= {"state": "installed", "sha256": SHA256, "id": ITEM["id"]}
+            if finish_error:
+                status = {"job": request["job"], "state": "error", "error": finish_error}
+            else:
+                status |= {"state": "installed", "sha256": SHA256, "id": ITEM["id"]}
         elif request["op"] == "cancel":
             status |= {"state": "cancelled"}
         elif request["op"] in ("activate", "rollback", "remove"):
@@ -547,3 +550,255 @@ async def test_token_timeout_is_actionable_without_blob_request(hass, aioclient_
     with pytest.raises(HomeAssistantError, match="Theme HTTP request timed out"):
         await themes.download(hass, URL, len(PACKAGE))
     assert len(aioclient_mock.mock_calls) == 1
+
+
+def signed_item(raw):
+    """Re-sign malformed bytes to exercise manifest semantics, not only its signature."""
+    return ITEM | {
+        "manifest": base64.b64encode(raw).decode(),
+        "signature": base64.b64encode(TEST_KEY.sign(raw)).decode(),
+    }
+
+
+@pytest.mark.parametrize(
+    "data",
+    [None, [], {}, {"schema": True, "themes": []}, {"schema": 2, "themes": []}, {"schema": 1, "themes": {}}],
+)
+def test_catalogue_requires_schema_and_theme_list(data):
+    with pytest.raises(ValueError, match="Unsupported theme catalogue"):
+        validate_catalog(data)
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        (42, "Invalid theme catalogue entry"),
+        ({k: v for k, v in ITEM.items() if k != "manifest"}, "Invalid theme manifest"),
+        (ITEM | {"manifest": {}}, "Invalid theme manifest"),
+        (ITEM | {"manifest": "not base64!"}, "Invalid theme manifest"),
+        ({k: v for k, v in ITEM.items() if k != "signature"}, "Invalid theme signature"),
+        (ITEM | {"signature": []}, "Invalid theme signature"),
+        (ITEM | {"signature": "!" * 88}, "Invalid theme signature"),
+        (ITEM | {"id": "other"}, "Invalid theme manifest"),
+        ({k: v for k, v in ITEM.items() if k != "preview"}, "Invalid theme preview URL"),
+        (ITEM | {"preview": []}, "Invalid theme preview URL"),
+        (ITEM | {"preview": PREVIEW_ROOT + "cooling.png"}, "Invalid theme preview URL"),
+        ({k: v for k, v in ITEM.items() if k != "previews"}, "Invalid theme preview URLs"),
+        (ITEM | {"previews": None}, "Invalid theme preview URLs"),
+        (ITEM | {"previews": {}}, "Invalid theme preview URLs"),
+        (ITEM | {"previews": ITEM["previews"] | {"extra": PREVIEW_ROOT + "off.png"}}, "Invalid theme preview URLs"),
+        (ITEM | {"previews": ITEM["previews"] | {"off": 1}}, "Invalid theme preview URLs"),
+        (ITEM | {"preview": ITEM["preview"] + f"?v={SHA256[:32]}"}, "Invalid theme preview URLs"),
+        (ITEM | {"name": ""}, "Invalid theme metadata"),
+        (ITEM | {"author": None}, "Invalid theme metadata"),
+        (ITEM | {"description": "x" * 513}, "Invalid theme metadata"),
+    ],
+)
+def test_catalogue_rejects_malformed_entries(entry, message):
+    with pytest.raises(ValueError, match=message):
+        validate_catalog({"schema": 1, "themes": [entry]})
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        {"schema": True},
+        {"api": 2},
+        {"id": 12},
+        {"version": {}},
+        {"size": 0},
+        {"size": True},
+        {"size": 1.5},
+        {"size": themes.MAX_PACKAGE + 1},
+        {"sha256": 1},
+        {"sha256": "A" * 64},
+        {"sha256": "0" * 63},
+        {"unpacked_size": 0},
+        {"unpacked_size": False},
+        {"unpacked_size": themes.MAX_UNPACKED + 1},
+        {"extra": "unknown"},
+    ],
+)
+def test_valid_signature_cannot_make_malformed_manifest_valid(manifest):
+    modified = MANIFEST | manifest
+    item = signed_item(json.dumps(modified).encode()) | {
+        "id": modified["id"],
+        "version": modified["version"],
+        "url": themes.BLOB_ROOT + str(modified["sha256"]),
+    }
+    with pytest.raises(ValueError, match="Invalid theme manifest"):
+        themes.manifest_for(item)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"not JSON",
+        b"[]",
+        b"null",
+        json.dumps({k: v for k, v in MANIFEST.items() if k != "size"}).encode(),
+        json.dumps(MANIFEST).encode("utf-16"),
+        SIGNED[:-1] + b', "size": 1}',
+        b" " * themes.MAX_MANIFEST + SIGNED,
+    ],
+)
+def test_signed_bytes_must_be_exact_utf8_manifest_object(raw):
+    with pytest.raises(ValueError, match="Invalid theme manifest"):
+        themes.manifest_for(signed_item(raw))
+
+
+def test_catalogue_rejects_duplicate_ids():
+    with pytest.raises(ValueError, match="Duplicate theme"):
+        validate_catalog({"schema": 1, "themes": [ITEM, ITEM]})
+
+
+async def test_malformed_catalogue_refresh_keeps_only_last_verified_index(hass):
+    catalog = ThemeCatalog(hass)
+    with patch.object(themes, "download", return_value=CATALOG_BYTES):
+        assert (await catalog.get())["themes"] == [ITEM]
+    # A duplicate JSON key must not silently replace the signed catalogue.
+    malformed = b'{"schema":1,"themes":[],"themes":[' + json.dumps(ITEM).encode() + b"]}"
+    with patch.object(themes, "download", return_value=malformed):
+        result = await catalog.get(refresh=True)
+    assert result["themes"] == [ITEM]
+    assert "Duplicate JSON field" in result["warning"]
+    assert await catalog.store.async_load() == [ITEM]
+
+
+async def test_equal_size_corrupt_download_is_refused_before_mqtt_or_persistence(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = firmware(hass, mqtt_mock)
+    corrupt = bytes([PACKAGE[0] ^ 1]) + PACKAGE[1:]
+    assert len(corrupt) == len(PACKAGE)
+
+    async def download(_hass, url, _limit):
+        return CATALOG_BYTES if url == CATALOG else corrupt
+
+    with patch.object(themes, "download", side_effect=download):
+        await manager.action("install", ITEM["id"], ThemeCatalog(hass))
+        await manager.task
+    assert manager.progress["state"] == "error"
+    assert "does not match" in manager.progress["error"]
+    assert manager.pending is None and await manager.store.async_load() is None
+    assert messages == []
+
+
+async def test_package_download_is_bounded_by_signed_size(hass, aioclient_mock):
+    aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
+    aioclient_mock.get(URL, content=PACKAGE + b"extra")
+    with pytest.raises(HomeAssistantError, match="Theme download is too large"):
+        await themes.download(hass, URL, len(PACKAGE))
+
+
+@pytest.mark.parametrize("resume_offset", [0, len(PACKAGE)])
+async def test_finish_validation_failure_keeps_pending_job_and_can_retry(hass, mqtt_mock, device, resume_offset):
+    _, manager, select_id = device
+    first = firmware(hass, mqtt_mock, finish_error="Theme validation failed")
+
+    async def download(_hass, url, _limit):
+        return CATALOG_BYTES if url == CATALOG else PACKAGE
+
+    with patch.object(themes, "download", side_effect=download):
+        await manager.action("install", ITEM["id"], ThemeCatalog(hass))
+        await manager.task
+    assert first[-1]["op"] == "finish"
+    assert manager.progress["state"] == "error"
+    assert manager.progress["error"] == "Theme validation failed"
+    assert manager.pending == await manager.store.async_load()
+    assert hass.states.get(select_id).attributes["theme_pending"]
+    assert all(request["op"] != "activate" for request in first)
+    replay = firmware(hass, mqtt_mock, offset=resume_offset)
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert {r["job"] for r in first + replay} == {first[0]["job"]}
+    assert replay[0]["op"] == "begin" and replay[-1]["op"] == "finish"
+    assert [r["offset"] for r in replay if r["op"] == "chunk"] == list(range(resume_offset, len(PACKAGE), 8))
+    assert manager.progress["state"] == "installed"
+    assert manager.pending is None and await manager.store.async_load() is None
+
+
+async def test_corrupt_persisted_package_cannot_be_sent_on_retry(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = firmware(hass, mqtt_mock)
+    corrupted = bytes([PACKAGE[0] ^ 1]) + PACKAGE[1:]
+    pending = {
+        "job": "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b",
+        "item": ITEM,
+        "package": base64.b64encode(corrupted).decode(),
+    }
+    await manager.store.async_save(pending)
+    manager.pending = pending
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert manager.progress["state"] == "error"
+    assert "Cancel and reinstall" in manager.progress["error"]
+    assert messages == []
+    assert manager.pending == await manager.store.async_load()
+    await manager.action("cancel", "", ThemeCatalog(hass))
+    await manager.task
+    assert messages == [{"op": "cancel", "job": pending["job"]}]
+    assert manager.pending is None
+
+
+async def test_lost_finish_ack_replays_same_job_and_accepts_committed_receipt(hass, mqtt_mock, device):
+    _, manager, _ = device
+    job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
+    pending = {"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()}
+    await manager.store.async_save(pending)
+    manager.pending = pending
+    requests = []
+
+    async def committed_without_ack(topic, payload, *args, **kwargs):
+        if topic != f"{BASE}/set/theme_install":
+            return
+        request = json.loads(payload)
+        requests.append(request)
+        if request["op"] == "begin":
+            async_fire_mqtt_message(
+                hass,
+                f"{BASE}/theme_install/status",
+                json.dumps({"job": job, "state": "receiving", "offset": len(PACKAGE)}),
+            )
+
+    mqtt_mock.async_publish.side_effect = committed_without_ack
+    with patch.object(themes, "TIMEOUT", 0.01):
+        await manager.action("retry", "", ThemeCatalog(hass))
+        await manager.task
+    assert [r["op"] for r in requests] == ["begin", "finish", "finish", "finish"]
+    assert {r["job"] for r in requests} == {job}
+    assert manager.pending == await manager.store.async_load()
+    assert manager.progress["state"] == "error"
+    assert "No response" in manager.progress["error"]
+
+    async def receipt(topic, payload, *args, **kwargs):
+        if topic != f"{BASE}/set/theme_install":
+            return
+        request = json.loads(payload)
+        assert request["op"] == "begin" and request["job"] == job
+        async_fire_mqtt_message(
+            hass,
+            f"{BASE}/theme_install/status",
+            json.dumps({"job": job, "state": "installed", "id": ITEM["id"], "sha256": SHA256}),
+        )
+
+    mqtt_mock.async_publish.side_effect = receipt
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert manager.progress["state"] == "installed"
+    assert manager.pending is None and await manager.store.async_load() is None
+
+
+async def test_unverified_catalogue_never_offers_install_or_sends_mqtt(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = firmware(hass, mqtt_mock)
+    malformed = ITEM | {"preview": None}
+    catalog = ThemeCatalog(hass)
+    with patch.object(themes, "download", return_value=json.dumps({"schema": 1, "themes": [malformed]}).encode()):
+        result = await catalog.get()
+        assert result["themes"] == []
+        assert "no verified cached catalogue" in result["warning"]
+        assert "Invalid theme preview URL" in result["warning"]
+        with pytest.raises(HomeAssistantError, match="Theme is no longer in the catalogue"):
+            await manager.action("install", ITEM["id"], catalog)
+    assert messages == []
+    assert manager.pending is None and await manager.store.async_load() is None
