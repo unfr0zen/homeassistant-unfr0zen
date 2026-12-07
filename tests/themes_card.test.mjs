@@ -217,3 +217,27 @@ test("an incompatible Matter server shows the extension requirement and keeps th
   assert.match(html(), /data-option="Paper"/);
   assert.doesNotMatch(html(), /data-op="market"|data-op="remove"/);
 });
+
+test("a running install can be cancelled from the card, by an admin", () => {
+  const attr = { theme_inventory: inventory, theme_busy: true, theme_progress: { state: "receiving", id: "paper", offset: 1, size: 4 } };
+  assert.match(card(attr).html(), /data-op="cancel"/);
+  assert.doesNotMatch(card(attr, false).html(), /data-op="cancel"/);
+  assert.doesNotMatch(card({ ...attr, theme_progress: { state: "activate", id: "paper" } }).html(), /data-op="cancel"/);
+});
+
+test("a dismissed failure shows again when a new attempt fails the same way", async () => {
+  const { c, html, press } = card({ theme_inventory: inventory, theme_progress: { state: "error", id: "paper", error: "not confirmed" } });
+  c._render = () => {};
+  await press({ op: "dismiss", id: "not confirmed" });
+  assert.doesNotMatch(html(), /not confirmed/);
+  await press({ op: "activate", id: "paper" });
+  assert.match(html(), /not confirmed/);
+});
+
+test("a failed transfer shows in the marketplace and the theme's details", () => {
+  const { c, market } = card({ theme_inventory: inventory, theme_progress: { state: "error", id: "paper", error: "No response" } });
+  c._catalog = { themes: [offered] };
+  assert.match(market(), /Paper: No response/);
+  c._details = "paper";
+  assert.match(c._detailsHtml(), /Paper: No response/);
+});

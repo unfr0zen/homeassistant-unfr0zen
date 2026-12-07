@@ -211,7 +211,7 @@ copies, keep their own labels and show as installed in the marketplace when thei
 the marketplace never offers an install or update over them. Deployment operations require
 a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
 persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
-the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation and removal
+the thermostat advertises its inventory. Cancel stops an installation in progress or an interrupted one; resolve it before starting another. Activation and removal
 also keep the same job ID when retrying an interrupted command.
 The last successfully fetched catalogue is available when the catalogue server cannot be reached.
 

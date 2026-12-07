@@ -17,6 +17,11 @@ async def async_setup_entry(
 
 
 class ThemeSelect(DisplayEntity, SelectEntity):
+    # Progress changes with every chunk; history needs none of it.
+    _unrecorded_attributes = frozenset(
+        {"theme_inventory", "theme_progress", "theme_busy", "theme_pending", "theme_can_cancel"}
+    )
+
     @property
     def extra_state_attributes(self):
         manager = self.coordinator.entry.runtime_data.themes

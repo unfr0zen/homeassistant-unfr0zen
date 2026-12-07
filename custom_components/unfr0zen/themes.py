@@ -3,6 +3,7 @@
 import asyncio
 import base64
 from collections.abc import Callable
+import contextlib
 import hashlib
 import json
 import re
@@ -39,6 +40,9 @@ MAX_PACKAGE = 16 * 1024 * 1024
 MAX_UNPACKED = 32 * 1024 * 1024
 MAX_TOKEN = 16 * 1024
 TIMEOUT = 15
+# How long a request waits out another exchange on the same link, such as an
+# inventory query over Zigbee, before reporting the thermostat busy.
+BUSY_WAIT = 60
 
 
 def preview_url(url: Any, theme_id: str, state: str, digest: str) -> bool:
@@ -321,12 +325,20 @@ class ThemeManager:
         self.inventory: dict = {}
         self.progress: dict = {}
         self.pending: dict | None = None
-        self.store = Store(hass, 1, f"{DOMAIN}.theme_job.{entry.entry_id}", serialize_in_event_loop=False)
+        self.store = self._store(hass, entry)
         self.task: asyncio.Task | None = None
         self.waiter: asyncio.Future | None = None
         self.job: str | None = None
         self.expected: Callable[[dict], bool] = lambda value: True
         self.resumed = False
+
+    @staticmethod
+    def _store(hass: HomeAssistant, entry) -> Store:
+        return Store(hass, 1, f"{DOMAIN}.theme_job.{entry.entry_id}", serialize_in_event_loop=False)
+
+    @classmethod
+    async def async_remove_job(cls, hass: HomeAssistant, entry) -> None:
+        await cls._store(hass, entry).async_remove()
 
     @property
     def busy(self) -> bool:
@@ -380,7 +392,8 @@ class ThemeManager:
     async def _request(self, op: str, **fields) -> dict:
         # MQTT QoS 1 may redeliver; retain the same job and offsets for retries.
         expected_states = {
-            "begin": ("receiving", "installed"),
+            # A job the thermostat abandoned or cancelled answers its begin with cancelled.
+            "begin": ("receiving", "installed", "cancelled"),
             "chunk": ("receiving", "installed"),
             "finish": ("installed",),
             "cancel": ("cancelled", "installed"),
@@ -399,17 +412,25 @@ class ThemeManager:
                 )
             )
         )
-        for _ in range(3):
+        attempts = 0
+        busy_until = self.hass.loop.time() + BUSY_WAIT
+        while attempts < 3:
             self.waiter = self.hass.loop.create_future()
             try:
                 async with asyncio.timeout(self.transport.timeout or TIMEOUT):
                     await self.transport.send({"op": op, "job": self.job, **fields})
                     status = await self.waiter
                 if status.get("state") == "error":
-                    raise DeviceError(str(status.get("error", "Thermostat rejected operation")))
+                    error = str(status.get("error", "Thermostat rejected operation"))
+                    # Jobs are idempotent, so a busy link is waited out and the
+                    # same request sent again.
+                    if error.endswith("busy") and self.hass.loop.time() < busy_until:
+                        await asyncio.sleep(1)
+                        continue
+                    raise DeviceError(error)
                 return status
             except TimeoutError:
-                continue
+                attempts += 1
             finally:
                 self.waiter = None
         raise HomeAssistantError("No response from thermostat. Check its connection and retry.")
@@ -434,6 +455,9 @@ class ThemeManager:
             raise HomeAssistantError(self.error or "Theme deployment is not supported by this thermostat")
         if not self.online:
             raise HomeAssistantError("Thermostat is offline")
+        if op == "cancel" and self.busy and self.progress.get("state") in ("downloading", "receiving"):
+            await self._stop_install()
+            return
         if self.busy:
             raise HomeAssistantError("A theme operation is already running")
         if op in ("retry", "cancel"):
@@ -472,6 +496,17 @@ class ThemeManager:
                 raise HomeAssistantError("Activate another theme before removing this one")
             self._launch(self._start_command(op, theme_id))
 
+    async def _stop_install(self) -> None:
+        """Stops a running download or transfer, then cancels its job on the thermostat."""
+        task = self.task
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        if self.pending:
+            self._launch(self._cancel())
+        else:
+            self._progress(state="cancelled")
+
     async def _install(self, item: dict) -> None:
         signed = manifest_for(item)
         self._progress(state="downloading", id=item["id"])
@@ -499,6 +534,10 @@ class ThemeManager:
         self.job = pending["job"]
         self._progress(state="receiving", id=item["id"], offset=0, size=len(package))
         status = await self._request("begin", manifest=item["manifest"], signature=item["signature"])
+        if status.get("state") == "cancelled":
+            await self._clear()
+            self._progress(state="cancelled", id=item["id"])
+            return
         if status.get("state") != "installed":
             while status.get("state") == "receiving":
                 offset = status.get("offset")

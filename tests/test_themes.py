@@ -1,5 +1,6 @@
 """Direct MQTT theme deployment, including replay of interrupted jobs."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -822,3 +823,77 @@ async def test_unverified_catalogue_never_offers_install_or_sends_mqtt(hass, mqt
             await manager.action("install", ITEM["id"], catalog)
     assert messages == []
     assert manager.pending is None and await manager.store.async_load() is None
+
+
+def scripted(hass, mqtt_mock, replies):
+    """A thermostat answering each request with the next reply for its op (None stays silent)."""
+    messages = []
+
+    async def publish(topic, payload, *args, **kwargs):
+        if topic != f"{BASE}/set/theme_install":
+            return
+        request = json.loads(payload)
+        messages.append(request)
+        reply = replies[request["op"]].pop(0) if replies.get(request["op"]) else None
+        if reply is not None:
+            async_fire_mqtt_message(hass, f"{BASE}/theme_install/status", json.dumps({"job": request["job"]} | reply))
+
+    mqtt_mock.async_publish.side_effect = publish
+    return messages
+
+
+async def test_a_busy_link_is_waited_out_with_the_same_job(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = scripted(
+        hass, mqtt_mock, {"activate": [{"state": "error", "error": "theme installer busy"}, {"state": "active"}]}
+    )
+    with patch.object(themes.asyncio, "sleep", return_value=None):
+        await manager.action("activate", "local", ThemeCatalog(hass))
+        await manager.task
+    assert [m["op"] for m in messages] == ["activate", "activate"]
+    assert messages[0]["job"] == messages[1]["job"]
+    assert manager.progress["state"] == "active"
+
+
+async def test_a_running_transfer_can_be_cancelled(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = scripted(
+        hass, mqtt_mock, {"begin": [{"state": "receiving", "offset": 0}], "cancel": [{"state": "cancelled"}]}
+    )
+
+    async def download(_hass, url, _limit):
+        return CATALOG_BYTES if url == CATALOG else PACKAGE
+
+    with patch.object(themes, "download", side_effect=download):
+        await manager.action("install", "paper", ThemeCatalog(hass))
+        while not any(m["op"] == "chunk" for m in messages):
+            await asyncio.sleep(0)
+        assert manager.busy
+        await manager.action("cancel", "", ThemeCatalog(hass))
+        await manager.task
+    assert messages[-1]["op"] == "cancel"
+    assert messages[-1]["job"] == messages[0]["job"]
+    assert manager.progress["state"] == "cancelled"
+    assert manager.pending is None
+    assert await manager.store.async_load() is None
+
+
+async def test_a_job_the_thermostat_cancelled_is_cleared_on_resume(hass, mqtt_mock, device):
+    _, manager, _ = device
+    job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
+    manager.pending = {"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()}
+    await manager.store.async_save(manager.pending)
+    scripted(hass, mqtt_mock, {"begin": [{"state": "cancelled"}]})
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert manager.progress["state"] == "cancelled"
+    assert manager.pending is None
+    assert await manager.store.async_load() is None
+
+
+async def test_removing_the_entry_deletes_its_saved_job(hass, mqtt_mock, device):
+    entry, manager, _ = device
+    await manager.store.async_save({"job": "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b", "item": ITEM, "package": "x"})
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await themes.ThemeManager._store(hass, entry).async_load() is None

@@ -266,6 +266,11 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
     return True
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Deletes the entry's saved theme job, which can hold a whole package."""
+    await ThemeManager.async_remove_job(hass, entry)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
     """Stops the calendar; the backend's listener stops with the entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

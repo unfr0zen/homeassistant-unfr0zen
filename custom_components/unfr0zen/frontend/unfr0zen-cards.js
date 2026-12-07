@@ -2628,6 +2628,8 @@ class Unfr0zenThemesCard extends HTMLElement {
           ${status ? `<div class="state${status.error ? " error" : ""}" role="status">${escapeHtml(status.text)}</div>` : ""}
           ${status?.percent != null ? `<div class="bar"><span style="width:${status.percent}%"></span></div>` : ""}
         </div>
+        ${v.busy && this._admin && ["downloading", "receiving"].includes(p.state)
+          ? this._iconButton("cancel", "", "mdi:close-circle-outline", "Cancel installation", v.offline) : ""}
         ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", "Theme marketplace", v.offline, "filled") : ""}
       </div>
       ${v.pending && !v.busy ? `<div class="notice"><span>${escapeHtml(this._label(v.inv, p.id))} didn't finish.</span>
@@ -2722,6 +2724,14 @@ class Unfr0zenThemesCard extends HTMLElement {
     return page + email;
   }
 
+  /** A failed download or transfer of a marketplace theme, for the marketplace to show. */
+  _transferError(v, id) {
+    const p = v.attr.theme_progress ?? {};
+    if (v.busy || p.state !== "error" || !p.error || p.error === this._dismissed) return "";
+    const theme = this._catalog?.themes?.find(item => item.id === p.id && (id === undefined || item.id === id));
+    return theme ? `<div class="notice error" role="alert"><span>${escapeHtml(theme.name)}: ${escapeHtml(p.error)}</span></div>` : "";
+  }
+
   /** One marketplace theme in full: its previews, version, people and license. */
   _detailsHtml() {
     const v = this._view();
@@ -2740,6 +2750,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     const contributors = Array.isArray(theme.contributors) ? theme.contributors.map(person => this._person(person)).join("<br>") : "";
     return `${head}<div class="market">
       ${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+      ${this._transferError(v, theme.id)}
       ${shots ? `<div class="shots">${shots}</div>` : ""}
       ${theme.description ? `<p class="detail-text">${escapeHtml(theme.description)}</p>` : ""}
       <dl class="facts">
@@ -2771,6 +2782,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     else if (catalog && !catalog.themes?.length) body = '<div class="notice"><span>No themes in the marketplace yet.</span></div>';
     else if (catalog && !items) body = `<div class="notice"><span>No themes match “${escapeHtml(this._query.trim())}”.</span></div>`;
     return `${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+      ${this._transferError(v)}
       ${catalog?.warning ? `<div class="notice"><span>${escapeHtml(catalog.warning)}</span></div>` : ""}
       ${body}`;
   }
@@ -2866,7 +2878,7 @@ class Unfr0zenThemesCard extends HTMLElement {
 
   _confirm(op, id) {
     const label = this._label(this._view().inv, id);
-    const question = { remove: `Delete ${label} from the thermostat?`, cancel: "Cancel the interrupted installation?" }[op];
+    const question = { remove: `Delete ${label} from the thermostat?`, cancel: "Cancel the installation?" }[op];
     return !question || window.confirm(question);
   }
 
@@ -2886,6 +2898,8 @@ class Unfr0zenThemesCard extends HTMLElement {
     }
     if (this._sending || !this._confirm(op, id)) return;
     this._sending = true;
+    // A new attempt shows its own failure, even one dismissed before.
+    this._dismissed = null;
     this._error = null;
     this._marketError = null;
     this._render();
