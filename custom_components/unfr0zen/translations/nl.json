@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "De Nest weigerde te vergrendelen: hij vraagt een pincode, ingesteld op de Nest of via MQTT of Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Het themapakket kon niet worden gedownload."
+    },
+    "theme_download_http": {
+      "message": "Het themapakket kon niet worden gedownload (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Het themapakket is groter dan zijn catalogusvermelding toestaat."
+    },
+    "theme_download_timeout": {
+      "message": "Het downloaden van het thema duurde te lang."
+    },
+    "theme_package_invalid": {
+      "message": "Het ondertekende manifest van het thema is ongeldig."
+    },
+    "theme_package_mismatch": {
+      "message": "Het gedownloade themapakket komt niet overeen met zijn ondertekende manifest."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Het opgeslagen themapakket komt niet meer overeen met zijn manifest. Annuleer en installeer het opnieuw."
+    },
+    "theme_no_response": {
+      "message": "Geen antwoord van de thermostaat. Controleer de verbinding en probeer het opnieuw."
+    },
+    "theme_offline": {
+      "message": "De thermostaat is offline."
+    },
+    "theme_busy": {
+      "message": "Er loopt al een themabewerking."
+    },
+    "theme_no_pending": {
+      "message": "Er is geen onderbroken installatie."
+    },
+    "theme_retry_pending": {
+      "message": "Probeer de onderbroken bewerking opnieuw om het resultaat te krijgen."
+    },
+    "theme_resolve_pending": {
+      "message": "Probeer eerst de onderbroken bewerking opnieuw of annuleer ze."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "De themacatalogus is niet beschikbaar."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Dit thema staat niet meer in de catalogus. Laad opnieuw en probeer het nog eens."
+    },
+    "theme_local_conflict": {
+      "message": "Een eigen thema gebruikt deze naam al op de thermostaat."
+    },
+    "theme_already_installed": {
+      "message": "Deze versie van het thema is al geïnstalleerd."
+    },
+    "theme_not_installed": {
+      "message": "Dit thema is niet geïnstalleerd."
+    },
+    "theme_stock_not_removable": {
+      "message": "Het thema Origineel kan niet worden verwijderd."
+    },
+    "theme_remove_active": {
+      "message": "Kies een ander thema voordat je dit verwijdert."
+    },
+    "theme_transfer_stalled": {
+      "message": "De thermostaat neemt het thema niet meer aan. Probeer opnieuw om verder te gaan."
+    },
+    "theme_install_unconfirmed": {
+      "message": "De thermostaat heeft de installatie niet bevestigd."
+    },
+    "theme_wrong_package": {
+      "message": "De thermostaat heeft een ander pakket geïnstalleerd dan het verzonden pakket."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "De thermostaat heeft het annuleren niet bevestigd."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "De thermostaat heeft de bewerking niet bevestigd."
+    },
+    "theme_reply_invalid": {
+      "message": "Het antwoord van de thermostaat is onleesbaar. Probeer de bewerking opnieuw."
+    },
+    "theme_select_required": {
+      "message": "Kies een unfr0zen-themakeuze voor het startscherm."
+    },
+    "theme_unsupported": {
+      "message": "De firmware van deze thermostaat ondersteunt het installeren van thema's niet."
+    },
+    "theme_matter_unavailable": {
+      "message": "Thema's installeren via Matter is niet beschikbaar. Werk de firmware van de thermostaat bij en controleer de verbinding."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Thema's installeren via Zigbee is niet beschikbaar. Controleer de thermostaat en zijn Zigbee-verbinding."
+    },
+    "theme_matter_refused": {
+      "message": "De thermostaat weigerde de themaoverdracht via Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "De thermostaat weigerde de themaoverdracht via Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "De catalogus kon niet worden vernieuwd; de laatst ontvangen wordt getoond."
+    },
+    "theme_catalogue_missing": {
+      "message": "De themacatalogus kon niet worden geladen."
+    },
+    "theme_device_busy": {
+      "message": "De thermostaat is bezig. Probeer het zo opnieuw."
+    },
+    "theme_device_installing": {
+      "message": "Er loopt al een andere installatie op de thermostaat."
+    },
+    "theme_device_unavailable": {
+      "message": "Het themaprogramma van de thermostaat is niet beschikbaar."
+    },
+    "theme_device_storage_full": {
+      "message": "De themaopslag van de thermostaat is vol. Verwijder eerst een thema dat je niet gebruikt."
+    },
+    "theme_device_no_space": {
+      "message": "De thermostaat heeft niet genoeg vrije ruimte voor dit thema."
+    },
+    "theme_device_cannot_draw": {
+      "message": "De thermostaat kon dit thema niet tekenen, dus het is niet geïnstalleerd."
+    },
+    "theme_device_bad_package": {
+      "message": "De thermostaat weigerde het themapakket."
+    },
+    "theme_device_changed": {
+      "message": "Het thema is intussen op de thermostaat veranderd. Probeer het opnieuw."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "De thermostaat heeft de themawissel niet bevestigd."
+    },
+    "theme_device_protocol": {
+      "message": "De thermostaat en Home Assistant zijn de overdracht kwijt. Probeer het opnieuw."
+    },
+    "theme_device_error": {
+      "message": "De thermostaat weigerde de themabewerking."
     }
   }
 }

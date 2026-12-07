@@ -142,7 +142,7 @@
   "themes_activating": "Activating",
   "themes_rolling_back": "Rolling back",
   "themes_deleting": "Deleting",
-  "themes_failed": "{name} failed: {error}",
+  "themes_failed": "{name} could not be drawn on the thermostat",
   "themes_recovered_previous": "previous version restored",
   "themes_recovered_stock": "Stock restored",
   "themes_recovery_failed": "recovery failed",
@@ -158,5 +158,6 @@
   "themes_choose": "Choose a theme selector",
   "themes_config_entity": "Theme selector",
   "picker_themes_name": "unfr0zen themes",
-  "picker_themes_description": "Install and manage home screen themes"
+  "picker_themes_description": "Install and manage home screen themes",
+  "themes_stock": "Stock"
 }

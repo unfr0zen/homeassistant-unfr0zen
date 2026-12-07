@@ -85,14 +85,44 @@ test("delete asks first and targets the select's thermostat", async () => {
   assert.deepEqual(calls[0], { type: "unfr0zen/themes", entity_id: "select.nest_theme", op: "remove", theme_id: "local" });
 });
 
-test("an interrupted install offers retry and cancel; recovery details are escaped", () => {
+test("an interrupted install offers retry and cancel; a recovery is told without the renderer's own words", () => {
   const { html } = card({
     theme_inventory: { ...inventory, last_failure: { id: "paper", error: "<failed>", action: "stock" } },
     theme_pending: true, theme_can_cancel: true,
     theme_progress: { state: "error", id: "paper", error: "MQTT interrupted" },
   });
-  for (const text of ["data-op=\"retry\"", "data-op=\"cancel\"", "MQTT interrupted", "Stock restored", "&#60;failed&#62;"]) {
+  for (const text of ["data-op=\"retry\"", "data-op=\"cancel\"", "MQTT interrupted", "Paper could not be drawn on the thermostat · Stock restored"]) {
     assert.ok(html().includes(text), text);
+  }
+  assert.ok(!html().includes("failed&#62;"));
+});
+
+test("the integration's errors show in the user's language, from their keys", () => {
+  const { c, html } = card({ theme_inventory: inventory,
+    theme_progress: { state: "error", id: "paper", error: "The thermostat is busy.", error_key: "theme_device_busy", error_placeholders: {} } });
+  c._hass.localize = (key, values) => (key === "component.unfr0zen.exceptions.theme_device_busy.message" ? "Le thermostat est occupé." : "");
+  assert.match(html(), /Le thermostat est occupé\./);
+  assert.doesNotMatch(html(), /The thermostat is busy/);
+  c._hass.localize = () => "";
+  assert.match(html(), /The thermostat is busy\./);
+  c._error = { text: "Could not download (HTTP 403).", key: "theme_download_http", placeholders: { status: 403 } };
+  c._hass.localize = (key, values) => (key.endsWith("theme_download_http.message") ? `Téléchargement impossible (HTTP ${values.status}).` : "");
+  assert.match(html(), /Téléchargement impossible \(HTTP 403\)\./);
+});
+
+test("Stock and catalogue themes are named in the user's language", async () => {
+  const { c, html, market } = card({ theme_inventory: { ...inventory, active: "paper" } });
+  c._catalog = { themes: [{ ...offered, url: BLOB + "a".repeat(64), translations: { de: { name: "Papier", description: "Zifferblatt" } } }] };
+  c.hass = { ...c._hass, states: { "select.nest_theme": c._state }, locale: { language: "de" } };
+  await new Promise(resolve => setTimeout(resolve, 10));
+  try {
+    assert.match(html(), /<span class="label">Original<\/span>/);
+    assert.match(html(), /<span class="label">Papier<\/span>/);
+    c._query = "zifferblatt";
+    assert.match(market(), /Papier[^]*Zifferblatt/);
+  } finally {
+    c.hass = { ...c._hass, states: { "select.nest_theme": c._state }, locale: { language: "en" } };
+    await new Promise(resolve => setTimeout(resolve, 10));
   }
 });
 

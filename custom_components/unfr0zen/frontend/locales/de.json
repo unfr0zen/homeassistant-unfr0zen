@@ -142,9 +142,9 @@
   "themes_activating": "Aktivieren",
   "themes_rolling_back": "Zurücksetzen",
   "themes_deleting": "Löschen",
-  "themes_failed": "{name} fehlgeschlagen: {error}",
+  "themes_failed": "{name} konnte auf dem Thermostat nicht dargestellt werden",
   "themes_recovered_previous": "vorherige Version wiederhergestellt",
-  "themes_recovered_stock": "Stock wiederhergestellt",
+  "themes_recovered_stock": "Original wiederhergestellt",
   "themes_recovery_failed": "Wiederherstellung fehlgeschlagen",
   "themes_loading": "Wird geladen…",
   "themes_empty": "Noch keine Designs im Marktplatz.",
@@ -158,5 +158,6 @@
   "themes_choose": "Wähle eine Design-Auswahl",
   "themes_config_entity": "Design-Auswahl",
   "picker_themes_name": "unfr0zen Designs",
-  "picker_themes_description": "Installiert und verwaltet Startbildschirm-Designs"
+  "picker_themes_description": "Installiert und verwaltet Startbildschirm-Designs",
+  "themes_stock": "Original"
 }

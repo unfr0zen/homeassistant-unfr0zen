@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Il Nest ha rifiutato il blocco: serve un PIN, impostato sul Nest o tramite MQTT o Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Impossibile scaricare il pacchetto del tema."
+    },
+    "theme_download_http": {
+      "message": "Impossibile scaricare il pacchetto del tema (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Il pacchetto del tema è più grande di quanto consente la sua voce di catalogo."
+    },
+    "theme_download_timeout": {
+      "message": "Il download del tema è scaduto."
+    },
+    "theme_package_invalid": {
+      "message": "Il manifesto firmato del tema non è valido."
+    },
+    "theme_package_mismatch": {
+      "message": "Il pacchetto scaricato non corrisponde al suo manifesto firmato."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Il pacchetto salvato non corrisponde più al suo manifesto. Annulla e installalo di nuovo."
+    },
+    "theme_no_response": {
+      "message": "Nessuna risposta dal termostato. Controlla la connessione e riprova."
+    },
+    "theme_offline": {
+      "message": "Il termostato è offline."
+    },
+    "theme_busy": {
+      "message": "Un'operazione sui temi è già in corso."
+    },
+    "theme_no_pending": {
+      "message": "Nessuna installazione interrotta."
+    },
+    "theme_retry_pending": {
+      "message": "Riprova l'operazione interrotta per conoscerne l'esito."
+    },
+    "theme_resolve_pending": {
+      "message": "Prima riprova o annulla l'operazione interrotta."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Il catalogo dei temi non è disponibile."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Questo tema non è più nel catalogo. Aggiorna e riprova."
+    },
+    "theme_local_conflict": {
+      "message": "Un tuo tema usa già questo nome sul termostato."
+    },
+    "theme_already_installed": {
+      "message": "Questa versione del tema è già installata."
+    },
+    "theme_not_installed": {
+      "message": "Questo tema non è installato."
+    },
+    "theme_stock_not_removable": {
+      "message": "Il tema Originale non può essere eliminato."
+    },
+    "theme_remove_active": {
+      "message": "Scegli un altro tema prima di eliminare questo."
+    },
+    "theme_transfer_stalled": {
+      "message": "Il termostato ha smesso di accettare il tema. Riprova per riprendere."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Il termostato non ha confermato l'installazione."
+    },
+    "theme_wrong_package": {
+      "message": "Il termostato ha installato un pacchetto diverso da quello inviato."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Il termostato non ha confermato l'annullamento."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Il termostato non ha confermato l'operazione."
+    },
+    "theme_reply_invalid": {
+      "message": "Impossibile leggere la risposta del termostato. Riprova l'operazione."
+    },
+    "theme_select_required": {
+      "message": "Scegli un selettore del tema della schermata iniziale unfr0zen."
+    },
+    "theme_unsupported": {
+      "message": "Il firmware di questo termostato non supporta l'installazione dei temi."
+    },
+    "theme_matter_unavailable": {
+      "message": "L'installazione dei temi tramite Matter non è disponibile. Aggiorna il firmware del termostato e controlla la connessione."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "L'installazione dei temi tramite Zigbee non è disponibile. Controlla il termostato e la sua connessione Zigbee."
+    },
+    "theme_matter_refused": {
+      "message": "Il termostato ha rifiutato il trasferimento del tema tramite Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "Il termostato ha rifiutato il trasferimento del tema tramite Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Impossibile aggiornare il catalogo; viene mostrato l'ultimo ricevuto."
+    },
+    "theme_catalogue_missing": {
+      "message": "Impossibile caricare il catalogo dei temi."
+    },
+    "theme_device_busy": {
+      "message": "Il termostato è occupato. Riprova tra un momento."
+    },
+    "theme_device_installing": {
+      "message": "Sul termostato è in corso un'altra installazione."
+    },
+    "theme_device_unavailable": {
+      "message": "L'installatore dei temi del termostato non è disponibile."
+    },
+    "theme_device_storage_full": {
+      "message": "Lo spazio per i temi del termostato è pieno. Elimina prima un tema che non usi."
+    },
+    "theme_device_no_space": {
+      "message": "Il termostato non ha abbastanza spazio libero per questo tema."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Il termostato non è riuscito a disegnare questo tema, quindi non è stato installato."
+    },
+    "theme_device_bad_package": {
+      "message": "Il termostato ha rifiutato il pacchetto del tema."
+    },
+    "theme_device_changed": {
+      "message": "Nel frattempo il tema è cambiato sul termostato. Riprova."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Il termostato non ha confermato il cambio di tema."
+    },
+    "theme_device_protocol": {
+      "message": "Il termostato e Home Assistant hanno perso il filo del trasferimento. Riprovalo."
+    },
+    "theme_device_error": {
+      "message": "Il termostato ha rifiutato l'operazione sul tema."
     }
   }
 }

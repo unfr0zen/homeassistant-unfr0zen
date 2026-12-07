@@ -2,12 +2,12 @@
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScheduleConfigEntry
 from .const import CONF_TRANSPORT, NESTLOCAL
 from .display import DisplayEntity, add_display_entities
+from .errors import error
 
 
 async def async_setup_entry(
@@ -28,7 +28,12 @@ class ThemeSelect(DisplayEntity, SelectEntity):
         if manager is None or not manager.inventory:
             result = {"theme_selector": True}
             if manager is not None and manager.error:
-                result["theme_progress"] = {"state": "error", "error": manager.error}
+                result["theme_progress"] = {
+                    "state": "error",
+                    "error": str(error(manager.error)),
+                    "error_key": manager.error,
+                    "error_placeholders": {},
+                }
             return result
         return {
             "theme_selector": True,
@@ -58,7 +63,7 @@ class ThemeSelect(DisplayEntity, SelectEntity):
         if manager is not None and manager.inventory and entry.data[CONF_TRANSPORT] != NESTLOCAL:
             theme = next((item for item in manager.inventory["themes"] if item["label"] == option), None)
             if theme is None:
-                raise HomeAssistantError("Theme is not installed")
+                raise error("theme_not_installed")
             await manager.action("activate", theme["id"])
             return
         await self.coordinator.async_write(self.key, option, self._context)

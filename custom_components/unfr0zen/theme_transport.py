@@ -16,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, NESTLOCAL
+from .errors import error
 
 ZIGBEE_THEME_CLUSTER = "64516"
 INVENTORY_KEY = "theme_install_inventory"
@@ -70,7 +71,7 @@ class MqttThemeTransport:
 
     async def send(self, request: dict) -> None:
         if not self.online:
-            raise HomeAssistantError("Thermostat is offline")
+            raise error("theme_offline")
         if self.direct:
             topic = f"{self.topic}/set/theme_install"
             payload = request

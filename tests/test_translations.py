@@ -27,6 +27,18 @@ def raised_keys():
     """The exception keys the code raises: error("key") and invalid("key"),
     with f-string keys expanded over what they're built from."""
     keys = set()
+    # The theme modules also name keys as data: device refusals, transports'
+    # unavailable messages, catalogue warnings.
+    not_keys = {
+        "theme_id",
+        "theme_error",
+        "theme_install",
+        "theme_install_inventory",
+        "theme_install_protocol",
+        "theme_install_status",
+    }
+    for path in PACKAGE.glob("*theme*.py"):
+        keys |= set(re.findall(r'"(theme_[a-z_]+)"', path.read_text())) - not_keys
     for path in PACKAGE.glob("*.py"):
         for key in re.findall(r'\b(?:error|invalid)\(f?"([a-z0-9_{}.]+)"', path.read_text()):
             if "{self.kind}" in key:

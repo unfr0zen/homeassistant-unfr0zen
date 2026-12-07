@@ -142,9 +142,9 @@
   "themes_activating": "Activeren",
   "themes_rolling_back": "Terugdraaien",
   "themes_deleting": "Verwijderen",
-  "themes_failed": "{name} mislukt: {error}",
+  "themes_failed": "{name} kon niet op de thermostaat worden getekend",
   "themes_recovered_previous": "vorige versie hersteld",
-  "themes_recovered_stock": "Stock hersteld",
+  "themes_recovered_stock": "Origineel hersteld",
   "themes_recovery_failed": "herstel mislukt",
   "themes_loading": "Laden…",
   "themes_empty": "Nog geen thema's in de winkel.",
@@ -158,5 +158,6 @@
   "themes_choose": "Kies een themakeuze",
   "themes_config_entity": "Themakeuze",
   "picker_themes_name": "unfr0zen-thema's",
-  "picker_themes_description": "Installeert en beheert thema's voor het startscherm"
+  "picker_themes_description": "Installeert en beheert thema's voor het startscherm",
+  "themes_stock": "Origineel"
 }

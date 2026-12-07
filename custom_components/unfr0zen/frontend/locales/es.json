@@ -142,9 +142,9 @@
   "themes_activating": "Activando",
   "themes_rolling_back": "Revirtiendo",
   "themes_deleting": "Eliminando",
-  "themes_failed": "{name} falló: {error}",
+  "themes_failed": "{name} no se pudo dibujar en el termostato",
   "themes_recovered_previous": "versión anterior restaurada",
-  "themes_recovered_stock": "Stock restaurado",
+  "themes_recovered_stock": "se restauró Original",
   "themes_recovery_failed": "la recuperación falló",
   "themes_loading": "Cargando…",
   "themes_empty": "Aún no hay temas en la tienda.",
@@ -158,5 +158,6 @@
   "themes_choose": "Elige un selector de tema",
   "themes_config_entity": "Selector de tema",
   "picker_themes_name": "Temas unfr0zen",
-  "picker_themes_description": "Instala y gestiona temas de la pantalla de inicio"
+  "picker_themes_description": "Instala y gestiona temas de la pantalla de inicio",
+  "themes_stock": "Original"
 }

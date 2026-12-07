@@ -142,9 +142,9 @@
   "themes_activating": "Aktiverar",
   "themes_rolling_back": "Återställer",
   "themes_deleting": "Raderar",
-  "themes_failed": "{name} misslyckades: {error}",
+  "themes_failed": "{name} kunde inte ritas på termostaten",
   "themes_recovered_previous": "föregående version återställd",
-  "themes_recovered_stock": "Stock återställt",
+  "themes_recovered_stock": "Original återställt",
   "themes_recovery_failed": "återställningen misslyckades",
   "themes_loading": "Läser in…",
   "themes_empty": "Inga teman i butiken ännu.",
@@ -158,5 +158,6 @@
   "themes_choose": "Välj en temaväljare",
   "themes_config_entity": "Temaväljare",
   "picker_themes_name": "unfr0zen-teman",
-  "picker_themes_description": "Installerar och hanterar teman för startskärmen"
+  "picker_themes_description": "Installerar och hanterar teman för startskärmen",
+  "themes_stock": "Original"
 }

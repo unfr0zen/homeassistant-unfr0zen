@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Nest odmówił zablokowania: wymaga PIN-u ustawionego na Neście albo przez MQTT lub Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Nie udało się pobrać pakietu motywu."
+    },
+    "theme_download_http": {
+      "message": "Nie udało się pobrać pakietu motywu (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Pakiet motywu jest większy, niż pozwala jego wpis w katalogu."
+    },
+    "theme_download_timeout": {
+      "message": "Przekroczono czas pobierania motywu."
+    },
+    "theme_package_invalid": {
+      "message": "Podpisany manifest motywu jest nieprawidłowy."
+    },
+    "theme_package_mismatch": {
+      "message": "Pobrany pakiet motywu nie zgadza się z podpisanym manifestem."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Zapisany pakiet motywu nie zgadza się już z manifestem. Anuluj i zainstaluj go ponownie."
+    },
+    "theme_no_response": {
+      "message": "Brak odpowiedzi termostatu. Sprawdź połączenie i spróbuj ponownie."
+    },
+    "theme_offline": {
+      "message": "Termostat jest offline."
+    },
+    "theme_busy": {
+      "message": "Trwa już operacja na motywach."
+    },
+    "theme_no_pending": {
+      "message": "Brak przerwanej instalacji."
+    },
+    "theme_retry_pending": {
+      "message": "Ponów przerwaną operację, aby poznać jej wynik."
+    },
+    "theme_resolve_pending": {
+      "message": "Najpierw ponów lub anuluj przerwaną operację."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Katalog motywów jest niedostępny."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Tego motywu nie ma już w katalogu. Odśwież i spróbuj ponownie."
+    },
+    "theme_local_conflict": {
+      "message": "Twój własny motyw ma już tę nazwę na termostacie."
+    },
+    "theme_already_installed": {
+      "message": "Ta wersja motywu jest już zainstalowana."
+    },
+    "theme_not_installed": {
+      "message": "Ten motyw nie jest zainstalowany."
+    },
+    "theme_stock_not_removable": {
+      "message": "Motywu Oryginalny nie można usunąć."
+    },
+    "theme_remove_active": {
+      "message": "Przed usunięciem tego motywu wybierz inny."
+    },
+    "theme_transfer_stalled": {
+      "message": "Termostat przestał przyjmować motyw. Ponów, aby kontynuować."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Termostat nie potwierdził instalacji."
+    },
+    "theme_wrong_package": {
+      "message": "Termostat zainstalował inny pakiet niż wysłany."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Termostat nie potwierdził anulowania."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Termostat nie potwierdził operacji."
+    },
+    "theme_reply_invalid": {
+      "message": "Nie udało się odczytać odpowiedzi termostatu. Ponów operację."
+    },
+    "theme_select_required": {
+      "message": "Wybierz wybór motywu ekranu głównego unfr0zen."
+    },
+    "theme_unsupported": {
+      "message": "Oprogramowanie tego termostatu nie obsługuje instalowania motywów."
+    },
+    "theme_matter_unavailable": {
+      "message": "Instalowanie motywów przez Matter jest niedostępne. Zaktualizuj oprogramowanie termostatu i sprawdź połączenie."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Instalowanie motywów przez Zigbee jest niedostępne. Sprawdź termostat i jego połączenie Zigbee."
+    },
+    "theme_matter_refused": {
+      "message": "Termostat odrzucił przesyłanie motywu przez Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "Termostat odrzucił przesyłanie motywu przez Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Nie udało się odświeżyć katalogu; pokazano ostatnio otrzymany."
+    },
+    "theme_catalogue_missing": {
+      "message": "Nie udało się wczytać katalogu motywów."
+    },
+    "theme_device_busy": {
+      "message": "Termostat jest zajęty. Spróbuj ponownie za chwilę."
+    },
+    "theme_device_installing": {
+      "message": "Na termostacie trwa inna instalacja."
+    },
+    "theme_device_unavailable": {
+      "message": "Instalator motywów termostatu jest niedostępny."
+    },
+    "theme_device_storage_full": {
+      "message": "Pamięć motywów termostatu jest pełna. Najpierw usuń nieużywany motyw."
+    },
+    "theme_device_no_space": {
+      "message": "Termostat nie ma dość wolnego miejsca na ten motyw."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Termostat nie zdołał narysować tego motywu, więc go nie zainstalowano."
+    },
+    "theme_device_bad_package": {
+      "message": "Termostat odrzucił pakiet motywu."
+    },
+    "theme_device_changed": {
+      "message": "Motyw na termostacie zmienił się w międzyczasie. Spróbuj ponownie."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Termostat nie potwierdził zmiany motywu."
+    },
+    "theme_device_protocol": {
+      "message": "Termostat i Home Assistant zgubiły przebieg przesyłania. Ponów je."
+    },
+    "theme_device_error": {
+      "message": "Termostat odrzucił operację na motywie."
     }
   }
 }

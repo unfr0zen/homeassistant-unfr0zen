@@ -142,9 +142,9 @@
   "themes_activating": "Aktiverer",
   "themes_rolling_back": "Ruller tilbage",
   "themes_deleting": "Sletter",
-  "themes_failed": "{name} mislykkedes: {error}",
+  "themes_failed": "{name} kunne ikke tegnes på termostaten",
   "themes_recovered_previous": "forrige version gendannet",
-  "themes_recovered_stock": "Stock gendannet",
+  "themes_recovered_stock": "Original gendannet",
   "themes_recovery_failed": "gendannelse mislykkedes",
   "themes_loading": "Indlæser…",
   "themes_empty": "Der er endnu ingen temaer i markedet.",
@@ -158,5 +158,6 @@
   "themes_choose": "Vælg en temavælger",
   "themes_config_entity": "Temavælger",
   "picker_themes_name": "unfr0zen temaer",
-  "picker_themes_description": "Installér og administrér temaer til startskærmen"
+  "picker_themes_description": "Installér og administrér temaer til startskærmen",
+  "themes_stock": "Original"
 }

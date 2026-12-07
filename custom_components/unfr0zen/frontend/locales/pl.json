@@ -142,9 +142,9 @@
   "themes_activating": "Aktywowanie",
   "themes_rolling_back": "Przywracanie",
   "themes_deleting": "Usuwanie",
-  "themes_failed": "{name}: niepowodzenie: {error}",
+  "themes_failed": "Nie udało się narysować {name} na termostacie",
   "themes_recovered_previous": "przywrócono poprzednią wersję",
-  "themes_recovered_stock": "przywrócono Stock",
+  "themes_recovered_stock": "przywrócono Oryginalny",
   "themes_recovery_failed": "przywracanie nie powiodło się",
   "themes_loading": "Wczytywanie…",
   "themes_empty": "W sklepie nie ma jeszcze motywów.",
@@ -158,5 +158,6 @@
   "themes_choose": "Wybierz wybór motywu",
   "themes_config_entity": "Wybór motywu",
   "picker_themes_name": "Motywy unfr0zen",
-  "picker_themes_description": "Instaluje motywy ekranu głównego i nimi zarządza"
+  "picker_themes_description": "Instaluje motywy ekranu głównego i nimi zarządza",
+  "themes_stock": "Oryginalny"
 }

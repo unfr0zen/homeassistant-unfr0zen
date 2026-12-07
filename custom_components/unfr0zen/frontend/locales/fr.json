@@ -142,9 +142,9 @@
   "themes_activating": "Activation",
   "themes_rolling_back": "Retour arrière",
   "themes_deleting": "Suppression",
-  "themes_failed": "Échec de {name} : {error}",
+  "themes_failed": "{name} n'a pas pu être affiché sur le thermostat",
   "themes_recovered_previous": "version précédente rétablie",
-  "themes_recovered_stock": "Stock rétabli",
+  "themes_recovered_stock": "thème Original rétabli",
   "themes_recovery_failed": "échec du rétablissement",
   "themes_loading": "Chargement…",
   "themes_empty": "Aucun thème dans le catalogue pour l'instant.",
@@ -158,5 +158,6 @@
   "themes_choose": "Choisissez un sélecteur de thème",
   "themes_config_entity": "Sélecteur de thème",
   "picker_themes_name": "Thèmes unfr0zen",
-  "picker_themes_description": "Installe et gère les thèmes de l'écran d'accueil"
+  "picker_themes_description": "Installe et gère les thèmes de l'écran d'accueil",
+  "themes_stock": "Original"
 }

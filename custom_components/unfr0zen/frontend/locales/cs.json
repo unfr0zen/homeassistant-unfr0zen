@@ -142,9 +142,9 @@
   "themes_activating": "Aktivace",
   "themes_rolling_back": "Vracení",
   "themes_deleting": "Mazání",
-  "themes_failed": "{name} selhal: {error}",
+  "themes_failed": "{name} se na termostatu nepodařilo vykreslit",
   "themes_recovered_previous": "obnovena předchozí verze",
-  "themes_recovered_stock": "obnoven motiv Stock",
+  "themes_recovered_stock": "obnoven Původní",
   "themes_recovery_failed": "obnova selhala",
   "themes_loading": "Načítání…",
   "themes_empty": "V obchodě zatím nejsou žádné motivy.",
@@ -158,5 +158,6 @@
   "themes_choose": "Vyberte výběr motivu",
   "themes_config_entity": "Výběr motivu",
   "picker_themes_name": "unfr0zen motivy",
-  "picker_themes_description": "Instaluje a spravuje motivy domovské obrazovky"
+  "picker_themes_description": "Instaluje a spravuje motivy domovské obrazovky",
+  "themes_stock": "Původní"
 }

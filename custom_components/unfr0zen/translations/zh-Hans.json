@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Nest 拒绝锁定：需要先在 Nest 上或通过 MQTT 或 Zigbee 设置 PIN"
+    },
+    "theme_download_failed": {
+      "message": "无法下载主题包。"
+    },
+    "theme_download_http": {
+      "message": "无法下载主题包（HTTP {status}）。"
+    },
+    "theme_download_too_large": {
+      "message": "主题包超过了其目录条目允许的大小。"
+    },
+    "theme_download_timeout": {
+      "message": "下载主题超时。"
+    },
+    "theme_package_invalid": {
+      "message": "主题的签名清单无效。"
+    },
+    "theme_package_mismatch": {
+      "message": "下载的主题包与其签名清单不符。"
+    },
+    "theme_cached_package_mismatch": {
+      "message": "已保存的主题包与其清单不再相符。请取消后重新安装。"
+    },
+    "theme_no_response": {
+      "message": "温控器没有响应。请检查其连接后重试。"
+    },
+    "theme_offline": {
+      "message": "温控器已离线。"
+    },
+    "theme_busy": {
+      "message": "已有一个主题操作正在进行。"
+    },
+    "theme_no_pending": {
+      "message": "没有被中断的安装。"
+    },
+    "theme_retry_pending": {
+      "message": "请重试被中断的操作以获取其结果。"
+    },
+    "theme_resolve_pending": {
+      "message": "请先重试或取消被中断的操作。"
+    },
+    "theme_catalogue_unavailable": {
+      "message": "主题目录不可用。"
+    },
+    "theme_not_in_catalogue": {
+      "message": "此主题已不在目录中。请刷新后重试。"
+    },
+    "theme_local_conflict": {
+      "message": "您自己的一个主题已在温控器上使用此名称。"
+    },
+    "theme_already_installed": {
+      "message": "此版本的主题已安装。"
+    },
+    "theme_not_installed": {
+      "message": "此主题未安装。"
+    },
+    "theme_stock_not_removable": {
+      "message": "原厂主题无法删除。"
+    },
+    "theme_remove_active": {
+      "message": "请先选择其他主题，再删除此主题。"
+    },
+    "theme_transfer_stalled": {
+      "message": "温控器不再接收此主题。请重试以继续。"
+    },
+    "theme_install_unconfirmed": {
+      "message": "温控器未确认安装。"
+    },
+    "theme_wrong_package": {
+      "message": "温控器安装的包与发送的包不同。"
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "温控器未确认取消。"
+    },
+    "theme_operation_unconfirmed": {
+      "message": "温控器未确认此操作。"
+    },
+    "theme_reply_invalid": {
+      "message": "无法读取温控器的回复。请重试此操作。"
+    },
+    "theme_select_required": {
+      "message": "请选择一个 unfr0zen 主屏幕主题选择器。"
+    },
+    "theme_unsupported": {
+      "message": "此温控器的固件不支持安装主题。"
+    },
+    "theme_matter_unavailable": {
+      "message": "无法通过 Matter 安装主题。请更新温控器固件并检查其连接。"
+    },
+    "theme_zigbee_unavailable": {
+      "message": "无法通过 Zigbee 安装主题。请检查温控器及其 Zigbee 连接。"
+    },
+    "theme_matter_refused": {
+      "message": "温控器拒绝了通过 Matter 传输主题。"
+    },
+    "theme_zigbee_refused": {
+      "message": "温控器拒绝了通过 Zigbee 传输主题。"
+    },
+    "theme_catalogue_stale": {
+      "message": "无法刷新目录；显示最近一次收到的目录。"
+    },
+    "theme_catalogue_missing": {
+      "message": "无法加载主题目录。"
+    },
+    "theme_device_busy": {
+      "message": "温控器正忙。请稍后重试。"
+    },
+    "theme_device_installing": {
+      "message": "温控器上正在进行另一个安装。"
+    },
+    "theme_device_unavailable": {
+      "message": "温控器的主题安装程序不可用。"
+    },
+    "theme_device_storage_full": {
+      "message": "温控器的主题存储已满。请先删除一个不用的主题。"
+    },
+    "theme_device_no_space": {
+      "message": "温控器没有足够的可用空间来安装此主题。"
+    },
+    "theme_device_cannot_draw": {
+      "message": "温控器无法绘制此主题，因此未安装。"
+    },
+    "theme_device_bad_package": {
+      "message": "温控器拒绝了主题包。"
+    },
+    "theme_device_changed": {
+      "message": "温控器上的主题已在此期间更改。请重试。"
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "温控器未确认主题切换。"
+    },
+    "theme_device_protocol": {
+      "message": "温控器与 Home Assistant 失去了传输进度。请重试。"
+    },
+    "theme_device_error": {
+      "message": "温控器拒绝了主题操作。"
     }
   }
 }

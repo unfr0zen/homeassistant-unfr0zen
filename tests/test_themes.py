@@ -98,7 +98,7 @@ async def test_catalogue_cached_on_failure_and_rejects_untrusted_assets(hass):
     with patch.object(themes, "download", side_effect=TimeoutError):
         cached = await ThemeCatalog(hass).get()
         assert cached["themes"] == [ITEM]
-        assert "cached" in cached["warning"]
+        assert cached["warning_key"] == "theme_catalogue_stale"
     with pytest.raises(ValueError):
         validate_catalog({"schema": 1, "themes": [ITEM | {"url": "https://example.com/paper.tar.gz"}]})
     with pytest.raises(ValueError):
@@ -181,7 +181,7 @@ async def test_refuses_bad_hash_and_stock_removal_and_removes_local(hass, mqtt_m
         await manager.task
     assert "does not match" in manager.progress["error"]
     assert messages == []
-    with pytest.raises(HomeAssistantError, match="stock theme"):
+    with pytest.raises(HomeAssistantError, match="Stock theme cannot be deleted"):
         await manager.action("remove", "stock", ThemeCatalog(hass))
     await manager.action("remove", "local", ThemeCatalog(hass))
     await manager.task
@@ -242,7 +242,7 @@ async def test_retry_management_uses_same_job_after_missing_ack(hass, mqtt_mock,
     assert manager.pending["op"] == "activate"
     assert not manager.busy
     assert manager.progress["state"] == "error"
-    with pytest.raises(HomeAssistantError, match="Retry the pending operation"):
+    with pytest.raises(HomeAssistantError, match="Retry the interrupted operation"):
         await manager.action("cancel", "", ThemeCatalog(hass))
     retry = firmware(hass, mqtt_mock)
     await manager.action("retry", "", ThemeCatalog(hass))
@@ -365,13 +365,13 @@ async def test_catalogue_cannot_overwrite_a_preserved_theme(hass, mqtt_mock, dev
     assert "My edited Paper dial" in state.attributes["options"]
     messages = firmware(hass, mqtt_mock)
     with patch.object(themes, "download", return_value=CATALOG_BYTES) as download_mock:
-        with pytest.raises(HomeAssistantError, match="local or bundled"):
+        with pytest.raises(HomeAssistantError, match="theme of your own already uses this name"):
             await manager.action("install", ITEM["id"], ThemeCatalog(hass))
         download_mock.assert_awaited_once_with(hass, CATALOG, themes.MAX_CATALOG)
     assert messages == []
     assert manager.pending is None
     with patch.object(themes, "download", side_effect=TimeoutError):
-        assert "cached" in (await ThemeCatalog(hass).get())["warning"]
+        assert (await ThemeCatalog(hass).get())["warning_key"] == "theme_catalogue_stale"
         await hass.services.async_call(
             "select", "select_option", {"entity_id": select_id, "option": "My edited Paper dial"}, blocking=True
         )
@@ -459,7 +459,7 @@ def test_live_catalogue_validates_every_preview():
 
 async def test_pages_catalogue_is_anonymous_and_cannot_redirect_to_other_origins(hass, aioclient_mock):
     aioclient_mock.get(CATALOG, status=302, headers={"Location": "https://example.com/index.json"})
-    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+    with pytest.raises(HomeAssistantError, match="Could not download the theme package"):
         await themes.download(hass, CATALOG, themes.MAX_CATALOG)
     assert len(aioclient_mock.mock_calls) == 1
     assert not aioclient_mock.mock_calls[0][3]
@@ -495,14 +495,14 @@ async def test_ghcr_token_and_blob_download_strip_auth_on_cdn(hass, aioclient_mo
 async def test_registry_redirect_never_sends_token_to_other_endpoint(hass, aioclient_mock, location):
     aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
     aioclient_mock.get(URL, status=307, headers={"Location": location})
-    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+    with pytest.raises(HomeAssistantError, match="Could not download the theme package"):
         await themes.download(hass, URL, len(PACKAGE))
     assert len(aioclient_mock.mock_calls) == 2
 
 
 async def test_token_request_rejects_redirect_without_following(hass, aioclient_mock):
     aioclient_mock.get(themes.REGISTRY_TOKEN, status=302, headers={"Location": "https://example.com/token"})
-    with pytest.raises(HomeAssistantError, match="token request failed"):
+    with pytest.raises(HomeAssistantError, match="Could not download the theme package"):
         await themes.download(hass, URL, len(PACKAGE))
     assert len(aioclient_mock.mock_calls) == 1
 
@@ -522,7 +522,7 @@ async def test_download_http_error_does_not_disclose_signed_cdn_url(hass, aiocli
     aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
     aioclient_mock.get(URL, status=307, headers={"Location": cdn})
     aioclient_mock.get(cdn, status=403)
-    with pytest.raises(HomeAssistantError, match=r"^Theme download failed \(HTTP 403\)$") as result:
+    with pytest.raises(HomeAssistantError, match=r"^Could not download the theme package \(HTTP 403\)\.$") as result:
         await themes.download(hass, URL, len(PACKAGE))
     assert TOKEN not in str(result.value) and "temporary" not in str(result.value)
 
@@ -546,7 +546,7 @@ async def test_cdn_cannot_redirect_elsewhere_and_never_receives_bearer(hass, aio
     aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
     aioclient_mock.get(URL, status=307, headers={"Location": cdn})
     aioclient_mock.get(cdn, status=307, headers={"Location": "https://example.com/package"})
-    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+    with pytest.raises(HomeAssistantError, match="Could not download the theme package"):
         await themes.download(hass, URL, len(PACKAGE))
     assert len(aioclient_mock.mock_calls) == 3
     assert not aioclient_mock.mock_calls[2][3]
@@ -554,7 +554,7 @@ async def test_cdn_cannot_redirect_elsewhere_and_never_receives_bearer(hass, aio
 
 async def test_token_timeout_is_actionable_without_blob_request(hass, aioclient_mock):
     aioclient_mock.get(themes.REGISTRY_TOKEN, exc=TimeoutError)
-    with pytest.raises(HomeAssistantError, match="Theme HTTP request timed out"):
+    with pytest.raises(HomeAssistantError, match="Downloading the theme timed out"):
         await themes.download(hass, URL, len(PACKAGE))
     assert len(aioclient_mock.mock_calls) == 1
 
@@ -604,12 +604,23 @@ def test_catalogue_requires_schema_and_theme_list(data):
         (ITEM | {"author": {"name": "A", "phone": "1"}}, "Invalid theme metadata"),
         (ITEM | {"contributors": {"name": "A"}}, "Invalid theme metadata"),
         (ITEM | {"contributors": [{"name": ""}]}, "Invalid theme metadata"),
+        (ITEM | {"translations": {"de": {}}}, "Invalid theme metadata"),
+        (ITEM | {"translations": {"de": {"title": "x"}}}, "Invalid theme metadata"),
+        (ITEM | {"translations": {"de": {"name": "x" * 65}}}, "Invalid theme metadata"),
+        (ITEM | {"translations": ["de"]}, "Invalid theme metadata"),
         (ITEM | {"description": "x" * 513}, "Invalid theme metadata"),
     ],
 )
 def test_catalogue_rejects_malformed_entries(entry, message):
     with pytest.raises(ValueError, match=message):
         validate_catalog({"schema": 1, "themes": [entry]})
+
+
+def test_catalogue_accepts_translated_names_and_descriptions():
+    translated = ITEM | {
+        "translations": {"de": {"name": "Papier", "description": "Ein Zifferblatt"}, "fr": {"description": "Un cadran"}}
+    }
+    assert validate_catalog({"schema": 1, "themes": [translated]}) == [translated]
 
 
 def test_catalogue_accepts_people_with_emails_and_pages():
@@ -682,7 +693,7 @@ async def test_malformed_catalogue_refresh_keeps_only_last_verified_index(hass):
     with patch.object(themes, "download", return_value=malformed):
         result = await catalog.get(refresh=True)
     assert result["themes"] == [ITEM]
-    assert "Duplicate JSON field" in result["warning"]
+    assert result["warning_key"] == "theme_catalogue_stale"
     assert await catalog.store.async_load() == [ITEM]
 
 
@@ -707,7 +718,7 @@ async def test_equal_size_corrupt_download_is_refused_before_mqtt_or_persistence
 async def test_package_download_is_bounded_by_signed_size(hass, aioclient_mock):
     aioclient_mock.get(themes.REGISTRY_TOKEN, json={"token": TOKEN})
     aioclient_mock.get(URL, content=PACKAGE + b"extra")
-    with pytest.raises(HomeAssistantError, match="Theme download is too large"):
+    with pytest.raises(HomeAssistantError, match="larger than its catalogue entry allows"):
         await themes.download(hass, URL, len(PACKAGE))
 
 
@@ -724,7 +735,7 @@ async def test_finish_validation_failure_keeps_pending_job_and_can_retry(hass, m
         await manager.task
     assert first[-1]["op"] == "finish"
     assert manager.progress["state"] == "error"
-    assert manager.progress["error"] == "Theme validation failed"
+    assert manager.progress["error_key"] == "theme_device_error"
     assert manager.pending == await manager.store.async_load()
     assert hass.states.get(select_id).attributes["theme_pending"]
     assert all(request["op"] != "activate" for request in first)
@@ -752,7 +763,7 @@ async def test_corrupt_persisted_package_cannot_be_sent_on_retry(hass, mqtt_mock
     await manager.action("retry", "", ThemeCatalog(hass))
     await manager.task
     assert manager.progress["state"] == "error"
-    assert "Cancel and reinstall" in manager.progress["error"]
+    assert manager.progress["error_key"] == "theme_cached_package_mismatch"
     assert messages == []
     assert manager.pending == await manager.store.async_load()
     await manager.action("cancel", "", ThemeCatalog(hass))
@@ -789,7 +800,7 @@ async def test_lost_finish_ack_replays_same_job_and_accepts_committed_receipt(ha
     assert {r["job"] for r in requests} == {job}
     assert manager.pending == await manager.store.async_load()
     assert manager.progress["state"] == "error"
-    assert "No response" in manager.progress["error"]
+    assert manager.progress["error_key"] == "theme_no_response"
 
     async def receipt(topic, payload, *args, **kwargs):
         if topic != f"{BASE}/set/theme_install":
@@ -817,9 +828,8 @@ async def test_unverified_catalogue_never_offers_install_or_sends_mqtt(hass, mqt
     with patch.object(themes, "download", return_value=json.dumps({"schema": 1, "themes": [malformed]}).encode()):
         result = await catalog.get()
         assert result["themes"] == []
-        assert "no verified cached catalogue" in result["warning"]
-        assert "Invalid theme preview URL" in result["warning"]
-        with pytest.raises(HomeAssistantError, match="Theme is no longer in the catalogue"):
+        assert result["warning_key"] == "theme_catalogue_missing"
+        with pytest.raises(HomeAssistantError, match="theme is no longer in the catalogue"):
             await manager.action("install", ITEM["id"], catalog)
     assert messages == []
     assert manager.pending is None and await manager.store.async_load() is None

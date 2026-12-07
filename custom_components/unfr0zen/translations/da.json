@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Nest afviste at låse: den kræver en PIN, indstillet på Nest eller over MQTT eller Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Temapakken kunne ikke hentes."
+    },
+    "theme_download_http": {
+      "message": "Temapakken kunne ikke hentes (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Temapakken er større, end dens katalogpost tillader."
+    },
+    "theme_download_timeout": {
+      "message": "Hentningen af temaet tog for lang tid."
+    },
+    "theme_package_invalid": {
+      "message": "Temaets signerede manifest er ugyldigt."
+    },
+    "theme_package_mismatch": {
+      "message": "Den hentede temapakke passer ikke til dens signerede manifest."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Den gemte temapakke passer ikke længere til dens manifest. Annullér og installér den igen."
+    },
+    "theme_no_response": {
+      "message": "Intet svar fra termostaten. Tjek dens forbindelse, og prøv igen."
+    },
+    "theme_offline": {
+      "message": "Termostaten er offline."
+    },
+    "theme_busy": {
+      "message": "En temahandling er allerede i gang."
+    },
+    "theme_no_pending": {
+      "message": "Der er ingen afbrudt installation."
+    },
+    "theme_retry_pending": {
+      "message": "Prøv den afbrudte handling igen for at få dens resultat."
+    },
+    "theme_resolve_pending": {
+      "message": "Prøv igen eller annullér først den afbrudte handling."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Temakataloget er ikke tilgængeligt."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Dette tema er ikke længere i kataloget. Opdatér, og prøv igen."
+    },
+    "theme_local_conflict": {
+      "message": "Et af dine egne temaer bruger allerede dette navn på termostaten."
+    },
+    "theme_already_installed": {
+      "message": "Denne version af temaet er allerede installeret."
+    },
+    "theme_not_installed": {
+      "message": "Dette tema er ikke installeret."
+    },
+    "theme_stock_not_removable": {
+      "message": "Temaet Original kan ikke slettes."
+    },
+    "theme_remove_active": {
+      "message": "Vælg et andet tema, før du sletter dette."
+    },
+    "theme_transfer_stalled": {
+      "message": "Termostaten tager ikke længere imod temaet. Prøv igen for at fortsætte."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Termostaten bekræftede ikke installationen."
+    },
+    "theme_wrong_package": {
+      "message": "Termostaten installerede en anden pakke end den sendte."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Termostaten bekræftede ikke annulleringen."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Termostaten bekræftede ikke handlingen."
+    },
+    "theme_reply_invalid": {
+      "message": "Termostatens svar kunne ikke læses. Prøv handlingen igen."
+    },
+    "theme_select_required": {
+      "message": "Vælg en unfr0zen-temavælger til startskærmen."
+    },
+    "theme_unsupported": {
+      "message": "Denne termostats firmware understøtter ikke installation af temaer."
+    },
+    "theme_matter_unavailable": {
+      "message": "Installation af temaer via Matter er ikke tilgængelig. Opdatér termostatens firmware, og tjek dens forbindelse."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "Installation af temaer via Zigbee er ikke tilgængelig. Tjek termostaten og dens Zigbee-forbindelse."
+    },
+    "theme_matter_refused": {
+      "message": "Termostaten afviste overførslen af temaet via Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "Termostaten afviste overførslen af temaet via Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Kataloget kunne ikke opdateres; det senest modtagne vises."
+    },
+    "theme_catalogue_missing": {
+      "message": "Temakataloget kunne ikke indlæses."
+    },
+    "theme_device_busy": {
+      "message": "Termostaten er optaget. Prøv igen om lidt."
+    },
+    "theme_device_installing": {
+      "message": "En anden installation er i gang på termostaten."
+    },
+    "theme_device_unavailable": {
+      "message": "Termostatens temainstallation er ikke tilgængelig."
+    },
+    "theme_device_storage_full": {
+      "message": "Termostatens temalager er fyldt. Slet først et tema, du ikke bruger."
+    },
+    "theme_device_no_space": {
+      "message": "Termostaten har ikke plads nok til dette tema."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Termostaten kunne ikke tegne dette tema, så det blev ikke installeret."
+    },
+    "theme_device_bad_package": {
+      "message": "Termostaten afviste temapakken."
+    },
+    "theme_device_changed": {
+      "message": "Temaet blev ændret på termostaten imens. Prøv igen."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Termostaten bekræftede ikke temaskiftet."
+    },
+    "theme_device_protocol": {
+      "message": "Termostaten og Home Assistant mistede overblikket over overførslen. Prøv den igen."
+    },
+    "theme_device_error": {
+      "message": "Termostaten afviste temahandlingen."
     }
   }
 }

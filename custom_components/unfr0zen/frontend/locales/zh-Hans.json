@@ -142,9 +142,9 @@
   "themes_activating": "启用中",
   "themes_rolling_back": "回滚中",
   "themes_deleting": "删除中",
-  "themes_failed": "{name} 失败：{error}",
+  "themes_failed": "{name} 无法在温控器上绘制",
   "themes_recovered_previous": "已恢复上一版本",
-  "themes_recovered_stock": "已恢复 Stock",
+  "themes_recovered_stock": "已恢复原厂主题",
   "themes_recovery_failed": "恢复失败",
   "themes_loading": "加载中…",
   "themes_empty": "市场中还没有主题。",
@@ -158,5 +158,6 @@
   "themes_choose": "请选择主题选择器",
   "themes_config_entity": "主题选择器",
   "picker_themes_name": "unfr0zen 主题",
-  "picker_themes_description": "安装和管理主屏幕主题"
+  "picker_themes_description": "安装和管理主屏幕主题",
+  "themes_stock": "原厂"
 }

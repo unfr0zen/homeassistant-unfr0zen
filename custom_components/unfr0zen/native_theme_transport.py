@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_DEVICE, CONF_IEEE
+from .errors import error
 from .matter_backend import MatterBackend
 from .theme_wire import rpc
 from .zha_backend import NEST_LABS, ZhaBackend
@@ -84,7 +85,7 @@ class NativeThemeTransport:
             await self._write(connection, frame)
             value = await self._read(connection, RESPONSE)
             if not isinstance(value, bytes):
-                raise HomeAssistantError("Invalid theme transport attribute response")
+                raise error("theme_reply_invalid")
             return value
 
         async with self.lock:
@@ -131,12 +132,12 @@ class NativeThemeTransport:
 
     async def send(self, request: dict) -> None:
         if not self.online:
-            raise HomeAssistantError(self.error or "Thermostat is offline")
+            raise error(self.error or "theme_offline")
         connection = self._connection()
         if not self._available(connection):
             self.online = False
             self.changed()
-            raise HomeAssistantError("Thermostat is offline")
+            raise error("theme_offline")
         result = await self._rpc(connection, request)
         self.status(result)
 
@@ -145,10 +146,7 @@ class MatterThemeTransport(NativeThemeTransport):
     timeout = 60
     chunk_limit = 2048
     request_size = response_size = 768
-    unavailable_error = (
-        "Matter theme deployment unavailable. Update the thermostat's firmware (or install the unfr0zen "
-        "Matter server extension) and confirm the thermostat is connected."
-    )
+    unavailable_error = "theme_matter_unavailable"
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
@@ -206,7 +204,7 @@ class MatterThemeTransport(NativeThemeTransport):
                 return base64.b64decode(value, validate=True)
             return value
         except Exception as err:
-            raise HomeAssistantError("Matter theme attribute read failed") from err
+            raise error("theme_matter_refused") from err
 
     @staticmethod
     def _request_path(connection: Any) -> str:
@@ -223,11 +221,11 @@ class MatterThemeTransport(NativeThemeTransport):
             if isinstance(result, list) and any(
                 isinstance(record, dict) and record.get("status", record.get("Status", 0)) != 0 for record in result
             ):
-                raise HomeAssistantError("Matter thermostat rejected the theme attribute write")
+                raise error("theme_matter_refused")
         except HomeAssistantError:
             raise
         except Exception as err:
-            raise HomeAssistantError(self.unavailable_error) from err
+            raise error(self.unavailable_error) from err
 
 
 class ZhaThemeTransport(NativeThemeTransport):
@@ -238,7 +236,7 @@ class ZhaThemeTransport(NativeThemeTransport):
     # 57 leaves room for the source route to a thermostat behind 7 routers.
     request_size = 57
     response_size = 72
-    unavailable_error = "Zigbee theme deployment unavailable. Check the thermostat and Zigbee connection."
+    unavailable_error = "theme_zigbee_unavailable"
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
@@ -266,13 +264,13 @@ class ZhaThemeTransport(NativeThemeTransport):
             )
             records = getattr(reply, "status_records", None)
             if not records or records[0].status != foundation.Status.SUCCESS:
-                raise HomeAssistantError("Zigbee theme attribute read refused")
+                raise error("theme_zigbee_refused")
             value = records[0].value.value
             return bytes(value) if attr == RESPONSE else int(value)
         except HomeAssistantError:
             raise
         except Exception as err:
-            raise HomeAssistantError("Zigbee theme attribute read failed") from err
+            raise error("theme_zigbee_refused") from err
 
     async def _write(self, connection: Any, frame: bytes) -> None:
         from zigpy import types as t
@@ -288,8 +286,8 @@ class ZhaThemeTransport(NativeThemeTransport):
                 [record.status for record in records] if records is not None else [getattr(reply, "status", None)]
             )
             if any(status != foundation.Status.SUCCESS for status in statuses):
-                raise HomeAssistantError("Zigbee thermostat rejected the theme attribute write")
+                raise error("theme_zigbee_refused")
         except HomeAssistantError:
             raise
         except Exception as err:
-            raise HomeAssistantError("Zigbee theme attribute write failed") from err
+            raise error("theme_zigbee_refused") from err

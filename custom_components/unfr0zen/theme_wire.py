@@ -8,6 +8,8 @@ import struct
 
 from homeassistant.exceptions import HomeAssistantError
 
+from .errors import error
+
 PUSH = 0x01
 POLL = 0x02
 WIRE_ERROR = 0x7F
@@ -28,7 +30,7 @@ async def rpc(
     """Send and receive one JSON operation, retrying identical wire frames."""
     data = json.dumps(request, separators=(",", ":")).encode()
     if len(data) > MAX_REQUEST:
-        raise HomeAssistantError("Theme request is too large")
+        raise error("theme_device_protocol")
     token = secrets.randbits(32) or 1
 
     async def matched(frame: bytes, op: int, accept: Callable[[bytes], bool]) -> bytes:
@@ -51,11 +53,11 @@ async def rpc(
                     # The caller's operation timeout bounds these polls.
                     await asyncio.sleep(0.25)
                     continue
-                raise HomeAssistantError(f"Theme transport rejected request: {WIRE_ERRORS.get(code, code)}")
+                raise error("theme_device_busy" if WIRE_ERRORS.get(code) == "busy" else "theme_device_protocol")
             if reply[0] == op and accept(reply):
                 return reply
             attempts += 1
-        raise HomeAssistantError("No matching theme transport response. Retry the operation.")
+        raise error("theme_reply_invalid")
 
     fragment_size = request_size - 8
     for offset in range(0, len(data), fragment_size):
@@ -87,13 +89,13 @@ async def rpc(
             or not fragment
             or len(received) + len(fragment) > size
         ):
-            raise HomeAssistantError("Invalid theme transport response")
+            raise error("theme_reply_invalid")
         total = size
         received.extend(fragment)
     try:
         value = json.loads(received)
     except ValueError, TypeError:
-        raise HomeAssistantError("Invalid theme transport JSON response") from None
+        raise error("theme_reply_invalid") from None
     if not isinstance(value, dict):
-        raise HomeAssistantError("Invalid theme transport response")
+        raise error("theme_reply_invalid")
     return value

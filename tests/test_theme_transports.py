@@ -167,7 +167,7 @@ async def exercise_install(hass, manager, installer, select_id):
         await manager.task
     assert manager.pending is not None
     assert manager.progress["state"] == "error"
-    assert manager.progress["error"] == "interrupted radio write"
+    assert manager.progress["error_key"] == "theme_device_error"
     job = manager.pending["job"]
     await wait_query(manager)
     await manager.action("retry", "")
@@ -394,14 +394,14 @@ async def test_stock_matter_server_reports_extension_requirement_without_deploym
     entry, manager, entity = await setup_native(hass, "matter", patcher, legacy=True)
     try:
         assert not manager.inventory and not manager.online
-        assert "Matter server extension" in manager.error
+        assert manager.error == "theme_matter_unavailable"
         assert hass.states.get(entity).state == "Stock"
-        assert "Matter server extension" in hass.states.get(entity).attributes["theme_progress"]["error"]
+        assert hass.states.get(entity).attributes["theme_progress"]["error_key"] == "theme_matter_unavailable"
         assert not installer.requests
         client = await hass_ws_client(hass)
         await client.send_json_auto_id({"type": "unfr0zen/themes", "entity_id": entity, "op": "browse"})
         result = await client.receive_json()
-        assert not result["success"] and "Matter server extension" in result["error"]["message"]
+        assert not result["success"] and result["error"]["translation_key"] == "theme_matter_unavailable"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
         patcher.stop()

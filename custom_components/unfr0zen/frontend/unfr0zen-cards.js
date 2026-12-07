@@ -2424,17 +2424,19 @@ const THEME_STYLES = `
     --u0-control: color-mix(in srgb, var(--u0-text) 14%, transparent);
     --u0-error: var(--error-color, #db4437);
     display: block;
+    container-type: inline-size;
   }
-  ha-card { padding: 12px; color: var(--u0-text); }
-  .tile { display: flex; align-items: center; gap: 12px; }
-  .badge {
-    width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-    color: var(--u0-accent); background: color-mix(in srgb, var(--u0-accent) 20%, transparent); flex: none;
-  }
+  ha-card { padding: 12px; color: var(--u0-text); container-type: inline-size; }
+  .tile { display: flex; align-items: center; gap: 12px; padding-left: 4px; }
   .names { flex: 1; min-width: 0; }
   .name, .state, .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .name { font-weight: 500; font-size: 1rem; }
-  .state { color: var(--u0-muted); font-size: 0.875rem; margin-top: 2px; }
+  /* The schedule cards' title, which narrows at the same card width (their
+     420px content box less their wider padding). */
+  .name { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+  @container (max-width: 436px) {
+    .name { font-size: 1.2rem; }
+  }
+  .state { color: var(--u0-muted); font-size: 0.95rem; margin-top: 4px; }
   .state.error, .notice.error { color: var(--u0-error); }
   .bar { height: 4px; border-radius: 2px; background: var(--u0-control); margin-top: 6px; overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--u0-accent); }
@@ -2566,6 +2568,8 @@ class Unfr0zenThemesCard extends HTMLElement {
         this._language = language;
         this.setAttribute?.("lang", language);
         this._render();
+        // The integration's errors, which the card shows by their keys.
+        hass.loadBackendTranslation?.("exceptions", "unfr0zen")?.then?.(() => this._render());
       }
     });
     const state = hass.states[this._config?.entity];
@@ -2599,8 +2603,44 @@ class Unfr0zenThemesCard extends HTMLElement {
   }
 
   _label(inv, id) {
-    return inv?.themes.find(theme => theme.id === id)?.label
-      ?? this._catalog?.themes?.find(theme => theme.id === id)?.name ?? id;
+    const installed = inv?.themes.find(theme => theme.id === id);
+    if (installed) return this._installedLabel(installed);
+    return this._themeName(this._catalog?.themes?.find(theme => theme.id === id)) || (id === "stock" ? t("themes_stock") : id);
+  }
+
+  /** An installed theme's name: Stock's in the cards' language, a catalogue theme's as the catalogue
+   * translates it, a theme of the user's own as its theme.lua names it. */
+  _installedLabel(theme) {
+    if (theme.id === "stock" && theme.source === "bundled") return t("themes_stock");
+    const release = theme.source === "managed" && this._catalog?.themes?.find(item => item.id === theme.id);
+    return release ? this._themeName(release) : theme.label;
+  }
+
+  /** A catalogue theme's name and description in the cards' language, where the catalogue has them. */
+  _themeName(theme) {
+    return theme?.translations?.[language]?.name ?? theme?.name ?? "";
+  }
+
+  _themeDescription(theme) {
+    return theme?.translations?.[language]?.description ?? theme?.description ?? "";
+  }
+
+  /** An error the integration gave, in the user's language from its key, or as it came. */
+  _say(problem) {
+    if (!problem) return "";
+    if (typeof problem === "string") return problem;
+    const said = problem.key && this._hass?.localize?.(`component.unfr0zen.exceptions.${problem.key}.message`, problem.placeholders ?? {});
+    return said || problem.text || "";
+  }
+
+  /** The error a rejected call carries: its text, and its key when the integration gave one. */
+  static _problem(err) {
+    return { text: err?.message ?? String(err), key: err?.translation_key, placeholders: err?.translation_placeholders };
+  }
+
+  /** A theme progress report's error. */
+  static _progressProblem(p) {
+    return p?.error ? { text: p.error, key: p.error_key, placeholders: p.error_placeholders } : null;
   }
 
   _iconButton(op, id, icon, label, disabled, kind = "") {
@@ -2632,12 +2672,11 @@ class Unfr0zenThemesCard extends HTMLElement {
     const v = this._view();
     const status = this._status(v);
     const p = v.attr.theme_progress ?? {};
-    const error = this._error ?? (!v.busy && p.state === "error" && p.error ? p.error : null);
+    const error = this._say(this._error ?? (!v.busy && p.state === "error" ? Unfr0zenThemesCard._progressProblem(p) : null));
     const failure = v.inv?.last_failure;
     const name = this._config.name ?? t("themes_title");
     return `
       <div class="tile">
-        <span class="badge"><ha-icon icon="mdi:palette-outline"></ha-icon></span>
         <div class="names"><div class="name">${escapeHtml(name)}</div>
           ${status ? `<div class="state${status.error ? " error" : ""}" role="status">${escapeHtml(status.text)}</div>` : ""}
           ${status?.percent != null ? `<div class="bar"><span style="width:${status.percent}%"></span></div>` : ""}
@@ -2651,8 +2690,8 @@ class Unfr0zenThemesCard extends HTMLElement {
         ${this._textButton("retry", t("themes_retry"), true, v.offline || !this._admin)}</div>` : ""}
       ${error && error !== this._dismissed ? `<div class="notice error" role="alert"><span>${escapeHtml(error)}</span>
         ${this._iconButton("dismiss", error, "mdi:close", t("themes_dismiss"), false)}</div>` : ""}
-      ${failure ? `<div class="notice error"><span>${escapeHtml(t("themes_failed", { name: this._label(v.inv, failure.id), error: failure.error }))}${
-        failure.action ? ` · ${escapeHtml(THEME_RECOVERY[failure.action] ? t(`themes_${THEME_RECOVERY[failure.action]}`) : failure.action)}` : ""}</span></div>` : ""}
+      ${failure ? `<div class="notice error"><span>${escapeHtml(t("themes_failed", { name: this._label(v.inv, failure.id) }))}${
+        THEME_RECOVERY[failure.action] ? ` · ${escapeHtml(t(`themes_${THEME_RECOVERY[failure.action]}`))}` : ""}</span></div>` : ""}
       ${this._state ? `<div class="list" role="list">${v.inv ? this._installed(v) : this._options(v)}</div>` : ""}`;
   }
 
@@ -2666,12 +2705,12 @@ class Unfr0zenThemesCard extends HTMLElement {
       return `<div class="row${active ? " active" : ""}" role="listitem">
         <button class="pick" data-op="activate" data-id="${escapeHtml(theme.id)}" aria-pressed="${active}" ${locked || active ? "disabled" : ""}>
           <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
-          <span class="label">${escapeHtml(theme.label)}</span>
+          <span class="label">${escapeHtml(this._installedLabel(theme))}</span>
           ${version ? `<span class="version">${escapeHtml(version)}</span>` : ""}
         </button>
-        ${release ? this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: theme.label }), false) : ""}
+        ${release ? this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: this._installedLabel(theme) }), false) : ""}
         ${theme.source !== "bundled"
-          ? this._iconButton("remove", theme.id, "mdi:delete-outline", active ? t("themes_delete_active") : t("themes_delete", { name: theme.label }), locked || active)
+          ? this._iconButton("remove", theme.id, "mdi:delete-outline", active ? t("themes_delete_active") : t("themes_delete", { name: this._installedLabel(theme) }), locked || active)
           : deletable ? '<span class="icon-button spacer"></span>' : ""}
       </div>`;
     }).join("");
@@ -2693,7 +2732,7 @@ class Unfr0zenThemesCard extends HTMLElement {
       return `<div class="row${active ? " active" : ""}" role="listitem">
         <button class="pick" data-option="${escapeHtml(option)}" aria-pressed="${active}" ${v.offline || active ? "disabled" : ""}>
           <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
-          <span class="label">${escapeHtml(option)}</span>
+          <span class="label">${escapeHtml(option === "Stock" ? t("themes_stock") : option)}</span>
         </button></div>`;
     }).join("");
   }
@@ -2747,9 +2786,10 @@ class Unfr0zenThemesCard extends HTMLElement {
   /** A failed download or transfer of a marketplace theme, for the marketplace to show. */
   _transferError(v, id) {
     const p = v.attr.theme_progress ?? {};
-    if (v.busy || p.state !== "error" || !p.error || p.error === this._dismissed) return "";
+    const error = this._say(Unfr0zenThemesCard._progressProblem(p));
+    if (v.busy || p.state !== "error" || !error || error === this._dismissed) return "";
     const theme = this._catalog?.themes?.find(item => item.id === p.id && (id === undefined || item.id === id));
-    return theme ? `<div class="notice error" role="alert"><span>${escapeHtml(theme.name)}: ${escapeHtml(p.error)}</span></div>` : "";
+    return theme ? `<div class="notice error" role="alert"><span>${escapeHtml(this._themeName(theme))}: ${escapeHtml(error)}</span></div>` : "";
   }
 
   /** One marketplace theme in full: its previews, version, people and license. */
@@ -2760,7 +2800,7 @@ class Unfr0zenThemesCard extends HTMLElement {
       ? this._iconButton("back", "", "mdi:arrow-left", t("back"), false)
       : this._iconButton("close", "", "mdi:close", t("close"), false);
     const head = `<div class="panel-head">${back}
-      <span class="panel-title" id="themes-market-title">${escapeHtml(theme?.name ?? this._details)}</span></div>`;
+      <span class="panel-title" id="themes-market-title">${escapeHtml(this._themeName(theme) || this._details)}</span></div>`;
     if (!theme) return `${head}<div class="market"><div class="notice"><span>${escapeHtml(t("themes_gone"))}</span></div></div>`;
     const shots = [["heating", t("heating")], ["cooling", t("cooling")], ["idle", t("themes_idle")], ["off", t("off")]]
       .filter(([state]) => theme.previews?.[state])
@@ -2769,10 +2809,10 @@ class Unfr0zenThemesCard extends HTMLElement {
     const fact = (term, value) => (value ? `<dt>${term}</dt><dd>${value}</dd>` : "");
     const contributors = Array.isArray(theme.contributors) ? theme.contributors.map(person => this._person(person)).join("<br>") : "";
     return `${head}<div class="market">
-      ${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+      ${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._say(this._marketError))}</span></div>` : ""}
       ${this._transferError(v, theme.id)}
       ${shots ? `<div class="shots">${shots}</div>` : ""}
-      ${theme.description ? `<p class="detail-text">${escapeHtml(theme.description)}</p>` : ""}
+      ${this._themeDescription(theme) ? `<p class="detail-text">${escapeHtml(this._themeDescription(theme))}</p>` : ""}
       <dl class="facts">
         ${fact(t("themes_version"), escapeHtml(themeVersion(theme.version)))}
         ${fact(t("themes_author"), theme.author ? this._person(theme.author) : "")}
@@ -2789,22 +2829,23 @@ class Unfr0zenThemesCard extends HTMLElement {
     const catalog = this._catalog;
     const query = (this._query ?? "").trim().toLowerCase();
     const matches = (catalog?.themes ?? []).filter(theme =>
-      !query || [theme.name, theme.description, theme.id].some(text => String(text ?? "").toLowerCase().includes(query)));
+      !query || [theme.name, theme.description, this._themeName(theme), this._themeDescription(theme), theme.id]
+        .some(text => String(text ?? "").toLowerCase().includes(query)));
     const items = matches.map(theme => `<div class="item">
         <img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-        <div class="about"><div class="label">${escapeHtml(theme.name)}${
+        <div class="about"><div class="label">${escapeHtml(this._themeName(theme))}${
           themeVersion(theme.version) ? ` <span class="version">${escapeHtml(theme.version)}</span>` : ""}</div>
-          ${theme.description ? `<div class="description">${escapeHtml(theme.description)}</div>` : ""}</div>
-        ${this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: theme.name }), false)}
+          ${this._themeDescription(theme) ? `<div class="description">${escapeHtml(this._themeDescription(theme))}</div>` : ""}</div>
+        ${this._iconButton("details", theme.id, "mdi:information-outline", t("themes_about", { name: this._themeName(theme) }), false)}
         <div class="act">${this._actionSizers()}${this._marketAction(v, theme)}</div></div>`).join("");
     let body = items;
     const notice = (text) => `<div class="notice"><span>${escapeHtml(text)}</span></div>`;
     if (this._loading && !catalog) body = notice(t("themes_loading"));
     else if (catalog && !catalog.themes?.length) body = notice(t("themes_empty"));
     else if (catalog && !items) body = notice(t("themes_no_match", { query: this._query.trim() }));
-    return `${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+    return `${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._say(this._marketError))}</span></div>` : ""}
       ${this._transferError(v)}
-      ${catalog?.warning ? `<div class="notice"><span>${escapeHtml(catalog.warning)}</span></div>` : ""}
+      ${catalog?.warning ? `<div class="notice"><span>${escapeHtml(this._say({ text: catalog.warning, key: catalog.warning_key }))}</span></div>` : ""}
       ${body}`;
   }
 
@@ -2861,7 +2902,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     this._marketError = null;
     this._render();
     try { this._catalog = await this._request(refresh ? "refresh" : "browse"); }
-    catch (err) { this._marketError = err?.message ?? String(err); }
+    catch (err) { this._marketError = Unfr0zenThemesCard._problem(err); }
     finally { this._loading = false; this._render(); }
   }
 
@@ -2926,9 +2967,9 @@ class Unfr0zenThemesCard extends HTMLElement {
     this._render();
     try { await this._request(op, id ?? ""); }
     catch (err) {
-      const message = err?.message ?? String(err);
-      if (op === "install") this._marketError = message;
-      else this._error = message;
+      const problem = Unfr0zenThemesCard._problem(err);
+      if (op === "install") this._marketError = problem;
+      else this._error = problem;
     }
     finally { this._sending = false; this._render(); }
   }
@@ -2937,7 +2978,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     try {
       await this._hass.callService("select", "select_option", { option }, { entity_id: this._config.entity });
     } catch (err) {
-      this._error = err?.message ?? String(err);
+      this._error = Unfr0zenThemesCard._problem(err);
       this._render();
     }
   }

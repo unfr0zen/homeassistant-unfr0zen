@@ -315,6 +315,141 @@
     },
     "lock_needs_pin": {
       "message": "Le Nest a refusé de se verrouiller : il faut un PIN, réglé sur le Nest ou via MQTT ou Zigbee"
+    },
+    "theme_download_failed": {
+      "message": "Impossible de télécharger le paquet du thème."
+    },
+    "theme_download_http": {
+      "message": "Impossible de télécharger le paquet du thème (HTTP {status})."
+    },
+    "theme_download_too_large": {
+      "message": "Le paquet du thème dépasse la taille permise par son entrée de catalogue."
+    },
+    "theme_download_timeout": {
+      "message": "Le téléchargement du thème a expiré."
+    },
+    "theme_package_invalid": {
+      "message": "Le manifeste signé du thème est invalide."
+    },
+    "theme_package_mismatch": {
+      "message": "Le paquet téléchargé ne correspond pas à son manifeste signé."
+    },
+    "theme_cached_package_mismatch": {
+      "message": "Le paquet enregistré ne correspond plus à son manifeste. Annulez puis réinstallez-le."
+    },
+    "theme_no_response": {
+      "message": "Aucune réponse du thermostat. Vérifiez sa connexion et réessayez."
+    },
+    "theme_offline": {
+      "message": "Le thermostat est hors ligne."
+    },
+    "theme_busy": {
+      "message": "Une opération sur les thèmes est déjà en cours."
+    },
+    "theme_no_pending": {
+      "message": "Aucune installation interrompue."
+    },
+    "theme_retry_pending": {
+      "message": "Réessayez l'opération interrompue pour obtenir son résultat."
+    },
+    "theme_resolve_pending": {
+      "message": "Réessayez ou annulez d'abord l'opération interrompue."
+    },
+    "theme_catalogue_unavailable": {
+      "message": "Le catalogue de thèmes est indisponible."
+    },
+    "theme_not_in_catalogue": {
+      "message": "Ce thème n'est plus dans le catalogue. Actualisez et réessayez."
+    },
+    "theme_local_conflict": {
+      "message": "Un de vos propres thèmes porte déjà ce nom sur le thermostat."
+    },
+    "theme_already_installed": {
+      "message": "Cette version du thème est déjà installée."
+    },
+    "theme_not_installed": {
+      "message": "Ce thème n'est pas installé."
+    },
+    "theme_stock_not_removable": {
+      "message": "Le thème Original ne peut pas être supprimé."
+    },
+    "theme_remove_active": {
+      "message": "Choisissez un autre thème avant de supprimer celui-ci."
+    },
+    "theme_transfer_stalled": {
+      "message": "Le thermostat n'accepte plus le thème. Réessayez pour reprendre."
+    },
+    "theme_install_unconfirmed": {
+      "message": "Le thermostat n'a pas confirmé l'installation."
+    },
+    "theme_wrong_package": {
+      "message": "Le thermostat a installé un autre paquet que celui envoyé."
+    },
+    "theme_cancel_unconfirmed": {
+      "message": "Le thermostat n'a pas confirmé l'annulation."
+    },
+    "theme_operation_unconfirmed": {
+      "message": "Le thermostat n'a pas confirmé l'opération."
+    },
+    "theme_reply_invalid": {
+      "message": "La réponse du thermostat est illisible. Réessayez l'opération."
+    },
+    "theme_select_required": {
+      "message": "Choisissez un sélecteur de thème d'écran d'accueil unfr0zen."
+    },
+    "theme_unsupported": {
+      "message": "Le micrologiciel de ce thermostat ne prend pas en charge l'installation de thèmes."
+    },
+    "theme_matter_unavailable": {
+      "message": "L'installation de thèmes via Matter est indisponible. Mettez à jour le micrologiciel du thermostat et vérifiez sa connexion."
+    },
+    "theme_zigbee_unavailable": {
+      "message": "L'installation de thèmes via Zigbee est indisponible. Vérifiez le thermostat et sa connexion Zigbee."
+    },
+    "theme_matter_refused": {
+      "message": "Le thermostat a refusé le transfert du thème via Matter."
+    },
+    "theme_zigbee_refused": {
+      "message": "Le thermostat a refusé le transfert du thème via Zigbee."
+    },
+    "theme_catalogue_stale": {
+      "message": "Impossible d'actualiser le catalogue ; le dernier reçu est affiché."
+    },
+    "theme_catalogue_missing": {
+      "message": "Impossible de charger le catalogue de thèmes."
+    },
+    "theme_device_busy": {
+      "message": "Le thermostat est occupé. Réessayez dans un instant."
+    },
+    "theme_device_installing": {
+      "message": "Une autre installation est en cours sur le thermostat."
+    },
+    "theme_device_unavailable": {
+      "message": "Le programme d'installation des thèmes du thermostat est indisponible."
+    },
+    "theme_device_storage_full": {
+      "message": "L'espace des thèmes du thermostat est plein. Supprimez d'abord un thème que vous n'utilisez pas."
+    },
+    "theme_device_no_space": {
+      "message": "Le thermostat n'a pas assez d'espace libre pour ce thème."
+    },
+    "theme_device_cannot_draw": {
+      "message": "Le thermostat n'a pas pu afficher ce thème, il n'a donc pas été installé."
+    },
+    "theme_device_bad_package": {
+      "message": "Le thermostat a refusé le paquet du thème."
+    },
+    "theme_device_changed": {
+      "message": "Le thème a changé sur le thermostat entre-temps. Réessayez."
+    },
+    "theme_device_activation_unconfirmed": {
+      "message": "Le thermostat n'a pas confirmé le changement de thème."
+    },
+    "theme_device_protocol": {
+      "message": "Le thermostat et Home Assistant ont perdu le fil du transfert. Réessayez."
+    },
+    "theme_device_error": {
+      "message": "Le thermostat a refusé l'opération sur le thème."
     }
   }
 }
