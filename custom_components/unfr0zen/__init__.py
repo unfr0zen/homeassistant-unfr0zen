@@ -185,8 +185,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> 
     await display.async_start()
     temperature_lock = TemperatureLock(hass, entry)
     entry.runtime_data = Runtime(ScheduleCoordinator(hass, entry, backend), device, display, temperature_lock)
-    if entry.data[CONF_TRANSPORT] == NESTLOCAL:
-        manager = ThemeManager(hass, entry, lambda: display.update_theme_inventory(manager.inventory))
+    if entry.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M, MATTER, ZHA):
+        manager = ThemeManager(hass, entry, lambda: display.update_theme_inventory(manager.inventory, manager.error))
         entry.runtime_data.themes = manager
         await manager.start()
     await temperature_lock.async_start()

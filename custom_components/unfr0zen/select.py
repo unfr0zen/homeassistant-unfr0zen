@@ -2,9 +2,11 @@
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScheduleConfigEntry
+from .const import CONF_TRANSPORT, NESTLOCAL
 from .display import DisplayEntity, add_display_entities
 
 
@@ -19,7 +21,10 @@ class ThemeSelect(DisplayEntity, SelectEntity):
     def extra_state_attributes(self):
         manager = self.coordinator.entry.runtime_data.themes
         if manager is None or not manager.inventory:
-            return {"theme_selector": True}
+            result = {"theme_selector": True}
+            if manager is not None and manager.error:
+                result["theme_progress"] = {"state": "error", "error": manager.error}
+            return result
         return {
             "theme_selector": True,
             "theme_inventory": manager.inventory,
@@ -30,6 +35,11 @@ class ThemeSelect(DisplayEntity, SelectEntity):
         }
 
     @property
+    def available(self) -> bool:
+        manager = self.coordinator.entry.runtime_data.themes
+        return super().available and (manager is None or not manager.inventory or manager.online)
+
+    @property
     def options(self) -> list[str]:
         return self.coordinator.data.get("themes", [])
 
@@ -38,4 +48,12 @@ class ThemeSelect(DisplayEntity, SelectEntity):
         return self.coordinator.data.get(self.key)
 
     async def async_select_option(self, option: str) -> None:
+        entry = self.coordinator.entry
+        manager = entry.runtime_data.themes
+        if manager is not None and manager.inventory and entry.data[CONF_TRANSPORT] != NESTLOCAL:
+            theme = next((item for item in manager.inventory["themes"] if item["label"] == option), None)
+            if theme is None:
+                raise HomeAssistantError("Theme is not installed")
+            await manager.action("activate", theme["id"])
+            return
         await self.coordinator.async_write(self.key, option, self._context)

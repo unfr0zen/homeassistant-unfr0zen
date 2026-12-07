@@ -40,13 +40,15 @@ class ZhaBackend(Backend):
         super().__init__(hass)
         self.ieee = ieee
 
+    def _device(self) -> Any:
+        from homeassistant.components.zha.helpers import get_zha_gateway
+        from zigpy.types import EUI64
+
+        return get_zha_gateway(self.hass).devices[EUI64.convert(self.ieee)]
+
     def _cluster(self, cluster_id: int = THERMOSTAT) -> Any:
         try:
-            from homeassistant.components.zha.helpers import get_zha_gateway
-            from zigpy.types import EUI64
-
-            device = get_zha_gateway(self.hass).devices[EUI64.convert(self.ieee)]
-            return device.device.endpoints[ENDPOINT].in_clusters[cluster_id]
+            return self._device().device.endpoints[ENDPOINT].in_clusters[cluster_id]
         except (ImportError, KeyError, AttributeError, ValueError) as err:
             raise error("zha_no_cluster", cluster=f"0x{cluster_id:04X}", ieee=self.ieee, error=repr(err)) from err
 

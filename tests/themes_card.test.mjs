@@ -207,3 +207,13 @@ test("a catalogue author may still be plain text", () => {
   c._details = "paper";
   assert.match(c._detailsHtml(), /<dt>Author<\/dt><dd>unfr0zen contributors<\/dd>/);
 });
+
+test("an incompatible Matter server shows the extension requirement and keeps the old selector", () => {
+  const { html } = card({
+    options: ["Stock", "Paper"],
+    theme_progress: { state: "error", error: "Install the unfr0zen Matter server extension" },
+  });
+  assert.match(html(), /Matter server extension/);
+  assert.match(html(), /data-option="Paper"/);
+  assert.doesNotMatch(html(), /data-op="market"|data-op="remove"/);
+});

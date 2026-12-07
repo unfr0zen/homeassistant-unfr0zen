@@ -86,7 +86,7 @@ Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by
 schedule or a compatible theme inventory. Both capabilities use the same entry; calendars appear when schedules
 are available.
 
-Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. The current Matter firmware exposes none of these display settings. Device controls work independently of the calendars.
+Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
 
 ## Using the calendars
 
@@ -184,13 +184,25 @@ entity: select.nest_thermostat_home_screen_theme
     <img src="docs/images/themes-card-light.png" alt="Installed themes with their versions, the active one checked, delete buttons and the marketplace button" width="400">
 </picture>
 
-With compatible direct MQTT firmware, the card lists the installed themes with the active one checked; tap a theme
+With compatible firmware over MQTT, Zigbee2MQTT, ZHA or Matter, the card lists the installed themes with the active one checked; tap a theme
 to activate it. The storefront button opens the theme marketplace, which loads the published
 [theme catalogue](https://unfr0zen.github.io/themes/) from GitHub Pages. Home Assistant
 downloads signed packages anonymously from GitHub Container Registry (GHCR) using their content digests rather than
 mutable tags. No GitHub account or token configuration is needed. Installation runs in Home Assistant, not the browser.
 Home Assistant and the thermostat verify the Ed25519-signed manifest and check the package's size and SHA-256.
 Installation does not activate a theme automatically.
+
+- **MQTT:** deployment uses the direct nestlocal topic for that thermostat.
+- **Zigbee2MQTT:** use the current unfr0zen converter. Already paired thermostats may need a re-interview after
+  updating firmware so Zigbee2MQTT discovers the theme deployment cluster.
+- **ZHA:** uses the thermostat's manufacturer-specific theme cluster. Re-interview the device if that cluster
+  is absent after updating firmware.
+- **Matter:** requires the [unfr0zen Matter server extension](https://github.com/unfr0zen/unfr0zen/tree/main/integrations/matter)
+  for Python Matter Server 8.1.2. Follow its startup instructions: stock Matter Server and Matter.js do not
+  support writing the vendor-specific theme attributes. Ordinary Matter controls still work without the
+  extension, but theme deployment is disabled.
+
+Radio transfers use smaller chunks and may take longer than MQTT; keep the thermostat and controller connected.
 
 Every theme but Stock can be deleted, including local ones; pick another theme before deleting the active one.
 Catalogue themes show their version and can be updated from the marketplace. Installs never

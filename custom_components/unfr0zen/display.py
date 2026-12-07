@@ -57,6 +57,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self.sources: dict[str, str] = {}
         self._reported: dict[str, Any] = {}
         self._theme_inventory: dict[str, Any] = {}
+        self._theme_error: str | None = None
 
     def _source_domain(self, key: str) -> str:
         return "select" if self.transport == MATTER and key in MATTER_PRESETS else DOMAINS[key]
@@ -95,14 +96,15 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                 else []
             )
         if self.transport == Z2M:
-            values = self.data | values
+            values = self._reported | values
         self._reported = values
         self._update_display(values)
 
     @callback
-    def update_theme_inventory(self, inventory: dict) -> None:
+    def update_theme_inventory(self, inventory: dict, error: str | None = None) -> None:
         """Inventory is authoritative for a capable thermostat, even without state."""
         self._theme_inventory = inventory
+        self._theme_error = error
         if not self._update_display(self._reported):
             self.async_update_listeners()
 
@@ -115,6 +117,10 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                 "theme": next((theme["label"] for theme in themes if theme["id"] == active), active),
                 "themes": [theme["label"] for theme in themes],
             }
+        elif self._theme_error and "theme" not in values:
+            # A discovered deployment capability whose controller cannot
+            # write it still needs to expose the actionable error in HA.
+            values = values | {"theme": None, "themes": []}
         if values != self.data:
             self.async_set_updated_data(values)
             return True
@@ -149,8 +155,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                     values[key] = preset_value(state.state)
                 if key == "theme":
                     values["themes"] = state.attributes.get("options", [])
-            if self.data != values:
-                self.async_set_updated_data(values)
+            self._reported = values
+            self._update_display(values)
 
         @callback
         def bind(event: Event | None = None) -> None:

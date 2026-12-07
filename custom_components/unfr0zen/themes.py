@@ -13,7 +13,7 @@ from uuid import uuid4
 from aiohttp import ClientError
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from homeassistant.components import mqtt, websocket_api
+from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -21,7 +21,9 @@ from homeassistant.helpers.entity_registry import async_get as entity_registry
 from homeassistant.helpers.storage import Store
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL, Z2M
+from .native_theme_transport import MatterThemeTransport, ZhaThemeTransport
+from .theme_transport import MqttThemeTransport, ThemeTransport
 
 CATALOG_ROOT = "https://unfr0zen.github.io/themes/"
 CATALOG = CATALOG_ROOT + "index.json"
@@ -307,7 +309,14 @@ class ThemeManager:
     def __init__(self, hass: HomeAssistant, entry, changed) -> None:
         self.hass = hass
         self.entry = entry
-        self.base = entry.data["base"]
+        transport = entry.data[CONF_TRANSPORT]
+        self.transport: ThemeTransport = (
+            MqttThemeTransport(hass, entry)
+            if transport in (NESTLOCAL, Z2M)
+            else MatterThemeTransport(hass, entry)
+            if transport == MATTER
+            else ZhaThemeTransport(hass, entry)
+        )
         self.changed = changed
         self.inventory: dict = {}
         self.progress: dict = {}
@@ -323,15 +332,20 @@ class ThemeManager:
     def busy(self) -> bool:
         return self.task is not None and not self.task.done()
 
+    @property
+    def online(self) -> bool:
+        return self.transport.online and self.entry.runtime_data.display.online
+
+    @property
+    def error(self) -> str | None:
+        return self.transport.error
+
     async def start(self) -> None:
         self.pending = await self.store.async_load()
-        for suffix, handler in (
-            ("status", self._status),
-            ("inventory", self._inventory),
-        ):
-            self.entry.async_on_unload(
-                await mqtt.async_subscribe(self.hass, f"{self.base}/theme_install/{suffix}", handler, qos=1)
-            )
+        # Only replay a job recovered at startup. An error in an operation
+        # started here must remain visible until the user explicitly retries.
+        self.resumed = self.pending is None
+        await self.transport.start(self._inventory, self._status, self._connection_changed, lambda: self.busy)
         self.entry.async_on_unload(self.stop)
 
     @callback
@@ -340,26 +354,20 @@ class ThemeManager:
             self.task.cancel()
 
     @callback
-    def _inventory(self, message) -> None:
-        try:
-            value = validated_inventory(json.loads(message.payload) if message.payload else {})
-        except ValueError, TypeError:
-            return
-        self.inventory = value
-        if value and self.pending and not self.resumed and not self.busy:
+    def _inventory(self, value: object) -> None:
+        self.inventory = validated_inventory(value)
+        self._connection_changed()
+
+    @callback
+    def _connection_changed(self) -> None:
+        if self.inventory and self.online and self.pending and not self.resumed and not self.busy:
             self.resumed = True
             self._launch(self._resume())
         self.changed()
 
     @callback
-    def _status(self, message) -> None:
-        if message.retain:
-            return
-        try:
-            status = json.loads(message.payload)
-            if status["job"] != self.job:
-                return
-        except ValueError, TypeError, KeyError:
+    def _status(self, status: object) -> None:
+        if not isinstance(status, dict) or status.get("job") != self.job:
             return
         if self.waiter is not None and not self.waiter.done() and self.expected(status):
             self.waiter.set_result(status)
@@ -394,14 +402,8 @@ class ThemeManager:
         for _ in range(3):
             self.waiter = self.hass.loop.create_future()
             try:
-                await mqtt.async_publish(
-                    self.hass,
-                    f"{self.base}/set/theme_install",
-                    json.dumps({"op": op, "job": self.job, **fields}),
-                    qos=1,
-                    retain=False,
-                )
-                async with asyncio.timeout(TIMEOUT):
+                async with asyncio.timeout(self.transport.timeout or TIMEOUT):
+                    await self.transport.send({"op": op, "job": self.job, **fields})
                     status = await self.waiter
                 if status.get("state") == "error":
                     raise DeviceError(str(status.get("error", "Thermostat rejected operation")))
@@ -410,7 +412,7 @@ class ThemeManager:
                 continue
             finally:
                 self.waiter = None
-        raise HomeAssistantError("No response from thermostat. Check MQTT and retry.")
+        raise HomeAssistantError("No response from thermostat. Check its connection and retry.")
 
     @callback
     def _launch(self, work) -> None:
@@ -425,11 +427,12 @@ class ThemeManager:
         finally:
             self.task = None
             self.changed()
+        self.transport.refresh()
 
-    async def action(self, op: str, theme_id: str, catalog: ThemeCatalog) -> None:
+    async def action(self, op: str, theme_id: str, catalog: ThemeCatalog | None = None) -> None:
         if not self.inventory:
-            raise HomeAssistantError("Theme deployment is not supported by this thermostat")
-        if not self.entry.runtime_data.display.online:
+            raise HomeAssistantError(self.error or "Theme deployment is not supported by this thermostat")
+        if not self.online:
             raise HomeAssistantError("Thermostat is offline")
         if self.busy:
             raise HomeAssistantError("A theme operation is already running")
@@ -443,11 +446,13 @@ class ThemeManager:
         if self.pending:
             raise HomeAssistantError("Resolve the pending theme operation first")
         if op == "install":
+            if catalog is None:
+                raise HomeAssistantError("Theme catalogue unavailable")
             result = await catalog.get()
             item = next((item for item in result["themes"] if item["id"] == theme_id), None)
             if not item:
                 raise HomeAssistantError("Theme is no longer in the catalogue. Refresh and try again.")
-            if not self.inventory or not self.entry.runtime_data.display.online:
+            if not self.inventory or not self.online:
                 raise HomeAssistantError("Thermostat went offline")
             existing = next((theme for theme in self.inventory["themes"] if theme["id"] == theme_id), None)
             if existing and existing["source"] != "managed":
@@ -503,7 +508,8 @@ class ThemeManager:
                 if offset == len(package):
                     status = await self._request("finish")
                     break
-                chunk = package[offset : offset + self.inventory["chunk_size"]]
+                chunk_size = min(self.inventory["chunk_size"], self.transport.chunk_limit)
+                chunk = package[offset : offset + chunk_size]
                 status = await self._request("chunk", offset=offset, data=base64.b64encode(chunk).decode())
                 if status.get("state") == "receiving" and status.get("offset", -1) <= offset:
                     raise HomeAssistantError("Thermostat did not advance transfer. Retry to resume.")
@@ -583,7 +589,7 @@ def register_theme_api(hass: HomeAssistant) -> None:
             connection.send_error(msg["id"], "not_supported", "Choose an unfr0zen theme selector")
             return
         if not manager.inventory:
-            connection.send_error(msg["id"], "not_supported", "Theme deployment unavailable")
+            connection.send_error(msg["id"], "not_supported", manager.error or "Theme deployment unavailable")
             return
         try:
             op = msg["op"]
