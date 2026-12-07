@@ -159,5 +159,22 @@
   "themes_config_entity": "Sélecteur de thème",
   "picker_themes_name": "Thèmes unfr0zen",
   "picker_themes_description": "Installe et gère les thèmes de l'écran d'accueil",
-  "themes_stock": "Original"
+  "themes_stock": "Original",
+  "panel_overview": "Vue d’ensemble",
+  "panel_thermostats": "Thermostats",
+  "panel_empty": "Aucun thermostat pour l’instant. Ajoutez-en un dans Paramètres → Appareils et services.",
+  "panel_area": "Pièce",
+  "panel_serial": "Numéro de série",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Mise à jour disponible",
+  "panel_connections": "Connexions",
+  "panel_in_use": "Utilisée",
+  "panel_available": "Disponible",
+  "panel_open_device": "Ouvrir l’appareil {protocol}",
+  "panel_about": "À propos",
+  "panel_load_failed": "Impossible de charger les thermostats : {error}",
+  "panel_menu": "Menu",
+  "panel_rename": "Renommer",
+  "panel_name": "Nom",
+  "panel_themes": "Thèmes"
 }

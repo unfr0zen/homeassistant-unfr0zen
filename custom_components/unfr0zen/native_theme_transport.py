@@ -14,6 +14,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_DEVICE, CONF_IEEE
 from .errors import error
+from .link import link
 from .matter_backend import MatterBackend
 from .theme_wire import rpc
 from .zha_backend import NEST_LABS, ZhaBackend
@@ -150,7 +151,7 @@ class MatterThemeTransport(NativeThemeTransport):
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
-        self.backend = MatterBackend(hass, entry.data[CONF_DEVICE])
+        self.backend = MatterBackend(hass, link(entry)[CONF_DEVICE])
         self.unsubscribe: Callable | None = None
         self.subscribed_node = None
 
@@ -240,7 +241,7 @@ class ZhaThemeTransport(NativeThemeTransport):
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
-        self.backend = ZhaBackend(hass, entry.data[CONF_IEEE])
+        self.backend = ZhaBackend(hass, link(entry)[CONF_IEEE])
 
     def _connection(self) -> Any:
         return self.backend._cluster(ZIGBEE_CLUSTER)

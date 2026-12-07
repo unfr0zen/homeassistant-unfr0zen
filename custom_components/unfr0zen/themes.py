@@ -25,6 +25,7 @@ import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL, Z2M
 from .errors import error
+from .link import entity_prefix, link
 from .native_theme_transport import MatterThemeTransport, ZhaThemeTransport
 from .theme_transport import MqttThemeTransport, ThemeTransport
 
@@ -372,7 +373,7 @@ class ThemeManager:
     def __init__(self, hass: HomeAssistant, entry, changed) -> None:
         self.hass = hass
         self.entry = entry
-        transport = entry.data[CONF_TRANSPORT]
+        transport = link(entry)[CONF_TRANSPORT]
         self.transport: ThemeTransport = (
             MqttThemeTransport(hass, entry)
             if transport in (NESTLOCAL, Z2M)
@@ -706,7 +707,7 @@ def register_theme_api(hass: HomeAssistant) -> None:
             or entity.platform != DOMAIN
             or entity.domain != "select"
             or manager is None
-            or entity.unique_id != f"{entry.unique_id or entry.entry_id}-theme"
+            or entity.unique_id != f"{entity_prefix(entry)}-theme"
         ):
             send_error(connection, msg["id"], "not_supported", error("theme_select_required"))
             return

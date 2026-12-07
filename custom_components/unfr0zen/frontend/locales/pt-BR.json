@@ -159,5 +159,22 @@
   "themes_config_entity": "Seletor de tema",
   "picker_themes_name": "Temas unfr0zen",
   "picker_themes_description": "Instala e gerencia temas da tela inicial",
-  "themes_stock": "Original"
+  "themes_stock": "Original",
+  "panel_overview": "Visão geral",
+  "panel_thermostats": "Termostatos",
+  "panel_empty": "Nenhum termostato ainda. Adicione um em Configurações → Dispositivos e serviços.",
+  "panel_area": "Área",
+  "panel_serial": "Número de série",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Atualização disponível",
+  "panel_connections": "Conexões",
+  "panel_in_use": "Em uso",
+  "panel_available": "Disponível",
+  "panel_open_device": "Abrir o dispositivo {protocol}",
+  "panel_about": "Sobre",
+  "panel_load_failed": "Não foi possível carregar os termostatos: {error}",
+  "panel_menu": "Menu",
+  "panel_rename": "Renomear",
+  "panel_name": "Nome",
+  "panel_themes": "Temas"
 }

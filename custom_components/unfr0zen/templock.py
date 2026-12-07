@@ -36,6 +36,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
 from .errors import error, invalid
+from .link import link
 
 PIN_FORMAT = r"^[0-9]{4}$"
 # The range each transport takes, °C, and its step.
@@ -89,7 +90,7 @@ class TemperatureLock(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, logging.getLogger(__name__), name="Temperature lock", config_entry=entry)
         self.data = {}
         self.entry = entry
-        self.transport = entry.data[CONF_TRANSPORT]
+        self.transport = link(entry)[CONF_TRANSPORT]
         self.online = True
         # One request at a time: interleaved, one's PIN could go with
         # another's range.
@@ -102,9 +103,9 @@ class TemperatureLock(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_start(self) -> None:
         if self.transport in (NESTLOCAL, Z2M):
-            base = self.entry.data[CONF_BASE]
+            base = link(self.entry)[CONF_BASE]
             direct = self.transport == NESTLOCAL
-            self.topic = base if direct else f"{base}/{self.entry.data[CONF_NAME]}"
+            self.topic = base if direct else f"{base}/{link(self.entry)[CONF_NAME]}"
             state = f"{base}/state" if direct else self.topic
             self.entry.async_on_unload(await mqtt.async_subscribe(self.hass, state, self._received))
             self.entry.async_on_unload(
@@ -150,11 +151,11 @@ class TemperatureLock(DataUpdateCoordinator[dict[str, Any]]):
             from homeassistant.components.zha.helpers import get_zha_gateway
             from zigpy.types import EUI64
 
-            device = get_zha_gateway(self.hass).devices[EUI64.convert(self.entry.data[CONF_IEEE])]
+            device = get_zha_gateway(self.hass).devices[EUI64.convert(link(self.entry)[CONF_IEEE])]
             return device.device.endpoints[endpoint].in_clusters[cluster_id]
         except (ImportError, KeyError, AttributeError, ValueError) as err:
             raise error(
-                "zha_no_cluster", cluster=f"0x{cluster_id:04X}", ieee=self.entry.data[CONF_IEEE], error=repr(err)
+                "zha_no_cluster", cluster=f"0x{cluster_id:04X}", ieee=link(self.entry)[CONF_IEEE], error=repr(err)
             ) from err
 
     async def _read_zha(self) -> dict[str, Any]:
@@ -190,7 +191,7 @@ class TemperatureLock(DataUpdateCoordinator[dict[str, Any]]):
     def _matter_node(self) -> tuple[Any, Any]:
         from .matter_backend import unit_node
 
-        return unit_node(self.hass, self.entry.data[CONF_DEVICE])
+        return unit_node(self.hass, link(self.entry)[CONF_DEVICE])
 
     def _read_matter(self, node: Any) -> dict[str, Any] | None:
         # The client keeps reports on the node's endpoints; its node_data is

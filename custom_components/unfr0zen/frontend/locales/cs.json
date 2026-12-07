@@ -159,5 +159,22 @@
   "themes_config_entity": "Výběr motivu",
   "picker_themes_name": "unfr0zen motivy",
   "picker_themes_description": "Instaluje a spravuje motivy domovské obrazovky",
-  "themes_stock": "Původní"
+  "themes_stock": "Původní",
+  "panel_overview": "Přehled",
+  "panel_thermostats": "Termostaty",
+  "panel_empty": "Zatím žádné termostaty. Přidejte je v Nastavení → Zařízení a služby.",
+  "panel_area": "Oblast",
+  "panel_serial": "Sériové číslo",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Dostupná aktualizace",
+  "panel_connections": "Připojení",
+  "panel_in_use": "Používá se",
+  "panel_available": "Dostupné",
+  "panel_open_device": "Otevřít zařízení {protocol}",
+  "panel_about": "O zařízení",
+  "panel_load_failed": "Termostaty se nepodařilo načíst: {error}",
+  "panel_menu": "Nabídka",
+  "panel_rename": "Přejmenovat",
+  "panel_name": "Název",
+  "panel_themes": "Motivy"
 }

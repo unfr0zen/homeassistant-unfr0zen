@@ -159,5 +159,22 @@
   "themes_config_entity": "主题选择器",
   "picker_themes_name": "unfr0zen 主题",
   "picker_themes_description": "安装和管理主屏幕主题",
-  "themes_stock": "原厂"
+  "themes_stock": "原厂",
+  "panel_overview": "概览",
+  "panel_thermostats": "温控器",
+  "panel_empty": "尚无温控器。请在“设置 → 设备与服务”中添加。",
+  "panel_area": "区域",
+  "panel_serial": "序列号",
+  "panel_firmware": "固件",
+  "panel_update_available": "有可用更新",
+  "panel_connections": "连接",
+  "panel_in_use": "使用中",
+  "panel_available": "可用",
+  "panel_open_device": "打开 {protocol} 设备",
+  "panel_about": "关于",
+  "panel_load_failed": "无法加载温控器：{error}",
+  "panel_menu": "菜单",
+  "panel_rename": "重命名",
+  "panel_name": "名称",
+  "panel_themes": "主题"
 }

@@ -13,6 +13,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
 
 from custom_components.unfr0zen import themes
+from custom_components.unfr0zen.link import entity_prefix
 from custom_components.unfr0zen.themes import CATALOG, ThemeCatalog, validate_catalog
 
 from .conftest import week
@@ -77,7 +78,7 @@ async def device(hass, mqtt_mock):
             "theme_install/inventory": INVENTORY,
         },
     )
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     return entry, entry.runtime_data.themes, select_id
 
 
@@ -294,7 +295,7 @@ async def test_theme_only_entry_loads_without_heating_and_adds_calendar_later(ha
         "theme_install/inventory": INVENTORY,
     }
     entry = await asyncio.wait_for(setup(hass, retained), timeout=3)
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     assert hass.states.get(select_id).attributes["theme_inventory"] == INVENTORY
     assert hass.states.get("calendar.nest_thermostat_heating_schedule") is None
     assert entry.state is ConfigEntryState.LOADED
@@ -329,7 +330,7 @@ async def test_theme_selector_is_distinct_from_native_mqtt_discovery(hass, mqtt_
             "theme_install/inventory": INVENTORY,
         },
     )
-    managed = registry.async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    managed = registry.async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     assert managed != native.entity_id
     assert registry.async_get(managed).platform == "unfr0zen"
     assert registry.async_get(native.entity_id).unique_id == "nestlocal_02aa01ac_theme"
@@ -342,7 +343,7 @@ async def test_theme_selector_is_distinct_from_native_mqtt_discovery(hass, mqtt_
 
 async def test_inventory_alone_exposes_theme_selector(hass, mqtt_mock):
     entry = await setup(hass, {"theme_install/inventory": INVENTORY})
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     state = hass.states.get(select_id)
     assert state.state == "Stock"
     assert state.attributes["options"] == ["Stock", "Local", "Old"]

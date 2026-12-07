@@ -9,7 +9,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL, Z2M, ZHA
+from .const import (
+    CONF_BASE,
+    CONF_CONNECTIONS,
+    CONF_DEVICE,
+    CONF_IEEE,
+    CONF_NAME,
+    CONF_TRANSPORT,
+    DOMAIN,
+    MATTER,
+    NESTLOCAL,
+    Z2M,
+    ZHA,
+)
+from .link import link
 
 CONNECTION = {NESTLOCAL: "MQTT", Z2M: "Zigbee", ZHA: "Zigbee", MATTER: "Matter"}
 
@@ -56,10 +69,11 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
 
     def sync(source: dr.DeviceEntry | None, existing: dr.DeviceEntry | None) -> dr.DeviceEntry:
         identity = source or existing
-        name = existing.name if existing and not source else thermostat_name(entry.data, source)
-        serial = identity.serial_number if identity else None
-        if not serial and entry.data[CONF_TRANSPORT] == NESTLOCAL:
-            serial = entry.data[CONF_BASE].rsplit("/", 1)[-1]
+        name = existing.name if existing and not source else thermostat_name(link(entry), source)
+        # Zigbee devices carry no serial: the one the unit reported stays.
+        serial = (identity.serial_number if identity else None) or (existing.serial_number if existing else None)
+        if not serial and link(entry)[CONF_TRANSPORT] == NESTLOCAL:
+            serial = link(entry)[CONF_BASE].rsplit("/", 1)[-1]
         return registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={identifier},
@@ -73,7 +87,7 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
             via_device_id=source.id if source else None,
         )
 
-    source = thermostat_device(hass, entry.data)
+    source = thermostat_device(hass, link(entry))
     device = sync(source, existing)
     if source and source.area_id and not device.area_id:
         registry.async_update_device(device.id, area_id=source.area_id)
@@ -90,7 +104,10 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
 
     @callback
     def update_title(device: dr.DeviceEntry) -> None:
-        title = thermostat_title(entry.data, device)
+        # Every connection the entry has, as the integration page lists it.
+        found = entry.data.get(CONF_CONNECTIONS) or [entry.data]
+        protocols = ", ".join(dict.fromkeys(CONNECTION[c[CONF_TRANSPORT]] for c in found))
+        title = f"{thermostat_name(link(entry), device)} · {protocols}"
         if title != entry.title:
             hass.config_entries.async_update_entry(entry, title=title)
 
@@ -104,7 +121,7 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
         if event.data["device_id"] == current.id:
             update_title(current)
             return
-        source = thermostat_device(hass, entry.data)
+        source = thermostat_device(hass, link(entry))
         if source is None or source.id != event.data["device_id"]:
             return
         sync(source, current)
@@ -119,11 +136,25 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
     return device
 
 
-async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry) -> None:
-    """Read firmware from nestlocal state or the Zigbee2MQTT bridge device list."""
+@callback
+def learn_serial(hass: HomeAssistant, device: dr.DeviceEntry, serial: Any) -> None:
+    """The serial a Zigbee unit reports, which tells it apart over every transport."""
     registry = dr.async_get(hass)
-    direct = entry.data[CONF_TRANSPORT] == NESTLOCAL
-    topic = f"{entry.data[CONF_BASE]}/" + ("state" if direct else "bridge/devices")
+    current = registry.async_get(device.id)
+    if current and isinstance(serial, str) and serial and current.serial_number != serial:
+        registry.async_update_device(device.id, serial_number=serial, model=serial)
+        # Another entry may be the same unit over another transport.
+        from .merge import async_merge
+
+        hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
+
+
+async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry) -> None:
+    """Read firmware from nestlocal state or the Zigbee2MQTT bridge device list,
+    and over Zigbee2MQTT the serial from the unit's state."""
+    registry = dr.async_get(hass)
+    direct = link(entry)[CONF_TRANSPORT] == NESTLOCAL
+    topic = f"{link(entry)[CONF_BASE]}/" + ("state" if direct else "bridge/devices")
 
     @callback
     def received(msg: mqtt.ReceiveMessage) -> None:
@@ -138,7 +169,7 @@ async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: d
                 (
                     unit.get("software_build_id")
                     for unit in payload
-                    if isinstance(unit, dict) and unit.get("ieee_address") == entry.data[CONF_IEEE]
+                    if isinstance(unit, dict) and unit.get("ieee_address") == link(entry)[CONF_IEEE]
                 ),
                 None,
             )
@@ -149,3 +180,16 @@ async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: d
             registry.async_update_device(device.id, sw_version=version)
 
     entry.async_on_unload(await mqtt.async_subscribe(hass, topic, received))
+    if direct:
+        return
+
+    @callback
+    def state(msg: mqtt.ReceiveMessage) -> None:
+        try:
+            payload = json.loads(msg.payload)
+        except ValueError, TypeError:
+            return
+        if isinstance(payload, dict):
+            learn_serial(hass, device, payload.get("serial_number"))
+
+    entry.async_on_unload(await mqtt.async_subscribe(hass, f"{link(entry)[CONF_BASE]}/{link(entry)[CONF_NAME]}", state))

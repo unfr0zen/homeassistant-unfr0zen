@@ -19,6 +19,7 @@ from . import ScheduleConfigEntry, ScheduleCoordinator, async_start_calendars, h
 from .const import CONF_TRANSPORT, DOMAIN, TEMP_LIMITS, TEMP_STEP, ZIGBEE_MATTER_LIMITS
 from .device import thermostat_device, thermostat_name
 from .errors import error, invalid
+from .link import entity_prefix, link
 from .schedule import (
     MAX_PER_DAY,
     RRULE_DAYS,
@@ -45,7 +46,7 @@ async def async_setup_entry(
     """The entry's schedule, and hot water on a unit that has it."""
     if await async_start_calendars(hass, entry):
         runtime = entry.runtime_data
-        source = thermostat_device(hass, entry.data)
+        source = thermostat_device(hass, link(entry))
         entities: list[CalendarEntity] = [ScheduleCalendar(runtime.schedule, source)]
         if runtime.hot_water is not None:
             entities.append(HotWaterCalendar(runtime.hot_water, source))
@@ -63,7 +64,7 @@ async def async_setup_entry(
             extra = []
             for configured in hass.config_entries.async_loaded_entries(DOMAIN):
                 if configured.runtime_data.device.id in targets:
-                    unique_id = f"{configured.unique_id or configured.entry_id}{suffix}"
+                    unique_id = f"{entity_prefix(configured)}{suffix}"
                     if calendar_id := entities.async_get_entity_id("calendar", DOMAIN, unique_id):
                         extra.append(calendar_id)
             if not extra or data.get(ATTR_ENTITY_ID) == "all":
@@ -115,7 +116,7 @@ class _UnitCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntity):
         self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, registry_updated))
 
     def _source_related(self) -> dict[str, str | None] | None:
-        source = thermostat_device(self.hass, self.coordinator.config_entry.data)
+        source = thermostat_device(self.hass, link(self.coordinator.config_entry))
         return _related(self.hass, source) if source else None
 
     def _base_attributes(self) -> dict[str, Any]:
@@ -184,11 +185,11 @@ class ScheduleCalendar(_UnitCalendar):
 
     def __init__(self, coordinator: ScheduleCoordinator, device: dr.DeviceEntry | None) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
+        self._attr_unique_id = entity_prefix(coordinator.config_entry)
         self.device_entry = device
         if device is None:
-            self._attr_name = f"{thermostat_name(coordinator.config_entry.data, None)} Heating schedule"
-        self._limits = TEMP_LIMITS.get(coordinator.config_entry.data[CONF_TRANSPORT], ZIGBEE_MATTER_LIMITS)
+            self._attr_name = f"{thermostat_name(link(coordinator.config_entry), None)} Heating schedule"
+        self._limits = TEMP_LIMITS.get(link(coordinator.config_entry)[CONF_TRANSPORT], ZIGBEE_MATTER_LIMITS)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -287,10 +288,10 @@ class HotWaterCalendar(_UnitCalendar):
     def __init__(self, coordinator: ScheduleCoordinator, device: dr.DeviceEntry | None) -> None:
         super().__init__(coordinator)
         entry = coordinator.config_entry
-        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}-hot_water"
+        self._attr_unique_id = f"{entity_prefix(entry)}-hot_water"
         self.device_entry = device
         if device is None:
-            self._attr_name = f"{thermostat_name(entry.data, None)} Hot water schedule"
+            self._attr_name = f"{thermostat_name(link(entry), None)} Hot water schedule"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

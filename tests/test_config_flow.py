@@ -39,9 +39,12 @@ async def test_mqtt_discovery_adds_the_topic_it_saw(hass, mqtt_mock):
     assert result["description_placeholders"] == {"thermostat": "Nest Thermostat · MQTT"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {"transport": "nestlocal", "base": "nestlocal/02AA01AC"}
+    assert result["data"] == {
+        "connections": [{"transport": "nestlocal", "base": "nestlocal/02AA01AC"}],
+        "entity_prefix": "02AA01AC",
+    }
     assert result["title"] == "Nest Thermostat · MQTT"
-    assert result["result"].unique_id == "nestlocal:nestlocal/02AA01AC"
+    assert result["result"].unique_id == "02AA01AC"
 
 
 async def test_mqtt_discovery_ignores_other_payloads(hass, mqtt_mock):
@@ -83,12 +86,14 @@ async def test_zigbee2mqtt_lists_the_nests_it_has(hass, mqtt_mock):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"friendly_name": "Hallway"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Hallway · Zigbee"
-    assert result["data"] == {
+    connection = {
         "transport": "zigbee2mqtt",
         "base": "zigbee2mqtt",
         "friendly_name": "Hallway",
         "ieee": "0x00124b0012345678",
     }
+    # Keyed by its address until it reports its serial.
+    assert result["data"] == {"connections": [connection], "entity_prefix": "zigbee2mqtt:0x00124b0012345678"}
 
 
 async def test_zha_picks_a_nest_from_its_devices(hass):
@@ -115,7 +120,10 @@ async def test_zha_picks_a_nest_from_its_devices(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert (result["title"], result["data"]) == (
         "Landing · Zigbee",
-        {"transport": "zha", "ieee": "00:12:4b:00:12:34:56:78"},
+        {
+            "connections": [{"transport": "zha", "ieee": "00:12:4b:00:12:34:56:78"}],
+            "entity_prefix": "zha:00:12:4b:00:12:34:56:78",
+        },
     )
 
 
@@ -142,7 +150,7 @@ async def test_matter_picks_a_nest_from_its_devices(hass):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"device_id": nest.id})
     assert (result["title"], result["data"]) == (
         "Lounge · Matter",
-        {"transport": "matter", "device_id": nest.id},
+        {"connections": [{"transport": "matter", "device_id": nest.id}], "entity_prefix": "09AB01AC37180Z3D"},
     )
 
 
@@ -192,8 +200,8 @@ async def test_theme_inventory_discovers_unit_and_deduplicates_heating_flow(hass
     assert second["type"] == FlowResultType.ABORT
     assert second["reason"] == "already_in_progress"
     configured = await hass.config_entries.flow.async_configure(first["flow_id"], {})
-    assert configured["data"] == {"transport": "nestlocal", "base": "custom/02AA01AC"}
-    assert configured["result"].unique_id == "nestlocal:custom/02AA01AC"
+    assert configured["data"]["connections"] == [{"transport": "nestlocal", "base": "custom/02AA01AC"}]
+    assert configured["result"].unique_id == "02AA01AC"
     duplicate = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=schedule
     )
@@ -223,4 +231,35 @@ async def test_manual_direct_setup_accepts_either_capability(hass, mqtt_mock, ca
         await asyncio.sleep(0.01)
     result = await configure
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {"transport": "nestlocal", "base": base}
+    assert result["data"]["connections"] == [{"transport": "nestlocal", "base": base}]
+
+
+async def test_a_connection_to_a_known_unit_joins_its_entry(hass):
+    """Matter added for a unit already on MQTT: one entry, both connections."""
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="09AB01AC37180Z3D",
+        version=2,
+        data={"connections": [{"transport": "nestlocal", "base": "nestlocal/09AB01AC37180Z3D"}]},
+    ).add_to_hass(hass)
+    matter = MockConfigEntry(domain="matter")
+    matter.add_to_hass(hass)
+    nest = dr.async_get(hass).async_get_or_create(
+        config_entry_id=matter.entry_id,
+        identifiers={("matter", "deviceid_ABC-0000000000000007-MatterNodeDevice")},
+        manufacturer="Google Nest",
+        model="Nest Learning Thermostat",
+        name="Lounge",
+        serial_number="09ab01ac37180z3d",
+    )
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "matter"})
+    with patch("custom_components.unfr0zen.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"device_id": nest.id})
+    assert result["reason"] == "already_configured"
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert [c["transport"] for c in entry.data["connections"]] == ["nestlocal", "matter"]
+    again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    again = await hass.config_entries.flow.async_configure(again["flow_id"], {"next_step_id": "matter"})
+    again = await hass.config_entries.flow.async_configure(again["flow_id"], {"device_id": nest.id})
+    assert again["reason"] == "already_configured"

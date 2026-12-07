@@ -159,5 +159,22 @@
   "themes_config_entity": "Temaväljare",
   "picker_themes_name": "unfr0zen-teman",
   "picker_themes_description": "Installerar och hanterar teman för startskärmen",
-  "themes_stock": "Original"
+  "themes_stock": "Original",
+  "panel_overview": "Översikt",
+  "panel_thermostats": "Termostater",
+  "panel_empty": "Inga termostater ännu. Lägg till en under Inställningar → Enheter och tjänster.",
+  "panel_area": "Område",
+  "panel_serial": "Serienummer",
+  "panel_firmware": "Firmware",
+  "panel_update_available": "Uppdatering tillgänglig",
+  "panel_connections": "Anslutningar",
+  "panel_in_use": "Används",
+  "panel_available": "Tillgänglig",
+  "panel_open_device": "Öppna {protocol}-enheten",
+  "panel_about": "Om",
+  "panel_load_failed": "Termostaterna kunde inte läsas in: {error}",
+  "panel_menu": "Meny",
+  "panel_rename": "Byt namn",
+  "panel_name": "Namn",
+  "panel_themes": "Teman"
 }

@@ -159,5 +159,22 @@
   "themes_config_entity": "Wybór motywu",
   "picker_themes_name": "Motywy unfr0zen",
   "picker_themes_description": "Instaluje motywy ekranu głównego i nimi zarządza",
-  "themes_stock": "Oryginalny"
+  "themes_stock": "Oryginalny",
+  "panel_overview": "Przegląd",
+  "panel_thermostats": "Termostaty",
+  "panel_empty": "Brak termostatów. Dodaj termostat w Ustawienia → Urządzenia oraz usługi.",
+  "panel_area": "Obszar",
+  "panel_serial": "Numer seryjny",
+  "panel_firmware": "Oprogramowanie układowe",
+  "panel_update_available": "Dostępna aktualizacja",
+  "panel_connections": "Połączenia",
+  "panel_in_use": "W użyciu",
+  "panel_available": "Dostępne",
+  "panel_open_device": "Otwórz urządzenie {protocol}",
+  "panel_about": "Informacje",
+  "panel_load_failed": "Nie udało się wczytać termostatów: {error}",
+  "panel_menu": "Menu",
+  "panel_rename": "Zmień nazwę",
+  "panel_name": "Nazwa",
+  "panel_themes": "Motywy"
 }

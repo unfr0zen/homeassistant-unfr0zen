@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from . import ScheduleConfigEntry
 from .device import thermostat_device
+from .link import entity_prefix, link
 from .templock import TemperatureLock
 
 
@@ -50,7 +51,7 @@ class TemperatureLockEntity(CoordinatorEntity[TemperatureLock], LockEntity):
 
     def __init__(self, entry: ScheduleConfigEntry) -> None:
         super().__init__(entry.runtime_data.temperature_lock)
-        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}-temperature_lock"
+        self._attr_unique_id = f"{entity_prefix(entry)}-temperature_lock"
         self.device_entry = entry.runtime_data.device
 
     @property
@@ -78,7 +79,7 @@ class TemperatureLockEntity(CoordinatorEntity[TemperatureLock], LockEntity):
         }
 
     def _climate(self) -> str | None:
-        device = thermostat_device(self.hass, self.coordinator.entry.data)
+        device = thermostat_device(self.hass, link(self.coordinator.entry))
         if device is None:
             return None
         entries = er.async_entries_for_device(er.async_get(self.hass), device.id)

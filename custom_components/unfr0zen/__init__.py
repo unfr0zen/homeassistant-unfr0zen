@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
 import datetime as dt
+import hashlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -35,10 +37,13 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import register_thermostat, track_mqtt_firmware
+from .device import learn_serial, register_thermostat, track_mqtt_firmware
 from .display import DisplaySettings
+from .link import link
 from .matter_backend import MatterBackend, MatterHotWater
+from .merge import async_merge, best_connection, entry_data, entry_serial, follow_best
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
+from .panel import async_register_panel, register_panel_api
 from .templock import TemperatureLock
 from .themes import ThemeManager, register_theme_api
 from .zha_backend import ZhaBackend, ZhaHotWater
@@ -93,12 +98,14 @@ class ScheduleCoordinator(DataUpdateCoordinator[Any]):
 
 @dataclass
 class Runtime:
-    """An entry's schedules: hot water only on a unit that has it."""
+    """An entry's connection and schedules: hot water only on a unit that has it.
+    Setup fills in all but the connection."""
 
-    schedule: ScheduleCoordinator
-    device: dr.DeviceEntry
-    display: DisplaySettings
-    temperature_lock: TemperatureLock
+    link: Mapping[str, Any]
+    schedule: ScheduleCoordinator = None  # type: ignore[assignment]
+    device: dr.DeviceEntry = None  # type: ignore[assignment]
+    display: DisplaySettings = None  # type: ignore[assignment]
+    temperature_lock: TemperatureLock = None  # type: ignore[assignment]
     hot_water: ScheduleCoordinator | None = None
     boiler: DataUpdateCoordinator | None = None
     themes: ThemeManager | None = None
@@ -108,9 +115,11 @@ type ScheduleConfigEntry = ConfigEntry[Runtime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serves the cards and has the frontend load them, without a resource
-    the user adds."""
+    """Serves the cards and the sidebar panel and has the frontend load the
+    cards, without a resource the user adds."""
     register_theme_api(hass)
+    register_panel_api(hass)
+    await async_merge(hass)
     if not await hass.async_add_executor_job(CARDS.is_file):
         _LOGGER.debug("No cards at %s", CARDS)
         return True
@@ -123,9 +132,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(CARDS.parent), False)])
     # Without the frontend there is nothing to load them into.
     if DATA_EXTRA_MODULE_URL in hass.data:
-        version = (await async_get_integration(hass, DOMAIN)).version
+        # Their content in the URL: a browser holds on to a file whose URL
+        # it has seen, and the files change between releases when deployed.
+        digest = await hass.async_add_executor_job(_frontend_digest)
+        version = f"{(await async_get_integration(hass, DOMAIN)).version}-{digest}"
         add_extra_js_url(hass, f"{CARDS_URL}?v={version}")
+        async_register_panel(hass, version)
     return True
+
+
+def _frontend_digest() -> str:
+    """A short digest of the cards, the panel and their locales."""
+    digest = hashlib.sha256()
+    for path in sorted(CARDS.parent.rglob("*")):
+        if path.is_file() and path.suffix in (".js", ".json"):
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
 
 
 def backend_for(hass: HomeAssistant, data: dict) -> Backend:
@@ -173,25 +195,53 @@ async def _start(entry: ScheduleConfigEntry, coordinator: ScheduleCoordinator) -
     entry.async_on_unload(stop)
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Version 1 held one connection; version 2 a list of them."""
+    if entry.version == 1:
+        hass.config_entries.async_update_entry(entry, data=entry_data(entry, [entry.data]), version=2)
+    return entry.version == 2
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
-    """Register the thermostat before its independent entity platforms start."""
+    """Register the thermostat before its independent entity platforms start,
+    on the best connection that reaches it."""
+    active = best_connection(hass, entry)
+    entry.runtime_data = Runtime(active)
     device = register_thermostat(hass, entry)
-    if entry.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M):
+    if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M):
         if not await mqtt.async_wait_for_mqtt_client(hass):
             raise ConfigEntryNotReady("Waiting for MQTT")
         await track_mqtt_firmware(hass, entry, device)
-    backend = backend_for(hass, dict(entry.data))
+    backend = backend_for(hass, dict(link(entry)))
+    if isinstance(backend, ZhaBackend):
+        entry.async_create_background_task(hass, _learn_zha_serial(hass, backend, device), "ZHA serial")
     display = DisplaySettings(hass, entry)
     await display.async_start()
     temperature_lock = TemperatureLock(hass, entry)
-    entry.runtime_data = Runtime(ScheduleCoordinator(hass, entry, backend), device, display, temperature_lock)
-    if entry.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M, MATTER, ZHA):
+    runtime = entry.runtime_data
+    runtime.schedule = ScheduleCoordinator(hass, entry, backend)
+    runtime.device = device
+    runtime.display = display
+    runtime.temperature_lock = temperature_lock
+    if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M, MATTER, ZHA):
         manager = ThemeManager(hass, entry, lambda: display.update_theme_inventory(manager.inventory, manager.error))
         entry.runtime_data.themes = manager
         await manager.start()
     await temperature_lock.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(follow_best(hass, entry, active))
+    # An entry added for a unit another entry already has joins it.
+    serial = entry_serial(hass, entry)
+    if serial and any(
+        other is not entry and entry_serial(hass, other) == serial
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
     return True
+
+
+async def _learn_zha_serial(hass: HomeAssistant, backend: ZhaBackend, device: dr.DeviceEntry) -> None:
+    learn_serial(hass, device, await backend.async_serial())
 
 
 async def _has_direct_schedule(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
@@ -228,7 +278,7 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
     runtime = entry.runtime_data
     if not await _has_direct_schedule(hass, entry):
         return False
-    hot_water = hot_water_backend_for(hass, dict(entry.data))
+    hot_water = hot_water_backend_for(hass, dict(link(entry)))
     presence = None
     if hot_water is not None:
         # Whether the unit has hot water is learned while the heating starts.

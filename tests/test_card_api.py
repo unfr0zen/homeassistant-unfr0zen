@@ -341,8 +341,9 @@ async def test_the_cards_are_served_and_loaded(hass, hass_client, tmp_path):
     version = json.loads((Path(__file__).parents[1] / "custom_components/unfr0zen/manifest.json").read_text())[
         "version"
     ]
-    assert hass.data[DATA_EXTRA_MODULE_URL].urls == {f"/unfr0zen/unfr0zen-cards.js?v={version}"}
-    response = await (await hass_client()).get("/unfr0zen/unfr0zen-cards.js")
+    (url,) = hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert re.fullmatch(rf"/unfr0zen_static/unfr0zen-cards\.js\?v={re.escape(version)}-[0-9a-f]{{10}}", url)
+    response = await (await hass_client()).get("/unfr0zen_static/unfr0zen-cards.js")
     assert (response.status, await response.text()) == (200, "customElements;")
 
 
@@ -351,7 +352,7 @@ async def test_without_the_cards_nothing_is_served(hass, hass_client, tmp_path):
     with patch("custom_components.unfr0zen.CARDS", tmp_path / "missing.js"):
         assert await async_setup_component(hass, "unfr0zen", {})
     assert hass.data[DATA_EXTRA_MODULE_URL].urls == set()
-    assert (await (await hass_client()).get("/unfr0zen/unfr0zen-cards.js")).status == 404
+    assert (await (await hass_client()).get("/unfr0zen_static/unfr0zen-cards.js")).status == 404
 
 
 async def test_expanded_thermostat_row_uses_live_registry_data(hass, mqtt_mock, hass_ws_client):

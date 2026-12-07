@@ -2512,6 +2512,20 @@ const THEME_STYLES = `
   .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .facts a { color: var(--u0-accent); }
   .detail-action { display: flex; justify-content: flex-end; }
+  /* Split: the installed themes and the marketplace side by side, each
+     filling the height it is given. */
+  :host([layout="split"]) { height: 100%; container-name: themes-split; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; height: 100%; min-height: 0; }
+  .split > ha-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .split .list { max-height: none; flex: 1; min-height: 0; }
+  .split .shop { padding: 0; }
+  .shop .panel-head { padding: 12px 12px 8px 16px; }
+  .shop .search { margin: 0 16px 8px; }
+  .shop .market { padding: 0 16px 16px; }
+  /* Named: the cards inside are containers too, and narrower. */
+  @container themes-split (max-width: 720px) {
+    .split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+  }
   button:focus-visible { outline: 2px solid var(--u0-accent); outline-offset: 2px; }
 `;
 
@@ -2554,6 +2568,10 @@ class Unfr0zenThemesCard extends HTMLElement {
   setConfig(config) {
     if (!config?.entity) throw new Error(t("themes_choose"));
     this._config = config;
+    // The panel's layout: the marketplace beside the list, not in a dialog.
+    this._split = config.layout === "split";
+    this.setAttribute?.("layout", this._split ? "split" : "card");
+    this._shopReady = false;
     this._state = this._hass?.states[config.entity];
     this._catalog = null;
     this._loadedOnce = false;
@@ -2683,7 +2701,7 @@ class Unfr0zenThemesCard extends HTMLElement {
         </div>
         ${v.busy && this._admin && ["downloading", "receiving"].includes(p.state)
           ? this._iconButton("cancel", "", "mdi:close-circle-outline", t("themes_cancel_install"), v.offline) : ""}
-        ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", t("themes_marketplace"), v.offline, "filled") : ""}
+        ${v.inv && this._admin && !this._split ? this._iconButton("market", "", "mdi:storefront-outline", t("themes_marketplace"), v.offline, "filled") : ""}
       </div>
       ${v.pending && !v.busy ? `<div class="notice"><span>${escapeHtml(t("themes_unfinished", { name: this._label(v.inv, p.id) }))}</span>
         ${v.attr.theme_can_cancel ? this._textButton("cancel", t("themes_cancel"), false, v.offline || !this._admin) : ""}
@@ -2741,7 +2759,7 @@ class Unfr0zenThemesCard extends HTMLElement {
   _marketShell() {
     return `
       <div class="panel-head">
-        ${this._iconButton("close", "", "mdi:close", t("close"), false)}
+        ${this._split ? "" : this._iconButton("close", "", "mdi:close", t("close"), false)}
         <span class="panel-title" id="themes-market-title">${escapeHtml(t("themes_marketplace"))}</span>
         ${this._iconButton("refresh", "", "mdi:refresh", t("themes_refresh"), false)}
       </div>
@@ -2796,7 +2814,7 @@ class Unfr0zenThemesCard extends HTMLElement {
   _detailsHtml() {
     const v = this._view();
     const theme = this._catalog?.themes?.find(item => item.id === this._details);
-    const back = this._detailsFrom === "market"
+    const back = this._split || this._detailsFrom === "market"
       ? this._iconButton("back", "", "mdi:arrow-left", t("back"), false)
       : this._iconButton("close", "", "mdi:close", t("close"), false);
     const head = `<div class="panel-head">${back}
@@ -2852,7 +2870,9 @@ class Unfr0zenThemesCard extends HTMLElement {
   _render() {
     if (!this._config || !this.shadowRoot) return;
     if (!this.shadowRoot.querySelector("ha-card")) {
-      this.shadowRoot.innerHTML = `<style>${THEME_STYLES}</style><ha-card></ha-card><dialog aria-labelledby="themes-market-title"></dialog>`;
+      this.shadowRoot.innerHTML = this._split
+        ? `<style>${THEME_STYLES}</style><div class="split"><ha-card class="mine"></ha-card><ha-card class="shop" aria-labelledby="themes-market-title"></ha-card></div><dialog></dialog>`
+        : `<style>${THEME_STYLES}</style><ha-card></ha-card><dialog aria-labelledby="themes-market-title"></dialog>`;
       this.shadowRoot.addEventListener("click", (event) => this._click(event));
       this.shadowRoot.addEventListener("input", (event) => {
         if (!event.target.matches?.(".search input")) return;
@@ -2880,17 +2900,32 @@ class Unfr0zenThemesCard extends HTMLElement {
       const list = card.querySelector(".list");
       if (list) list.scrollTop = scroll;
     }
-    const dialog = this.shadowRoot.querySelector("dialog");
-    if (dialog.open && this._details) {
+    const host = this._host;
+    if (this._split && !this._shopReady && !this._details) {
+      this._shopReady = true;
+      this._marketShown = null;
+      host.innerHTML = this._marketShell();
+    }
+    if (this._hostOpen && this._details) {
       const details = this._detailsHtml();
-      if (details !== this._detailsShown) dialog.innerHTML = this._detailsShown = details;
+      if (details !== this._detailsShown) host.innerHTML = this._detailsShown = details;
       return;
     }
-    const market = dialog.open && dialog.querySelector(".market");
+    const market = this._hostOpen && host.querySelector(".market");
     if (market) {
       const items = this._marketHtml();
       if (items !== this._marketShown) market.innerHTML = this._marketShown = items;
     }
+  }
+
+  /** Where the marketplace and a theme's details show: the dialog, or the
+   * split's second card. */
+  get _host() {
+    return this.shadowRoot.querySelector(this._split ? ".shop" : "dialog");
+  }
+
+  get _hostOpen() {
+    return this._split || this._host.open;
   }
 
   async _request(op, id = "") {
@@ -2918,24 +2953,24 @@ class Unfr0zenThemesCard extends HTMLElement {
   }
 
   _openDetails(id) {
-    const dialog = this.shadowRoot.querySelector("dialog");
-    this._detailsFrom = dialog.open && !this._details ? "market" : "card";
-    this._marketScroll = dialog.querySelector(".market")?.scrollTop ?? 0;
+    const host = this._host;
+    if (!this._details) this._marketScroll = host.querySelector(".market")?.scrollTop ?? 0;
+    this._detailsFrom = this._hostOpen && !this._details ? "market" : "card";
     this._details = id;
     this._detailsShown = null;
-    if (!dialog.open) dialog.showModal();
+    if (!this._hostOpen) host.showModal();
     this._render();
   }
 
   /** Back from a theme's details to the marketplace, as it was left. */
   _backToMarket() {
-    const dialog = this.shadowRoot.querySelector("dialog");
+    const host = this._host;
     this._details = null;
     this._marketShown = null;
-    dialog.innerHTML = this._marketShell();
-    dialog.querySelector(".search input").value = this._query ?? "";
+    host.innerHTML = this._marketShell();
+    host.querySelector(".search input").value = this._query ?? "";
     this._render();
-    dialog.querySelector(".market").scrollTop = this._marketScroll ?? 0;
+    host.querySelector(".market").scrollTop = this._marketScroll ?? 0;
   }
 
   _confirm(op, id) {
@@ -2987,3 +3022,49 @@ class Unfr0zenThemesCard extends HTMLElement {
 customElements.get("unfr0zen-themes-card") || customElements.define("unfr0zen-themes-card", Unfr0zenThemesCard);
 
 pickerEntries();
+
+// The integration's icons, as a Home Assistant icon set: unfr0zen:snowflake
+// for the sidebar, and the marks of the transports the panel shows. MQTT's
+// is Simple Icons' (CC0), Matter's Material Symbols' (Apache-2.0).
+const ICONS = {
+  snowflake: { path: "M11.15 12.00L11.15 1.40L12.85 1.40L12.85 12.00ZM11.49 4.59L13.68 2.40L14.70 3.42L12.51 5.61ZM11.49 5.61L9.30 3.42L10.32 2.40L12.51 4.59ZM11.49 7.59L13.19 5.89L14.21 6.91L12.51 8.61ZM11.49 8.61L9.79 6.91L10.81 5.89L12.51 7.59ZM11.57 11.26L20.75 5.96L21.60 7.44L12.43 12.74ZM18.16 7.85L21.16 8.66L20.78 10.05L17.79 9.25ZM17.28 8.36L18.08 5.37L19.47 5.74L18.67 8.74ZM15.56 9.35L17.88 9.98L17.51 11.37L15.19 10.75ZM14.68 9.86L15.30 7.55L16.69 7.92L16.07 10.24ZM12.43 11.26L21.60 16.56L20.75 18.04L11.57 12.74ZM18.67 15.26L19.47 18.26L18.08 18.63L17.28 15.64ZM17.79 14.75L20.78 13.95L21.16 15.34L18.16 16.15ZM16.07 13.76L16.69 16.08L15.30 16.45L14.68 14.14ZM15.19 13.25L17.51 12.63L17.88 14.02L15.56 14.65ZM12.85 12.00L12.85 22.60L11.15 22.60L11.15 12.00ZM12.51 19.41L10.32 21.60L9.30 20.58L11.49 18.39ZM12.51 18.39L14.70 20.58L13.68 21.60L11.49 19.41ZM12.51 16.41L10.81 18.11L9.79 17.09L11.49 15.39ZM12.51 15.39L14.21 17.09L13.19 18.11L11.49 16.41ZM12.43 12.74L3.25 18.04L2.40 16.56L11.57 11.26ZM5.84 16.15L2.84 15.34L3.22 13.95L6.21 14.75ZM6.72 15.64L5.92 18.63L4.53 18.26L5.33 15.26ZM8.44 14.65L6.12 14.02L6.49 12.63L8.81 13.25ZM9.32 14.14L8.70 16.45L7.31 16.08L7.93 13.76ZM11.57 12.74L2.40 7.44L3.25 5.96L12.43 11.26ZM5.33 8.74L4.53 5.74L5.92 5.37L6.72 8.36ZM6.21 9.25L3.22 10.05L2.84 8.66L5.84 7.85ZM7.93 10.24L7.31 7.92L8.70 7.55L9.32 9.86ZM8.81 10.75L6.49 11.37L6.12 9.98L8.44 9.35Z" },
+  // Each viewBox sizes its mark to look as large as MDI's Zigbee: MQTT's
+  // fills its whole box, a solid square; Matter's is thin.
+  mqtt: {
+    viewBox: "-5 -5 34 34",
+    path: "M10.657 23.994h-9.45A1.212 1.212 0 0 1 0 22.788v-9.18h.071c5.784 0 10.504 4.65 10.586 10.386Zm7.606 0h-4.045C14.135 16.246 7.795 9.977 0 9.942V6.038h.071c9.983 0 18.121 8.044 18.192 17.956Zm4.53 0h-.97C21.754 12.071 11.995 2.407 0 2.372v-1.16C0 .55.544.006 1.207.006h7.64C15.733 2.49 21.257 7.789 24 14.508v8.291c0 .663-.544 1.195-1.207 1.195ZM16.713.006h6.092A1.19 1.19 0 0 1 24 1.2v5.914c-.91-1.242-2.046-2.65-3.158-3.762C19.588 2.11 18.122.987 16.714.005Z",
+  },
+  matter: {
+    viewBox: "47 -956 867 867",
+    path: "M480-540q-66 0-123-24.5T256-632l72-43q24 20 52 33t60 18v-212l40-24 40 24v212q32-5 60-18t52-33l72 43q-44 43-101 67.5T480-540Zm-49 375-74-39q2-9 2.5-18t.5-18q0-23-4-45.5T344-328L161-218l-41-22v-47l182-109q-20-23-46-41t-56-29v-84q104 27 172 112.5T440-240q0 20-2 38.5t-7 36.5Zm98 0q-5-18-7-36.5t-2-38.5q0-112 68-197.5T760-550v84q-30 11-56 29t-46 41l182 109v47l-41 22-183-110q-8 20-12 42.5t-4 45.5q0 9 .5 18t2.5 18l-74 39Z",
+  },
+};
+window.customIcons = window.customIcons || {};
+window.customIcons.unfr0zen = {
+  getIcon: async (name) => ICONS[name],
+  getIconList: async () => Object.keys(ICONS).map((name) => ({ name })),
+};
+
+/** Draws again the unfr0zen icons Home Assistant drew before the set above
+ * existed: it loads this module after the sidebar can have drawn, and an icon
+ * of an unknown set stays blank. */
+function redrawIcons(root = document, depth = 0) {
+  if (depth > 12 || !root?.querySelectorAll) return;
+  for (const element of root.querySelectorAll("*")) {
+    if (element.localName === "ha-icon" && element.icon?.startsWith("unfr0zen:")) {
+      const icon = element.icon;
+      element.icon = undefined;
+      element.icon = icon;
+      element.requestUpdate?.();
+    }
+    if (element.shadowRoot) redrawIcons(element.shadowRoot, depth + 1);
+  }
+}
+if (typeof document !== "undefined" && document.querySelectorAll) {
+  redrawIcons();
+  // The sidebar may still be on its way.
+  setTimeout(redrawIcons, 2000);
+}
+
+// What the sidebar panel shares with the cards, imported from this same URL.
+export { escapeHtml, language, t, unavailable, useLanguage };

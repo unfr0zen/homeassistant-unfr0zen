@@ -9,6 +9,8 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
 
+from custom_components.unfr0zen.link import entity_prefix
+
 from .conftest import week
 from .test_calendar_mqtt import BASE
 from .test_hot_water_mqtt import setup
@@ -36,7 +38,7 @@ async def test_mqtt_display_reports_and_device_controls(hass, mqtt_mock):
         ("number", "screen_timeout", "30", "set_value", {"value": 90}, "90"),
     ]
     for domain, key, initial, service, fields, payload in expected:
-        entity = registry.async_get_entity_id(domain, "unfr0zen", f"{entry.unique_id}-{key}")
+        entity = registry.async_get_entity_id(domain, "unfr0zen", f"{entity_prefix(entry)}-{key}")
         assert registry.async_get(entity).device_id == entry.runtime_data.device.id
         state = hass.states.get(entity)
         assert float(state.state) == float(initial) if domain == "number" else state.state == initial
@@ -44,7 +46,7 @@ async def test_mqtt_display_reports_and_device_controls(hass, mqtt_mock):
             assert state.attributes["options"] == ["Stock", "Paper dial"]
         await hass.services.async_call(domain, service, {"entity_id": entity, **fields}, blocking=True)
         assert mqtt_mock.async_publish.call_args.args[:2] == (f"{BASE}/set/{key}", payload)
-    theme = registry.async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    theme = registry.async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     async_fire_mqtt_message(
         hass,
         f"{BASE}/state",
@@ -69,7 +71,7 @@ async def test_z2m_display_discovers_partial_reports_and_writes(hass, mqtt_mock)
     assert (f"{DEVICE}/set", {"screen_timeout": 120}) in sent
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.hallway_screen_always_on"}, blocking=True)
     assert (f"{DEVICE}/set", {"screen_always_on": "ON"}) in sent
-    assert er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme") is None
+    assert er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme") is None
 
 
 @pytest.mark.parametrize("transport", ["zha"])

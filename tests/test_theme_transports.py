@@ -14,6 +14,7 @@ from zigpy import types as t
 from zigpy.zcl import Cluster, foundation
 
 from custom_components.unfr0zen import themes
+from custom_components.unfr0zen.link import entity_prefix
 from custom_components.unfr0zen.matter_backend import MatterBackend
 from custom_components.unfr0zen.native_theme_transport import (
     MAILBOX_OCTETS,
@@ -206,7 +207,7 @@ async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
         and payload["theme_install"].get("request_id")
         for topic, payload in sent
     )
-    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     assert entity is not None
 
     request_ids = set()
@@ -265,7 +266,7 @@ async def test_old_zigbee2mqtt_firmware_keeps_legacy_theme_selector(hass, mqtt_m
     manager = entry.runtime_data.themes
     assert not manager.inventory
     assert all("theme_install" not in payload for _, payload in sent)
-    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
     assert "theme_inventory" not in hass.states.get(entity).attributes
     await hass.services.async_call("select", "select_option", {"entity_id": entity, "option": "Local"}, blocking=True)
     assert (f"{DEVICE}/set", {"theme": "Local"}) in sent
