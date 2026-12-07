@@ -6,9 +6,10 @@ from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature
 from homeassistant.const import ATTR_TEMPERATURE, Platform, UnitOfTemperature
 
 from .boiler import PREFIX, BoilerSetpoint, setup_boiler
+from .link import per_link
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def _setup_connection(hass, entry, async_add_entities):
     await setup_boiler(hass, entry, async_add_entities, DomesticHotWater, Platform.CLIMATE)
 
 
@@ -52,3 +53,6 @@ class DomesticHotWater(BoilerSetpoint, ClimateEntity):
 
     async def async_set_temperature(self, **kwargs):
         await self.async_write_target(kwargs[ATTR_TEMPERATURE])
+
+
+async_setup_entry = per_link(_setup_connection)

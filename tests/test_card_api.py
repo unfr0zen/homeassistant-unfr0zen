@@ -17,7 +17,7 @@ from custom_components.unfr0zen import ScheduleCoordinator
 from custom_components.unfr0zen.calendar import HotWaterCalendar, _related
 from custom_components.unfr0zen.hotwater import HotWater, from_text
 
-from .conftest import hot_water, week
+from .conftest import hot_water, only, week
 from .test_hot_water_mqtt import BASE, HOT_WATER, setup
 from .test_hot_water_z2m import devices, setup as setup_z2m
 from .test_hot_water_zha import Unit, backend
@@ -409,7 +409,7 @@ async def test_an_action_on_the_device_reaches_only_its_calendar_of_that_kind(ha
     await hass.services.async_call(
         "unfr0zen",
         "set_hot_water_schedule",
-        {"device_id": entry.runtime_data.device.id, "days": {"tue": [{"on": "07:00", "off": "08:00"}]}},
+        {"device_id": only(entry).runtime_data.device.id, "days": {"tue": [{"on": "07:00", "off": "08:00"}]}},
         blocking=True,
     )
     assert written(mqtt_mock, "hot_water_times") == [{"tue": [{"on": "07:00", "off": "08:00"}]}]

@@ -43,8 +43,8 @@ and its screen and firmware, over whichever way Home Assistant reaches it.
 - **Hot water schedule**, on a unit with hot water control (Heat Link), as its own calendar of on periods.
 - **Temperature lock**, as a lock entity and a card: lock the Nest with a PIN, keeping its setpoint in a range or at one
   temperature, and unlock it again.
-- **Every transport unfr0zen speaks:** MQTT, Zigbee2MQTT, ZHA and Matter. A Nest reached over several is one entry
-  that runs on the best one reaching it.
+- **Every transport unfr0zen speaks:** MQTT, Zigbee2MQTT, ZHA and Matter. A Nest reached over several is one entry,
+  each transport a connection with its own entities.
 - **A sidebar panel** listing every Nest, with its connections, overview, schedules and themes in one place.
 - **Found on its own** when the Nest publishes over MQTT.
 - **On the Nest's own device**, beside its climate and sensors; nothing in the cloud.
@@ -88,13 +88,12 @@ Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by
 schedule or a compatible theme inventory. Both capabilities use the same entry; calendars appear when schedules
 are available.
 
-Each Nest is one entry, however many transports reach it. Adding the same Nest over another transport adds that
-connection to its entry; a Zigbee Nest joins it once it reports its serial (unfr0zen firmware with the Zigbee serial).
-The entry runs on the best connection that reaches the Nest, in this order: MQTT, Matter, Zigbee2MQTT, ZHA. If that one
-stops reaching it for 30 seconds, the entry moves to the next, and back once the better one returns. The entities keep
-their ids across the move; what a transport can't carry, such as a PIN over Matter, is unavailable on it. Entries made by
-earlier versions, one per transport, merge into the one with the best connection, whose entities keep their ids; the
-others are removed.
+Each Nest is one entry, however many transports reach it, with each transport a connection (a subentry) that has its
+own device and entities and keeps working on its own. Adding the same Nest over another transport adds a connection to
+its entry; a Zigbee Nest joins it once it reports its serial (unfr0zen firmware with the Zigbee serial). Entries made by
+earlier versions, one per transport, become the connections of one entry: their devices and entities move with them,
+keeping their ids, and nothing is deleted. The sidebar panel shows each Nest over its preferred connection: the first
+that reaches it in this order, MQTT, Matter, Zigbee2MQTT, ZHA.
 
 Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
 
@@ -103,7 +102,7 @@ Expand the thermostat’s name and connection to see its area, serial number (wh
 **unfr0zen** in the sidebar lists every Nest, with an icon for its mode, lit while it heats or cools, and its room
 temperature. For the Nest picked:
 
-- the icons beside its name are its connections, the one in use highlighted; each opens that connection's device;
+- the icons beside its name are its connections, the preferred one highlighted; each opens that connection's device;
 - the pencil renames it, as its device in Home Assistant (administrators);
 - **Overview** shows its area, serial number, firmware and connections, Home Assistant's thermostat card and the lock;
 - **Heating** and **Hot water** show the schedule cards; **Themes** shows the installed themes beside the marketplace,

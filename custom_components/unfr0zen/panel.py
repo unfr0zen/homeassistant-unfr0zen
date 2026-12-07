@@ -5,15 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
-from .link import entity_prefix, link
-from .merge import connection_key, connections, source_climate
+from .link import entity_prefix, links
+from .merge import rank, source_climate
 
 PANEL_PATH = DOMAIN
 PANEL_URL = f"{FRONTEND_URL}/unfr0zen-panel.js"
@@ -59,38 +59,40 @@ def async_register_panel(hass: HomeAssistant, version: str) -> None:
 @callback
 def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     entities = er.async_get(hass)
-    prefix = entity_prefix(entry)
-    found = {
-        key: entities.async_get_entity_id(domain, DOMAIN, prefix + suffix) for key, (domain, suffix) in SUFFIXES.items()
-    }
-    active = connection_key(link(entry)) if entry.state is ConfigEntryState.LOADED else None
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
-    area = ar.async_get(hass).async_get_area(device.area_id) if device and device.area_id else None
+    devices = dr.async_get(hass)
     routes = []
-    for connection in connections(entry):
-        source = thermostat_device(hass, connection)
+    own = []
+    for item in sorted(links(entry), key=lambda item: rank(item.data)):
+        found = {
+            key: entities.async_get_entity_id(domain, DOMAIN, entity_prefix(item) + suffix)
+            for key, (domain, suffix) in SUFFIXES.items()
+        }
+        found["climate"] = source_climate(hass, item.data)
+        source = thermostat_device(hass, item.data)
+        device = devices.async_get_device_by_identifier((DOMAIN, item.entry_id), entry.entry_id)
+        if device:
+            own.append(device)
         routes.append(
             {
-                "transport": connection[CONF_TRANSPORT],
-                "protocol": PROTOCOL[connection[CONF_TRANSPORT]],
-                "active": connection_key(connection) == active,
+                "transport": item.data[CONF_TRANSPORT],
+                "protocol": PROTOCOL[item.data[CONF_TRANSPORT]],
                 # The device page of the integration the unit is reached through.
-                "device_id": source.id if source else None,
-                # Whether it reaches the unit: its source device's climate entity.
-                "climate": source_climate(hass, connection),
+                "device_id": source.id if source else device.id if device else None,
+                "entities": {key: value for key, value in found.items() if value},
             }
         )
-    found["climate"] = next((route["climate"] for route in routes if route["active"]), None)
+    named = next((device for device in own if device.name_by_user), own[0] if own else None)
+    area_id = next((device.area_id for device in own if device.area_id), None)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return {
         "key": entry.unique_id or entry.entry_id,
         "entry_id": entry.entry_id,
-        # The unfr0zen device, which the panel renames.
-        "device_id": device.id if device else None,
-        "name": (device.name_by_user or device.name) if device else entry.title,
+        "name": (named.name_by_user or named.name) if named else entry.title,
+        # Its connections' unfr0zen devices, which the panel renames together.
+        "device_ids": [device.id for device in own],
         "area": area.name if area else None,
-        "serial": device.serial_number if device else None,
-        "firmware": device.sw_version if device else None,
-        "entities": {key: value for key, value in found.items() if value},
+        "serial": next((device.serial_number for device in own if device.serial_number), None),
+        "firmware": next((device.sw_version for device in own if device.sw_version), None),
         "connections": routes,
     }
 

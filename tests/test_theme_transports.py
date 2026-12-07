@@ -30,7 +30,7 @@ from custom_components.unfr0zen.theme_transport import MqttThemeTransport
 from custom_components.unfr0zen.theme_wire import POLL, PUSH, rpc
 from custom_components.unfr0zen.zha_backend import NEST_LABS, ZhaBackend
 
-from .conftest import week
+from .conftest import only, week
 from .test_hot_water_z2m import DEVICE, IEEE, devices, setup as setup_z2m
 from .test_matter import node
 from .test_themes import CATALOG_BYTES, INVENTORY, ITEM, PACKAGE, SHA256, TEST_KEY
@@ -199,7 +199,7 @@ async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
         {"heating_times": week(), "theme_install_inventory": installer.inventory},
     )
     await hass.async_block_till_done(wait_background_tasks=True)
-    manager = entry.runtime_data.themes
+    manager = only(entry).runtime_data.themes
     assert manager.inventory == installer.inventory
     assert any(
         topic == f"{DEVICE}/set"
@@ -207,7 +207,7 @@ async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
         and payload["theme_install"].get("request_id")
         for topic, payload in sent
     )
-    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
+    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
     assert entity is not None
 
     request_ids = set()
@@ -263,10 +263,10 @@ async def test_old_zigbee2mqtt_firmware_keeps_legacy_theme_selector(hass, mqtt_m
             "themes": INVENTORY["themes"],
         },
     )
-    manager = entry.runtime_data.themes
+    manager = only(entry).runtime_data.themes
     assert not manager.inventory
     assert all("theme_install" not in payload for _, payload in sent)
-    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
+    entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
     assert "theme_inventory" not in hass.states.get(entity).attributes
     await hass.services.async_call("select", "select_option", {"entity_id": entity, "option": "Local"}, blocking=True)
     assert (f"{DEVICE}/set", {"theme": "Local"}) in sent
@@ -346,10 +346,10 @@ async def setup_native(hass, transport, patcher, *, legacy=False):
             "custom_components.unfr0zen.calendar.async_start_calendars", side_effect=PlatformNotReady("offline")
         ):
             assert await hass.config_entries.async_setup(entry.entry_id)
-        manager = entry.runtime_data.themes
+        manager = only(entry).runtime_data.themes
         await wait_query(manager)
         await hass.async_block_till_done()
-        entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.entry_id}-theme")
+        entity = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
         return entry, manager, entity
     except BaseException:
         patcher.stop()

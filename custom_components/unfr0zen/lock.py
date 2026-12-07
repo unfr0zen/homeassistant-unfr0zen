@@ -13,11 +13,11 @@ import voluptuous as vol
 
 from . import ScheduleConfigEntry
 from .device import thermostat_device
-from .link import entity_prefix, link
+from .link import entity_prefix, link, per_link
 from .templock import TemperatureLock
 
 
-async def async_setup_entry(
+async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     lock = entry.runtime_data.temperature_lock
@@ -93,3 +93,6 @@ class TemperatureLockEntity(CoordinatorEntity[TemperatureLock], LockEntity):
 
     async def async_lock_temperature(self, low: float, high: float | None = None, code: str | None = None) -> None:
         await self.coordinator.async_lock(code or None, low, low if high is None else high)
+
+
+async_setup_entry = per_link(_setup_connection)

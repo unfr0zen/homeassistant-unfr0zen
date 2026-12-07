@@ -17,7 +17,7 @@ from custom_components.unfr0zen.const import DOMAIN
 from custom_components.unfr0zen.hotwater import from_json
 from custom_components.unfr0zen.mqtt_backend import NestlocalHotWater
 
-from .conftest import hot_water, week
+from .conftest import hot_water, only, week
 
 BASE = "nestlocal/02AA01AC"
 ENTITY = "calendar.nest_thermostat_hot_water_schedule"
@@ -201,7 +201,7 @@ async def test_the_calendar_goes_when_hot_water_does(hass, calendar):
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.hot_water is None
+    assert only(entry).runtime_data.hot_water is None
 
 
 async def test_between_periods_the_calendar_turns_on_at_the_next(hass, calendar, freezer):

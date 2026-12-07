@@ -8,10 +8,10 @@ from . import ScheduleConfigEntry
 from .const import CONF_TRANSPORT, NESTLOCAL
 from .display import DisplayEntity, add_display_entities
 from .errors import error
-from .link import link
+from .link import link, per_link
 
 
-async def async_setup_entry(
+async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     add_display_entities(entry, async_add_entities, "select", ThemeSelect)
@@ -68,3 +68,6 @@ class ThemeSelect(DisplayEntity, SelectEntity):
             await manager.action("activate", theme["id"])
             return
         await self.coordinator.async_write(self.key, option, self._context)
+
+
+async_setup_entry = per_link(_setup_connection)

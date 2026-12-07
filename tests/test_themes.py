@@ -16,7 +16,7 @@ from custom_components.unfr0zen import themes
 from custom_components.unfr0zen.link import entity_prefix
 from custom_components.unfr0zen.themes import CATALOG, ThemeCatalog, validate_catalog
 
-from .conftest import week
+from .conftest import only, week
 from .test_hot_water_mqtt import BASE, setup
 
 PACKAGE = b"example theme package"
@@ -78,8 +78,8 @@ async def device(hass, mqtt_mock):
             "theme_install/inventory": INVENTORY,
         },
     )
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
-    return entry, entry.runtime_data.themes, select_id
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
+    return entry, only(entry).runtime_data.themes, select_id
 
 
 async def test_inventory_is_per_device_and_legacy_selector_survives(hass, device):
@@ -214,8 +214,8 @@ async def test_restart_automatically_resumes_a_persisted_install(hass, mqtt_mock
     job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
     await manager.store.async_save({"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()})
     messages = firmware(hass, mqtt_mock, offset=len(PACKAGE))
-    restored = themes.ThemeManager(hass, entry, entry.runtime_data.display.async_update_listeners)
-    entry.runtime_data.themes = restored
+    restored = themes.ThemeManager(hass, only(entry), only(entry).runtime_data.display.async_update_listeners)
+    only(entry).runtime_data.themes = restored
     await restored.start()
     async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", json.dumps(INVENTORY))
     await hass.async_block_till_done()
@@ -295,7 +295,7 @@ async def test_theme_only_entry_loads_without_heating_and_adds_calendar_later(ha
         "theme_install/inventory": INVENTORY,
     }
     entry = await asyncio.wait_for(setup(hass, retained), timeout=3)
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
     assert hass.states.get(select_id).attributes["theme_inventory"] == INVENTORY
     assert hass.states.get("calendar.nest_thermostat_heating_schedule") is None
     assert entry.state is ConfigEntryState.LOADED
@@ -330,7 +330,7 @@ async def test_theme_selector_is_distinct_from_native_mqtt_discovery(hass, mqtt_
             "theme_install/inventory": INVENTORY,
         },
     )
-    managed = registry.async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
+    managed = registry.async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
     assert managed != native.entity_id
     assert registry.async_get(managed).platform == "unfr0zen"
     assert registry.async_get(native.entity_id).unique_id == "nestlocal_02aa01ac_theme"
@@ -343,7 +343,7 @@ async def test_theme_selector_is_distinct_from_native_mqtt_discovery(hass, mqtt_
 
 async def test_inventory_alone_exposes_theme_selector(hass, mqtt_mock):
     entry = await setup(hass, {"theme_install/inventory": INVENTORY})
-    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(entry)}-theme")
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme")
     state = hass.states.get(select_id)
     assert state.state == "Stock"
     assert state.attributes["options"] == ["Stock", "Local", "Old"]

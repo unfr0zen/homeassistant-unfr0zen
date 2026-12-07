@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
 from custom_components.unfr0zen.link import entity_prefix
 from custom_components.unfr0zen.templock import TemperatureLock, ordered
 
-from .conftest import week
+from .conftest import only, week
 from .test_calendar_mqtt import BASE
 from .test_hot_water_mqtt import setup
 from .test_hot_water_z2m import DEVICE, devices, setup as setup_z2m
@@ -29,7 +29,7 @@ STATE = {
 
 
 def lock_entity(hass, entry):
-    return er.async_get(hass).async_get_entity_id("lock", "unfr0zen", f"{entity_prefix(entry)}-temperature_lock")
+    return er.async_get(hass).async_get_entity_id("lock", "unfr0zen", f"{entity_prefix(only(entry))}-temperature_lock")
 
 
 def published(mqtt_mock):

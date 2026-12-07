@@ -11,7 +11,6 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import (
     CONF_BASE,
-    CONF_CONNECTIONS,
     CONF_DEVICE,
     CONF_IEEE,
     CONF_NAME,
@@ -61,11 +60,13 @@ def thermostat_title(data: Mapping[str, Any], device: dr.DeviceEntry | None) -> 
     return f"{thermostat_name(data, device)} · {CONNECTION[data[CONF_TRANSPORT]]}"
 
 
-def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry:
-    """Register the unfr0zen device and follow its transport's metadata."""
+def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
+    """Register a connection's unfr0zen device, in its subentry, and follow its
+    transport's metadata. `entry` is the connection's Link."""
     registry = dr.async_get(hass)
+    owner = entry.config_entry.entry_id
     identifier = (DOMAIN, entry.entry_id)
-    existing = registry.async_get_device_by_identifier(identifier, entry.entry_id)
+    existing = registry.async_get_device_by_identifier(identifier, owner)
 
     def sync(source: dr.DeviceEntry | None, existing: dr.DeviceEntry | None) -> dr.DeviceEntry:
         identity = source or existing
@@ -75,7 +76,8 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
         if not serial and link(entry)[CONF_TRANSPORT] == NESTLOCAL:
             serial = link(entry)[CONF_BASE].rsplit("/", 1)[-1]
         return registry.async_get_or_create(
-            config_entry_id=entry.entry_id,
+            config_entry_id=owner,
+            config_subentry_id=entry.subentry_id,
             identifiers={identifier},
             name=name,
             serial_number=serial,
@@ -94,7 +96,9 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
 
     def place_calendars(source: dr.DeviceEntry | None) -> None:
         entities = er.async_get(hass)
-        for entity in er.async_entries_for_config_entry(entities, entry.entry_id):
+        for entity in er.async_entries_for_config_entry(entities, owner):
+            if entity.config_subentry_id != entry.subentry_id:
+                continue
             if entity.domain == "calendar" and entity.device_id in (None, device.id):
                 target = source.id if source else None
                 if target != entity.device_id:
@@ -103,23 +107,12 @@ def register_thermostat(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEnt
     place_calendars(source)
 
     @callback
-    def update_title(device: dr.DeviceEntry) -> None:
-        # Every connection the entry has, as the integration page lists it.
-        found = entry.data.get(CONF_CONNECTIONS) or [entry.data]
-        protocols = ", ".join(dict.fromkeys(CONNECTION[c[CONF_TRANSPORT]] for c in found))
-        title = f"{thermostat_name(link(entry), device)} · {protocols}"
-        if title != entry.title:
-            hass.config_entries.async_update_entry(entry, title=title)
-
-    update_title(device)
-
-    @callback
     def changed(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         current = registry.async_get(device.id)
         if current is None:
             return
         if event.data["device_id"] == current.id:
-            update_title(current)
+            update_entry_title(hass, entry.config_entry)
             return
         source = thermostat_device(hass, link(entry))
         if source is None or source.id != event.data["device_id"]:
@@ -147,6 +140,24 @@ def learn_serial(hass: HomeAssistant, device: dr.DeviceEntry, serial: Any) -> No
         from .merge import async_merge
 
         hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
+
+
+@callback
+def update_entry_title(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    """The entry's title: its unit's name, from its best connection's device,
+    and every transport it has, as the integration page lists it."""
+    from .link import links
+    from .merge import rank
+
+    found = sorted(links(config_entry), key=lambda item: rank(item.data))
+    if not found:
+        return
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier((DOMAIN, found[0].entry_id), config_entry.entry_id)
+    protocols = ", ".join(dict.fromkeys(CONNECTION[item.data[CONF_TRANSPORT]] for item in found))
+    title = f"{thermostat_name(found[0].data, device)} · {protocols}"
+    if title != config_entry.title:
+        hass.config_entries.async_update_entry(config_entry, title=title)
 
 
 async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry) -> None:

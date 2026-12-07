@@ -17,11 +17,9 @@ import voluptuous as vol
 
 from .const import (
     CONF_BASE,
-    CONF_CONNECTIONS,
     CONF_DEVICE,
     CONF_IEEE,
     CONF_NAME,
-    CONF_PREFIX,
     CONF_TRANSPORT,
     DOMAIN,
     MANUFACTURER,
@@ -32,7 +30,8 @@ from .const import (
     ZHA,
 )
 from .device import thermostat_device, thermostat_title
-from .merge import connection_key, connection_serial, connections, entry_data, entry_serial
+from .link import connection_key
+from .merge import connection_serial, connections, entry_serial, subentry
 from .themes import validated_inventory
 from .zha_backend import ZhaBackend
 
@@ -204,15 +203,19 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         if serial:
             for entry in self._async_current_entries(include_ignore=False):
                 if entry.unique_id == serial or entry_serial(self.hass, entry) == serial:
-                    self.hass.config_entries.async_update_entry(
-                        entry, data=entry_data(entry, [*connections(entry), connection])
-                    )
+                    self.hass.config_entries.async_add_subentry(entry, subentry(connection))
                     self.hass.config_entries.async_schedule_reload(entry.entry_id)
                     return self.async_abort(reason="already_configured")
-        key = serial or connection_key(connection)
-        await self.async_set_unique_id(key, raise_on_progress=False)
+        await self.async_set_unique_id(serial or connection_key(connection), raise_on_progress=False)
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=title, data={CONF_CONNECTIONS: [connection], CONF_PREFIX: key})
+        sub = subentry(connection)
+        return self.async_create_entry(
+            title=title,
+            data={},
+            subentries=[
+                {"data": sub.data, "subentry_type": sub.subentry_type, "title": sub.title, "unique_id": sub.unique_id}
+            ],
+        )
 
     def _title(self, data: dict) -> str:
         return thermostat_title(data, thermostat_device(self.hass, data))

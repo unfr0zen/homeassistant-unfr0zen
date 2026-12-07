@@ -7,10 +7,6 @@ CONF_BASE = "base"
 CONF_NAME = "friendly_name"
 CONF_IEEE = "ieee"
 CONF_DEVICE = "device_id"
-# An entry's ways to the unit, and the prefix its entities' unique ids keep
-# from the entry they were first made for.
-CONF_CONNECTIONS = "connections"
-CONF_PREFIX = "entity_prefix"
 
 NESTLOCAL = "nestlocal"
 Z2M = "zigbee2mqtt"

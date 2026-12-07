@@ -19,7 +19,7 @@ from . import ScheduleConfigEntry, ScheduleCoordinator, async_start_calendars, h
 from .const import CONF_TRANSPORT, DOMAIN, TEMP_LIMITS, TEMP_STEP, ZIGBEE_MATTER_LIMITS
 from .device import thermostat_device, thermostat_name
 from .errors import error, invalid
-from .link import entity_prefix, link
+from .link import entity_prefix, link, loaded_links, per_link
 from .schedule import (
     MAX_PER_DAY,
     RRULE_DAYS,
@@ -40,7 +40,7 @@ from .schedule import (
 AHEAD = dt.timedelta(days=8)
 
 
-async def async_setup_entry(
+async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     """The entry's schedule, and hot water on a unit that has it."""
@@ -62,7 +62,7 @@ async def async_setup_entry(
             # A device-targeted action can also name the unfr0zen controls device.
             entities = er.async_get(hass)
             extra = []
-            for configured in hass.config_entries.async_loaded_entries(DOMAIN):
+            for configured in loaded_links(hass):
                 if configured.runtime_data.device.id in targets:
                     unique_id = f"{entity_prefix(configured)}{suffix}"
                     if calendar_id := entities.async_get_entity_id("calendar", DOMAIN, unique_id):
@@ -367,3 +367,6 @@ def _hot_water_event(o: hotwater.Occurrence) -> CalendarEvent:
         rrule=f"FREQ=WEEKLY;BYDAY={RRULE_DAYS[o.day]}",
         recurrence_id=o.start.strftime("%Y%m%dT%H%M%S"),
     )
+
+
+async_setup_entry = per_link(_setup_connection)

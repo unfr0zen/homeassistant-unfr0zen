@@ -25,7 +25,7 @@ import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL, Z2M
 from .errors import error
-from .link import entity_prefix, link
+from .link import entity_prefix, link, links
 from .native_theme_transport import MatterThemeTransport, ZhaThemeTransport
 from .theme_transport import MqttThemeTransport, ThemeTransport
 
@@ -699,7 +699,13 @@ def register_theme_api(hass: HomeAssistant) -> None:
     @websocket_api.async_response
     async def handle(hass, connection, msg):
         entity = entity_registry(hass).async_get(msg["entity_id"])
-        entry = hass.config_entries.async_get_entry(entity.config_entry_id) if entity else None
+        owner = hass.config_entries.async_get_entry(entity.config_entry_id) if entity else None
+        # The connection the select belongs to.
+        entry = (
+            next((item for item in links(owner) if item.subentry_id == entity.config_subentry_id), None)
+            if owner
+            else None
+        )
         runtime = getattr(entry, "runtime_data", None)
         manager = getattr(runtime, "themes", None)
         if (

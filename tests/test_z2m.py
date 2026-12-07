@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.unfr0zen.const import DOMAIN
 
-from .conftest import week
+from .conftest import only, week
 
 DEVICE = "zigbee2mqtt/Hallway"
 ENTITY = "calendar.hallway_heating_schedule"
@@ -61,4 +61,4 @@ async def test_reads_and_writes_heating_times_through_zigbee2mqtt(hass, mqtt_moc
         }
     )
     assert (await client.receive_json())["success"]
-    assert entry.runtime_data.schedule.data.days[1][0].temp == 19
+    assert only(entry).runtime_data.schedule.data.days[1][0].temp == 19

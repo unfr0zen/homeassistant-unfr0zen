@@ -15,10 +15,10 @@ from homeassistant.helpers.event import async_track_state_change_event
 from . import ScheduleConfigEntry
 from .const import CONF_BASE, CONF_NAME, CONF_TRANSPORT, NESTLOCAL, Z2M
 from .device import thermostat_device
-from .link import entity_prefix, link
+from .link import entity_prefix, link, per_link
 
 
-async def async_setup_entry(
+async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     async_add_entities([ThermostatUpdate(entry)])
@@ -126,3 +126,6 @@ class ThermostatUpdate(UpdateEntity):
         self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, bind))
         self.async_on_remove(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, bind))
         bind()
+
+
+async_setup_entry = per_link(_setup_connection)

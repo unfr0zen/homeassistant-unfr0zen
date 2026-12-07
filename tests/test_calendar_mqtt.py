@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.unfr0zen.const import DOMAIN
 
-from .conftest import week
+from .conftest import only, week
 
 BASE = "nestlocal/02AA01AC"
 ENTITY = "calendar.nest_thermostat_heating_schedule"
@@ -170,7 +170,7 @@ async def test_device_controls_work_while_the_calendar_retries(hass, mqtt_mock, 
     assert state.state == "on"
     assert state.attributes["installed_version"] == "v0.5.0"
     assert state.attributes["in_progress"] is True
-    assert dr.async_get(hass).async_get(entry.runtime_data.device.id).sw_version == "5.9"
+    assert dr.async_get(hass).async_get(only(entry).runtime_data.device.id).sw_version == "5.9"
     await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
     assert any(c.args[:2] == (f"{BASE}/set/wake_screen", "PRESS") for c in mqtt_mock.async_publish.call_args_list)
     async_fire_mqtt_message(

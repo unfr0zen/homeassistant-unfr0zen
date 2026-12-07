@@ -151,7 +151,21 @@ const STYLES = `
 /** Whether a connection reaches the unit now: its source device's climate
  * entity is available. */
 function up(hass, connection) {
-  return !!connection.climate && !unavailable(hass.states[connection.climate]);
+  const climate = connection.entities.climate;
+  return !!climate && !unavailable(hass.states[climate]);
+}
+
+/** The preferred connection for a feature: the first, in the integration's
+ * order of preference, that reaches the unit and has it; else the first that
+ * has it. Every connection keeps running: this only picks what to show. */
+function best(hass, unit, key) {
+  const having = unit.connections.filter((connection) => !key || connection.entities[key]);
+  return having.find((connection) => up(hass, connection)) ?? having[0] ?? null;
+}
+
+/** A unit's entity for a feature, over its preferred connection for it. */
+function entityOf(hass, unit, key) {
+  return best(hass, unit, key)?.entities[key];
 }
 
 function navigate(path) {
@@ -253,14 +267,14 @@ class Unfr0zenPanel extends HTMLElement {
 
   /** The tabs a unit has: a schedule or themes only where a transport gives them. */
   _tabs(unit) {
-    return TABS.filter((tab) => !tab.entity || unit.entities[tab.entity])
+    return TABS.filter((tab) => !tab.entity || entityOf(this._hass, unit, tab.entity))
       .filter((tab) => tab.id !== "themes" || this._themed(unit));
   }
 
   /** Whether the unit's firmware has themes: its select lists some, or the
    * installer reports them. Kept once seen, while the unit is unavailable. */
   _themed(unit) {
-    const attributes = this._hass.states[unit.entities.themes]?.attributes ?? {};
+    const attributes = this._hass.states[entityOf(this._hass, unit, "themes")]?.attributes ?? {};
     if (attributes.theme_inventory || attributes.options?.length) (this._themes ??= new Set()).add(unit.key);
     return !!this._themes?.has(unit.key);
   }
@@ -273,8 +287,7 @@ class Unfr0zenPanel extends HTMLElement {
     history.replaceState(history.state, "", `${location.pathname}?${query}`);
   }
 
-  _protocolLink(connection) {
-    const used = connection.active;
+  _protocolLink(connection, used) {
     const protocol = PROTOCOLS[connection.protocol];
     const live = up(this._hass, connection);
     const state = used ? t("panel_in_use") : live ? t("panel_available") : t("unavailable");
@@ -284,12 +297,13 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _links(unit) {
-    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c)).join("")}</span>`;
+    const used = best(this._hass, unit);
+    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c, c === used)).join("")}</span>`;
   }
 
   /** A unit's room temperature, from its climate entity over the connection it runs on. */
   _temperature(unit) {
-    const state = this._hass.states[unit.entities.climate];
+    const state = this._hass.states[entityOf(this._hass, unit, "climate")];
     const value = state?.attributes.current_temperature;
     if (value == null || unavailable(state)) return "";
     const unit_ = this._hass.config?.unit_system?.temperature ?? "°C";
@@ -298,7 +312,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   /** A unit's mode as Home Assistant draws it, lit while it heats or cools. */
   _stateIcon(unit) {
-    const state = this._hass.states[unit.entities.climate];
+    const state = this._hass.states[entityOf(this._hass, unit, "climate")];
     if (!state || unavailable(state)) {
       return `<ha-icon class="unit-icon off" icon="unfr0zen:snowflake"></ha-icon>`;
     }
@@ -326,7 +340,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   _headHtml(unit) {
     const sub = [unit.area, unit.serial].filter(Boolean).join(" · ");
-    const admin = this._hass.user?.is_admin !== false && unit.device_id;
+    const admin = this._hass.user?.is_admin !== false && unit.device_ids?.length;
     const name = this._renaming === unit.key
       ? `<input class="rename" value="${escapeHtml(unit.name)}" aria-label="${escapeHtml(t("panel_name"))}"
           placeholder="${escapeHtml(t("panel_name"))}" maxlength="100">`
@@ -345,7 +359,10 @@ class Unfr0zenPanel extends HTMLElement {
     const name = value.trim();
     if (name !== unit.name) {
       try {
-        await this._hass.callWS({ type: "config/device_registry/update", device_id: unit.device_id, name_by_user: name || null });
+        // Every connection's device, so the unit has one name whichever is shown.
+        for (const device of unit.device_ids) {
+          await this._hass.callWS({ type: "config/device_registry/update", device_id: device, name_by_user: name || null });
+        }
       } catch (err) {
         this._error = err?.message ?? String(err);
       }
@@ -360,14 +377,15 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _factsHtml(unit) {
-    const update = unit.entities.update;
+    const used = best(this._hass, unit);
+    const update = entityOf(this._hass, unit, "update");
     const updating = update && this._hass.states[update]?.state === "on";
     const fact = (term, value) => (value ? `<dt>${escapeHtml(term)}</dt><dd>${value}</dd>` : "");
     const routes = unit.connections.map((connection) => {
       const protocol = PROTOCOLS[connection.protocol];
       const live = up(this._hass, connection);
-      const state = connection.active ? t("panel_in_use") : live ? t("panel_available") : t("unavailable");
-      return `<button class="route ${connection.active ? "used" : live ? "" : "down"}" data-device="${escapeHtml(connection.device_id ?? "")}"
+      const state = connection === used ? t("panel_in_use") : live ? t("panel_available") : t("unavailable");
+      return `<button class="route ${connection === used ? "used" : live ? "" : "down"}" data-device="${escapeHtml(connection.device_id ?? "")}"
         title="${escapeHtml(t("panel_open_device", { protocol: protocol.name }))}">
         <ha-icon icon="${protocol.icon}"></ha-icon><span class="what">${protocol.name}</span>
         <span class="state">${escapeHtml(state)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
@@ -401,7 +419,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   /** The tab's cards. */
   async _content(unit) {
-    const pick = (key) => unit.entities[key];
+    const pick = (key) => entityOf(this._hass, unit, key);
     const id = (...parts) => [unit.key, this._tab, ...parts].join("|");
     if (this._tab === "overview") {
       const climate = pick("climate");

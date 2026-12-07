@@ -37,11 +37,11 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import learn_serial, register_thermostat, track_mqtt_firmware
+from .device import learn_serial, register_thermostat, track_mqtt_firmware, update_entry_title
 from .display import DisplaySettings
-from .link import link
+from .link import SUBENTRY_TYPE, Link, link
 from .matter_backend import MatterBackend, MatterHotWater
-from .merge import async_merge, best_connection, entry_data, entry_serial, follow_best
+from .merge import async_merge, entry_serial, migrate
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
 from .panel import async_register_panel, register_panel_api
 from .templock import TemperatureLock
@@ -98,8 +98,8 @@ class ScheduleCoordinator(DataUpdateCoordinator[Any]):
 
 @dataclass
 class Runtime:
-    """An entry's connection and schedules: hot water only on a unit that has it.
-    Setup fills in all but the connection."""
+    """A connection's schedules and controls: hot water only on a unit that has
+    it. Setup fills in all but the connection."""
 
     link: Mapping[str, Any]
     schedule: ScheduleCoordinator = None  # type: ignore[assignment]
@@ -111,7 +111,9 @@ class Runtime:
     themes: ThemeManager | None = None
 
 
-type ScheduleConfigEntry = ConfigEntry[Runtime]
+# An entry's runtime is its connections, by subentry; the modules take a
+# connection's Link where they took an entry.
+type ScheduleConfigEntry = Any
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -196,21 +198,40 @@ async def _start(entry: ScheduleConfigEntry, coordinator: ScheduleCoordinator) -
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Version 1 held one connection; version 2 a list of them."""
-    if entry.version == 1:
-        hass.config_entries.async_update_entry(entry, data=entry_data(entry, [entry.data]), version=2)
+    """Version 1 held one connection; version 2 holds each as a subentry."""
+    migrate(hass, entry)
     return entry.version == 2
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
-    """Register the thermostat before its independent entity platforms start,
-    on the best connection that reaches it."""
-    active = best_connection(hass, entry)
-    entry.runtime_data = Runtime(active)
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Sets up every connection of the unit, each with its device and controls,
+    before the entity platforms start."""
+    found = {
+        sub.subentry_id: Link(entry, sub) for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_TYPE
+    }
+    mqtt_used = any(item.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M) for item in found.values())
+    if mqtt_used and not await mqtt.async_wait_for_mqtt_client(hass):
+        raise ConfigEntryNotReady("Waiting for MQTT")
+    for item in found.values():
+        await _setup_link(hass, item)
+    entry.runtime_data = found
+    update_entry_title(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # An entry added for a unit another entry already has joins it.
+    serial = entry_serial(hass, entry)
+    if serial and any(
+        other is not entry and entry_serial(hass, other) == serial
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
+    return True
+
+
+async def _setup_link(hass: HomeAssistant, entry: Link) -> None:
+    """One connection: its device, schedule backend, display settings, lock and themes."""
+    entry.runtime_data = Runtime(entry.data)
     device = register_thermostat(hass, entry)
     if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M):
-        if not await mqtt.async_wait_for_mqtt_client(hass):
-            raise ConfigEntryNotReady("Waiting for MQTT")
         await track_mqtt_firmware(hass, entry, device)
     backend = backend_for(hass, dict(link(entry)))
     if isinstance(backend, ZhaBackend):
@@ -225,19 +246,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> 
     runtime.temperature_lock = temperature_lock
     if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M, MATTER, ZHA):
         manager = ThemeManager(hass, entry, lambda: display.update_theme_inventory(manager.inventory, manager.error))
-        entry.runtime_data.themes = manager
+        runtime.themes = manager
         await manager.start()
     await temperature_lock.async_start()
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(follow_best(hass, entry, active))
-    # An entry added for a unit another entry already has joins it.
-    serial = entry_serial(hass, entry)
-    if serial and any(
-        other is not entry and entry_serial(hass, other) == serial
-        for other in hass.config_entries.async_entries(DOMAIN)
-    ):
-        hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
-    return True
 
 
 async def _learn_zha_serial(hass: HomeAssistant, backend: ZhaBackend, device: dr.DeviceEntry) -> None:
@@ -257,7 +268,7 @@ async def _has_direct_schedule(hass: HomeAssistant, entry: ScheduleConfigEntry) 
         nonlocal deferred
         if deferred:
             deferred = False
-            hass.config_entries.async_schedule_reload(entry.entry_id)
+            hass.config_entries.async_schedule_reload(entry.config_entry.entry_id)
 
     stop = await backend.async_start(on_update)
     try:
@@ -296,7 +307,9 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
         entry.async_on_unload(hot_water.async_stop)
         present = await presence
         # The calendar comes and goes with the unit's hot water.
-        await hot_water.async_watch(present, lambda: hass.config_entries.async_schedule_reload(entry.entry_id))
+        await hot_water.async_watch(
+            present, lambda: hass.config_entries.async_schedule_reload(entry.config_entry.entry_id)
+        )
         if present:
             runtime.hot_water = ScheduleCoordinator(hass, entry, hot_water, f"{DOMAIN} hot water")
             try:
@@ -309,7 +322,9 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
                 runtime.hot_water = None
                 entry.async_on_unload(
                     async_call_later(
-                        hass, HOT_WATER_RETRY, lambda _: hass.config_entries.async_schedule_reload(entry.entry_id)
+                        hass,
+                        HOT_WATER_RETRY,
+                        lambda _: hass.config_entries.async_schedule_reload(entry.config_entry.entry_id),
                     )
                 )
 
@@ -317,8 +332,11 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Deletes the entry's saved theme job, which can hold a whole package."""
-    await ThemeManager.async_remove_job(hass, entry)
+    """Deletes its connections' saved theme jobs, which can hold a whole package.
+    An entry merged into another has none left: they moved with its connections."""
+    # Its subentries now, not those it was set up with: merged ones moved away.
+    for sub in entry.subentries.values():
+        await ThemeManager.async_remove_job(hass, Link(entry, sub))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
