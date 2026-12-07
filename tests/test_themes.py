@@ -28,7 +28,8 @@ MANIFEST = {
     "sha256": SHA256,
     "unpacked_size": 100,
 }
-URL = "https://github.com/unfr0zen/themes/releases/download/v1/"
+URL = "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/1.0.0/"
+LEGACY_URL = "https://github.com/unfr0zen/themes/releases/download/v0.2.0/"
 TEST_KEY = Ed25519PrivateKey.generate()
 SIGNED = json.dumps(MANIFEST).encode()
 ITEM = {
@@ -38,8 +39,9 @@ ITEM = {
     "author": "Will",
     "description": "Paper dial",
     "license": "MIT",
-    "url": URL + "paper.tar.gz",
-    "preview": URL + "preview.png",
+    "url": URL + "theme.tar.gz",
+    "preview": URL + "heating.png",
+    "previews": {state: URL + f"{state}.png" for state in themes.PREVIEWS},
     "manifest": base64.b64encode(SIGNED).decode(),
     "signature": base64.b64encode(TEST_KEY.sign(SIGNED)).decode(),
 }
@@ -391,3 +393,78 @@ async def test_cancel_already_committed_job_requires_matching_package(hass, mqtt
     else:
         assert manager.progress["state"] == "error"
         assert manager.pending is not None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        URL + "heating.png",  # A preview cannot be used as a package.
+        URL + "theme.tar.gz?other=1",
+        URL + "theme.tar.gz#fragment",
+        URL.replace("/paper/", "/other/") + "theme.tar.gz",
+        URL.replace("/1.0.0/", "/2.0.0/") + "theme.tar.gz",
+        URL.replace("/main/", "/dev/") + "theme.tar.gz",
+        URL.replace("/paper/", "/paper/../paper/") + "theme.tar.gz",
+        URL.replace("/paper/", "/%70aper/") + "theme.tar.gz",
+        URL.replace("https://", "http://") + "theme.tar.gz",
+        URL.replace("raw.githubusercontent.com", "raw.githubusercontent.com.example.org") + "theme.tar.gz",
+        URL.replace("raw.githubusercontent.com", "raw.githubusercontent.com@other.example") + "theme.tar.gz",
+        LEGACY_URL + "paper-1.0.0.tar.gz",  # New catalogue cannot depend on releases.
+    ],
+)
+def test_live_catalogue_rejects_wrong_package_paths(url):
+    with pytest.raises(ValueError, match="Invalid theme manifest"):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"url": url}]})
+
+
+def test_live_catalogue_validates_every_preview():
+    assert validate_catalog({"schema": 1, "themes": [ITEM]}) == [ITEM]
+    with pytest.raises(ValueError, match="Invalid theme preview URL"):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"preview": URL + "theme.tar.gz"}]})
+    with pytest.raises(ValueError, match="Invalid theme preview URLs"):
+        validate_catalog(
+            {
+                "schema": 1,
+                "themes": [ITEM | {"previews": ITEM["previews"] | {"off": URL + "heating.png"}}],
+            }
+        )
+    with pytest.raises(ValueError, match="Invalid theme preview URLs"):
+        validate_catalog(
+            {
+                "schema": 1,
+                "themes": [ITEM | {"previews": ITEM["previews"] | {"idle": "https://example.com/idle.png"}}],
+            }
+        )
+
+
+async def test_saved_release_catalogue_and_pending_manifest_remain_valid(hass):
+    cached = {k: v for k, v in ITEM.items() if k != "previews"} | {
+        "url": LEGACY_URL + "paper-1.0.0.tar.gz",
+        "preview": LEGACY_URL + "paper-1.0.0.png",
+    }
+    # Stored installation jobs can still be verified and replayed.
+    assert themes.manifest_for(cached) == MANIFEST
+    catalog = ThemeCatalog(hass)
+    await catalog.store.async_save([cached])
+    with patch.object(themes, "download", side_effect=TimeoutError):
+        result = await ThemeCatalog(hass).get()
+    assert result["themes"] == [cached]
+    assert "cached" in result["warning"]
+    with patch.object(themes, "download", return_value=CATALOG_BYTES) as fetch:
+        assert (await ThemeCatalog(hass).get())["themes"] == [ITEM]
+    fetch.assert_awaited_once_with(hass, CATALOG, themes.MAX_CATALOG)
+
+
+async def test_raw_catalogue_cannot_redirect_outside_the_requested_asset(hass, aioclient_mock):
+    aioclient_mock.get(CATALOG, status=302, headers={"Location": "https://example.com/index.json"})
+    with pytest.raises(HomeAssistantError, match="Unexpected theme download redirect"):
+        await themes.download(hass, CATALOG, themes.MAX_CATALOG)
+    assert len(aioclient_mock.mock_calls) == 1
+
+
+async def test_legacy_release_assets_can_redirect_to_signed_github_cdn(hass, aioclient_mock):
+    asset = LEGACY_URL + "paper-1.0.0.tar.gz"
+    cdn = "https://release-assets.githubusercontent.com/package?token=test"
+    aioclient_mock.get(asset, status=302, headers={"Location": cdn})
+    aioclient_mock.get(cdn, content=PACKAGE)
+    assert await themes.download(hass, asset, len(PACKAGE)) == PACKAGE

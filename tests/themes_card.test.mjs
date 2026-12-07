@@ -29,7 +29,7 @@ function card(attr = {}) {
     user: { is_admin: true },
     callWS: async msg => {
       calls.push(msg);
-      return { themes: [{ id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: "https://example.com/preview.png" }] };
+      return { themes: [{ id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: "https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/2/heating.png" }] };
     },
     callService: async (...args) => calls.push(args),
   };
@@ -52,6 +52,7 @@ test("browse loads catalogue via HA, updates an existing managed theme, targets 
   await press({ tab: "browse" });
   assert.equal(calls[0].op, "browse");
   assert.match(c.shadowRoot.innerHTML, /data-op="install"[^]*Update/);
+  assert.ok(c.shadowRoot.innerHTML.includes('src="https://raw.githubusercontent.com/unfr0zen/themes/main/catalog/paper/2/heating.png"'));
   await press({ op: "install", id: "paper" });
   assert.deepEqual(calls[1], { type: "unfr0zen/themes", entity_id: "select.nest_theme", op: "install", theme_id: "paper" });
 });
