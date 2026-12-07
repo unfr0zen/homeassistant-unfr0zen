@@ -10,12 +10,20 @@ setup made for it. Anything else is the entry's.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
+import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import PlatformNotReady
+from homeassistant.helpers.event import async_call_later
 
 from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL
+
+_LOGGER = logging.getLogger(__name__)
+
+# Seconds before a connection whose platform was not ready is tried again.
+RETRY = 30
 
 CONF_CONNECTIONS = "connections"
 # The unit's name, as renamed in the panel.
@@ -41,8 +49,8 @@ def stored(entry: ConfigEntry) -> list[Mapping[str, Any]]:
     """The entry's connections as stored: the first's device is the unit's."""
     if CONF_CONNECTIONS in entry.data:
         return list(entry.data[CONF_CONNECTIONS])
-    # An entry for one connection, before it is migrated.
-    return [entry.data]
+    # An entry for one connection, before it is migrated; an ignored discovery has none.
+    return [entry.data] if CONF_TRANSPORT in entry.data else []
 
 
 class Link:
@@ -101,11 +109,25 @@ def entity_prefix(entry: Any) -> str:
 def per_link(
     setup: Callable[[HomeAssistant, Any, Callable[..., None]], Awaitable[None]],
 ) -> Callable[[HomeAssistant, ConfigEntry, Callable[..., None]], Awaitable[None]]:
-    """A platform's setup run for each connection of the entry."""
+    """A platform's setup run for each connection of the entry. A connection
+    not ready, such as one whose transport has not answered yet, is tried
+    again on its own, without holding back the others."""
+
+    async def setup_one(hass: HomeAssistant, entry: ConfigEntry, item: Link, add: Callable[..., None]) -> None:
+        try:
+            await setup(hass, item, add)
+        except PlatformNotReady as err:
+            _LOGGER.warning("%s: %s not ready, retrying in %s s: %s", entry.title, item.unique_id, RETRY, err)
+
+            @callback
+            def retry(_now: Any) -> None:
+                entry.async_create_background_task(hass, setup_one(hass, entry, item, add), "unfr0zen platform retry")
+
+            entry.async_on_unload(async_call_later(hass, RETRY, retry))
 
     async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: Callable[..., None]) -> None:
         for item in links(entry):
-            await setup(hass, item, add)
+            await setup_one(hass, entry, item, add)
 
     return async_setup_entry
 

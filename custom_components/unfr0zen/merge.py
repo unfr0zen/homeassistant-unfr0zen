@@ -7,11 +7,12 @@ to it, keeping their ids, and only the emptied entries go.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import logging
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
@@ -79,30 +80,48 @@ def _gather(hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry) -> No
         devices.async_update_device(device.id, new_config_entry_id=target.entry_id, new_config_subentry_id=None)
 
 
+def eligible(entry: ConfigEntry) -> bool:
+    """An entry that takes part in migration and merging: not an ignored
+    discovery, whose suppression must stay, nor one the user disabled, whose
+    connections must stay off."""
+    return entry.source != SOURCE_IGNORE and entry.disabled_by is None and bool(stored(entry))
+
+
 @callback
 def migrate(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Version 1 held one connection; version 3 keeps its connections in its data."""
-    if entry.version == 1:
+    if entry.version == 1 and entry.source != SOURCE_IGNORE and stored(entry):
         connection = keyed(entry.data, entry.entry_id, entry.unique_id or entry.entry_id)
         hass.config_entries.async_update_entry(entry, data={CONF_CONNECTIONS: [connection]}, version=VERSION)
 
 
 async def async_merge(hass: HomeAssistant) -> None:
     """Migrates every entry, and makes entries of the same unit one: the one
-    with the best connection takes the others' connections and entities."""
+    with the best connection takes the others' connections and entities.
+
+    One merge at a time. An entry still being set up is left for the merge its
+    own setup starts when it ends."""
+    lock = hass.data.setdefault(f"{DOMAIN}_merge", asyncio.Lock())
+    async with lock:
+        await _merge(hass)
+
+
+async def _merge(hass: HomeAssistant) -> None:
     for entry in hass.config_entries.async_entries(DOMAIN):
         migrate(hass, entry)
     groups: dict[str, list[ConfigEntry]] = {}
     for entry in hass.config_entries.async_entries(DOMAIN):
-        if serial := entry_serial(hass, entry):
+        if eligible(entry) and (serial := entry_serial(hass, entry)):
             groups.setdefault(serial, []).append(entry)
     for serial, group in groups.items():
+        if any(entry.state is ConfigEntryState.SETUP_IN_PROGRESS for entry in group):
+            continue
         group.sort(key=lambda e: (rank(stored(e)[0]), e.created_at))
         keeper, others = group[0], group[1:]
         for other in others:
             _LOGGER.info("%s: %s is the same unit; moving its connections to %s", serial, other.title, keeper.title)
-            if other.state is ConfigEntryState.LOADED:
-                await hass.config_entries.async_unload(other.entry_id)
+            if other.state is ConfigEntryState.LOADED and not await hass.config_entries.async_unload(other.entry_id):
+                continue
             known = {connection_key(c) for c in stored(keeper)}
             joining = [c for c in stored(other) if connection_key(c) not in known]
             hass.config_entries.async_update_entry(
@@ -112,7 +131,9 @@ async def async_merge(hass: HomeAssistant) -> None:
             # Emptied: nothing of it is left to delete, its theme jobs moved too.
             hass.config_entries.async_update_entry(other, data={CONF_CONNECTIONS: []})
             await hass.config_entries.async_remove(other.entry_id)
-        if keeper.unique_id != serial:
+        # Keyed by its serial, unless an ignored discovery of it already is.
+        taken = any(e.unique_id == serial for e in hass.config_entries.async_entries(DOMAIN) if e is not keeper)
+        if keeper.unique_id != serial and not taken:
             hass.config_entries.async_update_entry(keeper, unique_id=serial)
         if others and keeper.state is ConfigEntryState.LOADED:
             hass.config_entries.async_schedule_reload(keeper.entry_id)

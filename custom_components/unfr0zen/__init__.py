@@ -41,7 +41,7 @@ from .device import learn_serial, register_thermostat, track_mqtt_firmware, upda
 from .display import DisplaySettings
 from .link import CONF_UNIT_NAME, Link, link, make_links
 from .matter_backend import MatterBackend, MatterHotWater
-from .merge import VERSION as MERGE_VERSION, async_merge, entry_serial, migrate
+from .merge import VERSION as MERGE_VERSION, async_merge, eligible, entry_serial, migrate
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
 from .panel import async_register_panel, register_panel_api
 from .templock import TemperatureLock
@@ -62,6 +62,10 @@ PLATFORMS = [
     Platform.LOCK,
     Platform.CALENDAR,
 ]
+
+# How long an entry waits for MQTT before setting up its MQTT connections again,
+# its other connections running meanwhile.
+MQTT_RETRY = dt.timedelta(minutes=1)
 
 # How long an entry whose hot water failed to start waits to try again.
 HOT_WATER_RETRY = dt.timedelta(minutes=5)
@@ -207,9 +211,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Sets up every connection of the unit, each with its own device named
     after the unit and its protocol, before the entity platforms start."""
     found = make_links(entry)
-    mqtt_used = any(item.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M) for item in found)
-    if mqtt_used and not await mqtt.async_wait_for_mqtt_client(hass):
-        raise ConfigEntryNotReady("Waiting for MQTT")
+    over_mqtt = [item for item in found if item.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M)]
+    if over_mqtt and not await mqtt.async_wait_for_mqtt_client(hass):
+        if len(over_mqtt) == len(found):
+            raise ConfigEntryNotReady("Waiting for MQTT")
+        # The others go on; the entry is set up again for MQTT's.
+        _LOGGER.warning("%s: MQTT is not ready; its connections wait, retrying in %s", entry.title, MQTT_RETRY)
+        found = [item for item in found if item not in over_mqtt]
+        entry.async_on_unload(
+            async_call_later(hass, MQTT_RETRY, lambda _: hass.config_entries.async_schedule_reload(entry.entry_id))
+        )
     _adopt_unit_name(hass, entry, found)
     for item in found:
         await _setup_link(hass, item)
@@ -219,7 +230,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # An entry added for a unit another entry already has joins it.
     serial = entry_serial(hass, entry)
     if serial and any(
-        other is not entry and entry_serial(hass, other) == serial
+        other is not entry and eligible(other) and entry_serial(hass, other) == serial
         for other in hass.config_entries.async_entries(DOMAIN)
     ):
         hass.async_create_background_task(async_merge(hass), "unfr0zen merge")

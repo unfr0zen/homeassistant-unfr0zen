@@ -197,7 +197,7 @@ Add the **unfr0zen themes** dashboard card and choose the thermostat's home scre
 
 ```yaml
 type: custom:unfr0zen-themes-card
-entity: select.nest_thermostat_home_screen_theme
+entity: select.nest_thermostat_mqtt_home_screen_theme
 ```
 
 <picture>
@@ -319,7 +319,7 @@ A Nest running unfr0zen firmware v0.6.2 or later locks with no Nest account. The
 
 ```yaml
 type: custom:unfr0zen-lock-card
-entity: lock.nest_thermostat_temperature_lock
+entity: lock.nest_thermostat_mqtt_temperature_lock
 ```
 
 **Lock** asks for the PIN the Nest will take, then the range its setpoint stays in, or one temperature, the dial
@@ -355,7 +355,7 @@ range (`low`, and `high`, left out for one temperature), then locks; `lock.unloc
 ```yaml
 action: unfr0zen.lock_temperature
 target:
-  entity_id: lock.nest_thermostat_temperature_lock
+  entity_id: lock.nest_thermostat_mqtt_temperature_lock
 data:
   code: "0421"
   low: 19

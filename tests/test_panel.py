@@ -2,14 +2,22 @@
 anything, each connection keeping its device and entities, and the sidebar
 panel's list."""
 
+from datetime import timedelta
 import json
+from unittest.mock import patch
 
-from homeassistant.config_entries import ConfigEntryDisabler
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.exceptions import PlatformNotReady
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
+import homeassistant.util.dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_mqtt_message,
+    async_fire_time_changed,
+)
 
 from custom_components.unfr0zen.const import DOMAIN
-from custom_components.unfr0zen.link import links
+from custom_components.unfr0zen.link import links, per_link
 from custom_components.unfr0zen.merge import async_merge, preferred
 from custom_components.unfr0zen.panel import thermostats
 
@@ -133,3 +141,74 @@ async def test_zigbee2mqtt_learns_the_serial_the_unit_reports(hass, mqtt_mock):
     async_fire_mqtt_message(hass, DEVICE, json.dumps({"temperature": 20}))
     await hass.async_block_till_done()
     assert dr.async_get(hass).async_get(device.id).serial_number == SERIAL
+
+
+async def test_ignored_and_disabled_entries_are_left_as_they_are(hass):
+    ignored = MockConfigEntry(domain=DOMAIN, source="ignore", unique_id=SERIAL, data={}, version=1)
+    ignored.add_to_hass(hass)
+    mqtt, *_ = old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
+    matter, *_ = old_entry(hass, {"transport": "matter", "device_id": matter_device(hass).id}, "matter:abc")
+    await hass.config_entries.async_set_disabled_by(matter.entry_id, ConfigEntryDisabler.USER)
+
+    await async_merge(hass)
+
+    # The ignored discovery keeps suppressing it; the disabled connection stays its own, and off.
+    assert (ignored.version, dict(ignored.data), ignored.unique_id) == (1, {}, SERIAL)
+    assert hass.config_entries.async_get_entry(matter.entry_id) is matter and matter.disabled_by
+    assert [c["transport"] for c in mqtt.data["connections"]] == ["nestlocal"]
+    assert mqtt.unique_id == f"nestlocal:nestlocal/{SERIAL}", "its serial is the ignored discovery's"
+
+
+async def test_an_entry_being_set_up_is_merged_after(hass):
+    mqtt, *_ = old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
+    matter, *_ = old_entry(hass, {"transport": "matter", "device_id": matter_device(hass).id}, "matter:abc")
+    matter.mock_state(hass, ConfigEntryState.SETUP_IN_PROGRESS)
+    await async_merge(hass)
+    assert hass.config_entries.async_get_entry(matter.entry_id) is matter
+    matter.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    await async_merge(hass)
+    assert hass.config_entries.async_get_entry(matter.entry_id) is None
+    assert [c["transport"] for c in mqtt.data["connections"]] == ["nestlocal", "matter"]
+
+
+async def test_other_connections_start_while_mqtt_is_not_ready(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        data={"connections": [MQTT, {"transport": "matter", "device_id": "x"}]},
+    )
+    entry.add_to_hass(hass)
+    started = []
+
+    async def setup_link(hass, item):
+        started.append(item.data["transport"])
+
+    with (
+        patch("custom_components.unfr0zen.mqtt.async_wait_for_mqtt_client", return_value=False),
+        patch("custom_components.unfr0zen._setup_link", side_effect=setup_link),
+        patch("custom_components.unfr0zen.PLATFORMS", []),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    assert started == ["matter"]
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_a_connection_not_ready_is_retried_on_its_own(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        data={"connections": [MQTT, {"transport": "matter", "device_id": "x"}]},
+    )
+    entry.add_to_hass(hass)
+    calls = []
+
+    async def setup(hass, item, add):
+        calls.append(item.data["transport"])
+        if item.data["transport"] == "nestlocal" and calls.count("nestlocal") == 1:
+            raise PlatformNotReady("no schedule yet")
+
+    await per_link(setup)(hass, entry, lambda *args, **kwargs: None)
+    assert calls == ["nestlocal", "matter"], "the next connection is not held back"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert calls == ["nestlocal", "matter", "nestlocal"], "only the one not ready is tried again"

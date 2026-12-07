@@ -5,14 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device, unit_name
-from .link import CONF_UNIT_NAME, entity_prefix, links
+from .link import CONF_UNIT_NAME, entity_prefix, make_links, stored
 from .merge import rank, source_climate
 
 PANEL_PATH = DOMAIN
@@ -62,7 +62,8 @@ def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     devices = dr.async_get(hass)
     routes = []
     own = []
-    for item in sorted(links(entry), key=lambda item: rank(item.data)):
+    # Every connection it has, running or waiting for its transport.
+    for item in sorted(make_links(entry), key=lambda item: rank(item.data)):
         found = {
             key: entities.async_get_entity_id(domain, DOMAIN, entity_prefix(item) + suffix)
             for key, (domain, suffix) in SUFFIXES.items()
@@ -97,7 +98,11 @@ def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
 @callback
 def thermostats(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Every unit: an entry each, with its connections best first."""
-    units = [_unit(hass, entry) for entry in hass.config_entries.async_entries(DOMAIN) if not entry.disabled_by]
+    units = [
+        _unit(hass, entry)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if not entry.disabled_by and entry.source != SOURCE_IGNORE and stored(entry)
+    ]
     return sorted(units, key=lambda unit: (unit["name"].casefold(), unit["key"]))
 
 

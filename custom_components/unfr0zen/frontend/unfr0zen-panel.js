@@ -156,11 +156,15 @@ function up(hass, connection) {
 }
 
 /** The preferred connection for a feature: the first, in the integration's
- * order of preference, that reaches the unit and has it; else the first that
- * has it. Every connection keeps running: this only picks what to show. */
+ * order of preference, that reaches the unit with that feature available;
+ * else the first that reaches it; else the first that has it. Every
+ * connection keeps running: this only picks what to show. */
 function best(hass, unit, key) {
   const having = unit.connections.filter((connection) => !key || connection.entities[key]);
-  return having.find((connection) => up(hass, connection)) ?? having[0] ?? null;
+  const working = (connection) => !key || !unavailable(hass.states[connection.entities[key]]);
+  return having.find((connection) => up(hass, connection) && working(connection))
+    ?? having.find((connection) => up(hass, connection))
+    ?? having[0] ?? null;
 }
 
 /** A unit's entity for a feature, over its preferred connection for it. */
@@ -228,7 +232,7 @@ class Unfr0zenPanel extends HTMLElement {
         if (event.key === "Enter") this._saveName(this._unit, event.target.value);
         else if (event.key === "Escape") {
           this._renaming = null;
-          this._shown = null;
+          this._parts.head = null;
           this._render();
         }
         return;
@@ -355,7 +359,7 @@ class Unfr0zenPanel extends HTMLElement {
     // Enter, then the focus leaving the field: saved once.
     if (!unit || this._renaming !== unit.key) return;
     this._renaming = null;
-    this._shown = null;
+    if (this._parts) this._parts.head = null;
     const name = value.trim();
     if (name !== unit.name) {
       try {
@@ -429,9 +433,10 @@ class Unfr0zenPanel extends HTMLElement {
     const entity = pick(this._tab);
     if (!entity) return [];
     if (this._tab === "themes") {
-      const admin = this._hass.user?.is_admin !== false;
-      return [await this._card(id(entity, admin), () => this._element("unfr0zen-themes-card",
-        admin ? { entity, layout: "split", name: t("themes_installed") } : { entity }))];
+      // The marketplace beside the list for an administrator, where the firmware installs themes.
+      const split = this._hass.user?.is_admin !== false && !!this._hass.states[entity]?.attributes.theme_inventory;
+      return [await this._card(id(entity, split), () => this._element("unfr0zen-themes-card",
+        split ? { entity, layout: "split", name: t("themes_installed") } : { entity }))];
     }
     const type = this._tab === "heating" ? "unfr0zen-heating-card" : "unfr0zen-hot-water-card";
     return [await this._card(id(entity), () => this._element(type, { entity }))];
@@ -454,23 +459,50 @@ class Unfr0zenPanel extends HTMLElement {
       ${back ? `<button class="icon-button" data-back aria-label="${escapeHtml(t("back"))}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>`
         : narrow ? `<button class="icon-button" data-menu aria-label="${escapeHtml(t("panel_menu"))}"><ha-icon icon="mdi:menu"></ha-icon></button>` : ""}
       <span class="title">${escapeHtml(back ? unit.name : "unfr0zen")}</span></div>`;
+    const list = this._units?.length ? this._listHtml() : "";
+    const head = unit ? this._headHtml(unit) : "";
+    const tabBar = unit ? this._tabsHtml(unit, tabs) : "";
     let body;
     if (this._error && !this._units) body = `<div class="empty error">${escapeHtml(t("panel_load_failed", { error: this._error }))}</div>`;
     else if (!this._units) body = "";
     else if (!this._units.length) body = `<div class="empty">${escapeHtml(t("panel_empty"))}</div>`;
-    else body = `<div class="body"><aside>${this._listHtml()}</aside>
-      <main>${unit ? `${this._headHtml(unit)}${this._tabsHtml(unit, tabs)}
+    else body = `<div class="body"><aside>${list}</aside>
+      <main>${unit ? `${head}${tabBar}
         <div class="content${this._tab === "themes" ? " fill" : ""}"></div>` : ""}</main></div>`;
-    const page = `<div class="page${narrow ? " narrow" : ""}${unit && this._picked ? " picked" : ""}">${toolbar}${body}</div>`;
-    // Only a change is written, so the cards and the list keep their state; a
-    // name being typed stays until it is saved.
-    if (page !== this._shown && !(this._renaming && root.querySelector(".rename"))) {
+    // The page is written again only when its layout changes: another unit,
+    // tab or width. Otherwise only the parts that changed are, so the cards
+    // shown keep their scroll, focus and dialogs; a name being typed stays
+    // until it is saved.
+    const layout = JSON.stringify([narrow, !!(unit && this._picked), unit?.key ?? null, this._tab,
+      this._error && !this._units ? "error" : !this._units ? "loading" : this._units.length ? "units" : "empty"]);
+    const renaming = !!(this._renaming && root.querySelector(".rename"));
+    if (layout !== this._layout) {
       const scroll = root.querySelector("aside")?.scrollTop ?? 0;
-      root.innerHTML = `<style>${STYLES}</style>${page}`;
-      this._shown = page;
+      root.innerHTML = `<style>${STYLES}</style><div class="page${narrow ? " narrow" : ""}${unit && this._picked ? " picked" : ""}">${toolbar}${body}</div>`;
+      this._layout = layout;
+      this._parts = { toolbar, list, head, tabBar };
       this._factsShown = null;
       const aside = root.querySelector("aside");
       if (aside) aside.scrollTop = scroll;
+    } else {
+      const parts = this._parts;
+      if (toolbar !== parts.toolbar) {
+        root.querySelector(".toolbar").outerHTML = toolbar;
+        parts.toolbar = toolbar;
+      }
+      const aside = root.querySelector("aside");
+      if (aside && list !== parts.list) {
+        aside.innerHTML = list;
+        parts.list = list;
+      }
+      if (head && head !== parts.head && !renaming) {
+        root.querySelector(".head").outerHTML = head;
+        parts.head = head;
+      }
+      if (tabBar && tabBar !== parts.tabBar) {
+        root.querySelector(".tabs").outerHTML = tabBar;
+        parts.tabBar = tabBar;
+      }
     }
     const content = root.querySelector(".content");
     if (!content || !unit) return;
