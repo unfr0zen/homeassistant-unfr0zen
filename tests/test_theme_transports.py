@@ -16,8 +16,10 @@ from zigpy.zcl import Cluster, foundation
 from custom_components.unfr0zen import themes
 from custom_components.unfr0zen.matter_backend import MatterBackend
 from custom_components.unfr0zen.native_theme_transport import (
+    MAILBOX_OCTETS,
     MATTER_CLUSTER,
     MATTER_ENDPOINT,
+    MATTER_MAILBOX,
     PROTOCOL,
     REQUEST,
     RESPONSE,
@@ -269,10 +271,13 @@ async def test_old_zigbee2mqtt_firmware_keeps_legacy_theme_selector(hass, mqtt_m
 
 
 class MatterServer:
-    def __init__(self, installer, *, capability=True, extension=True):
+    def __init__(self, installer, *, capability=True, extension=True, mailbox=False):
         self.node = node()
         if capability:
-            self.node.node_data.attributes[f"{MATTER_ENDPOINT}/29/1"] = [MATTER_CLUSTER]
+            self.node.node_data.attributes[f"{MATTER_ENDPOINT}/29/1"] = [MATTER_CLUSTER] + (
+                [MATTER_MAILBOX] if mailbox else []
+            )
+        self.paths = []
         self.wire = WireDevice(installer.request, 768, 768)
         self.extension = extension
         self.subscribers = []
@@ -285,9 +290,14 @@ class MatterServer:
         return lambda: None
 
     async def write(self, node_id, path, frame):
-        assert node_id == self.node.node_id and path == f"{MATTER_ENDPOINT}/{MATTER_CLUSTER}/{REQUEST}"
-        if not self.extension:
-            raise KeyError(MATTER_CLUSTER)
+        assert node_id == self.node.node_id
+        self.paths.append(path)
+        # Like the stock server: only a cluster it has a model for is writable.
+        if path == f"{MATTER_ENDPOINT}/{MATTER_CLUSTER}/{REQUEST}":
+            if not self.extension:
+                raise KeyError(MATTER_CLUSTER)
+        else:
+            assert path == f"{MATTER_ENDPOINT}/{MATTER_MAILBOX}/{MAILBOX_OCTETS}"
         self.wire.write(frame)
         return [{"status": 0}]
 
@@ -363,6 +373,20 @@ async def test_matter_vendor_attributes_over_compatible_server(hass):
         patcher.stop()
 
 
+async def test_stock_matter_server_deploys_through_the_unit_testing_mailbox(hass):
+    installer = Installer()
+    server = MatterServer(installer, extension=False, mailbox=True)
+    patcher = patch.object(MatterBackend, "_node", return_value=(server, server.node))
+    entry, manager, entity = await setup_native(hass, "matter", patcher)
+    try:
+        assert manager.inventory == installer.inventory
+        await exercise_install(hass, manager, installer, entity)
+        assert set(server.paths) == {f"{MATTER_ENDPOINT}/{MATTER_MAILBOX}/{MAILBOX_OCTETS}"}
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        patcher.stop()
+
+
 async def test_stock_matter_server_reports_extension_requirement_without_deployment(hass, hass_ws_client):
     installer = Installer()
     server = MatterServer(installer, extension=False)
@@ -402,7 +426,7 @@ def zha_cluster(installer):
     endpoint = MagicMock(endpoint_id=1)
     endpoint.device.ieee = t.EUI64.convert("00:12:4b:00:12:34:56:78")
     endpoint.device.available = True
-    wire = WireDevice(installer.request, 73, 72)
+    wire = WireDevice(installer.request, 57, 72)
 
     async def request(cluster, sequence, data, **kwargs):
         hdr, rest = foundation.ZCLHeader.deserialize(data)

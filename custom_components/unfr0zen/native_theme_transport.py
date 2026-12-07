@@ -19,6 +19,10 @@ from .zha_backend import NEST_LABS, ZhaBackend
 
 MATTER_ENDPOINT = 50
 MATTER_CLUSTER = 0xFFF1FC01
+# CHIP's Unit Testing cluster beside it: the stock Matter server knows its
+# writable octet string, so firmware that offers it takes requests there.
+MATTER_MAILBOX = 0xFFF1FC05
+MAILBOX_OCTETS = 0x0019
 ZIGBEE_CLUSTER = 0xFC04
 PROTOCOL, REQUEST, RESPONSE = 0, 1, 2
 INVENTORY_INTERVAL = dt.timedelta(minutes=1)
@@ -142,8 +146,8 @@ class MatterThemeTransport(NativeThemeTransport):
     chunk_limit = 2048
     request_size = response_size = 768
     unavailable_error = (
-        "Matter theme deployment unavailable. Install the unfr0zen Matter server extension "
-        "and confirm the thermostat is connected."
+        "Matter theme deployment unavailable. Update the thermostat's firmware (or install the unfr0zen "
+        "Matter server extension) and confirm the thermostat is connected."
     )
 
     def __init__(self, hass: HomeAssistant, entry) -> None:
@@ -204,10 +208,17 @@ class MatterThemeTransport(NativeThemeTransport):
         except Exception as err:
             raise HomeAssistantError("Matter theme attribute read failed") from err
 
+    @staticmethod
+    def _request_path(connection: Any) -> str:
+        servers = connection[1].node_data.attributes.get(f"{MATTER_ENDPOINT}/29/1", [])
+        if isinstance(servers, list) and MATTER_MAILBOX in servers:
+            return f"{MATTER_ENDPOINT}/{MATTER_MAILBOX}/{MAILBOX_OCTETS}"
+        return MatterThemeTransport._path(REQUEST)
+
     async def _write(self, connection: Any, frame: bytes) -> None:
         client, node = connection
         try:
-            result = await client.write_attribute(node.node_id, self._path(REQUEST), frame)
+            result = await client.write_attribute(node.node_id, self._request_path(connection), frame)
             # The server reports per-path interaction status, not RPC success.
             if isinstance(result, list) and any(
                 isinstance(record, dict) and record.get("status", record.get("Status", 0)) != 0 for record in result
@@ -223,7 +234,9 @@ class ZhaThemeTransport(NativeThemeTransport):
     timeout = 90
     chunk_limit = 512
     interval = dt.timedelta(minutes=5)
-    request_size = 73
+    # The thermostat takes 73-byte requests, which fill a secured APS frame;
+    # 57 leaves room for the source route to a thermostat behind 7 routers.
+    request_size = 57
     response_size = 72
     unavailable_error = "Zigbee theme deployment unavailable. Check the thermostat and Zigbee connection."
 

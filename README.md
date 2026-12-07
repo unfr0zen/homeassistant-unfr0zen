@@ -197,10 +197,8 @@ Installation does not activate a theme automatically.
   updating firmware so Zigbee2MQTT discovers the theme deployment cluster.
 - **ZHA:** uses the thermostat's manufacturer-specific theme cluster. Re-interview the device if that cluster
   is absent after updating firmware.
-- **Matter:** requires the [unfr0zen Matter server extension](https://github.com/unfr0zen/unfr0zen/tree/main/integrations/matter)
-  for Python Matter Server 8.1.2. Follow its startup instructions: stock Matter Server and Matter.js do not
-  support writing the vendor-specific theme attributes. Ordinary Matter controls still work without the
-  extension, but theme deployment is disabled.
+- **Matter:** when one Home Assistant device holds several Matter nodes of the same thermostat, the
+  integration uses the one that is reachable.
 
 Radio transfers use smaller chunks and may take longer than MQTT; keep the thermostat and controller connected.
 
