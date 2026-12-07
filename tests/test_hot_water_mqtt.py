@@ -29,7 +29,10 @@ async def setup(hass, retained):
     """Sets the entry up while the broker holds `retained` (topic: payload)."""
     await hass.config.async_set_time_zone("Europe/London")
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     task = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))

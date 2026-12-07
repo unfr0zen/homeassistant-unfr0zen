@@ -200,10 +200,12 @@ type: custom:unfr0zen-themes-card
 entity: select.nest_thermostat_mqtt_home_screen_theme
 ```
 
-<picture>
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
     <img src="docs/images/themes-card-light.png" alt="Installed themes with their versions, the active one checked, delete buttons and the marketplace button" width="400">
-</picture>
+  </picture>
+</p>
 
 With compatible firmware over MQTT, Zigbee2MQTT, ZHA or Matter, the card lists the installed themes with the active one checked; tap a theme
 to activate it. The storefront button opens the theme marketplace, which loads the published

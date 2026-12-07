@@ -26,8 +26,6 @@ _LOGGER = logging.getLogger(__name__)
 RETRY = 30
 
 CONF_CONNECTIONS = "connections"
-# The unit's name, as renamed in the panel.
-CONF_UNIT_NAME = "unit_name"
 # The entry a migrated connection was, which keys its saved theme job, and
 # that entry's unique id, which prefixes its entities' unique ids.
 CONF_KEY = "device_key"

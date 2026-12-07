@@ -37,9 +37,9 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import learn_serial, register_thermostat, track_mqtt_firmware, update_entry_title
+from .device import learn_serial, register_thermostat, track_mqtt_firmware
 from .display import DisplaySettings
-from .link import CONF_UNIT_NAME, Link, link, make_links
+from .link import Link, link, make_links
 from .matter_backend import MatterBackend, MatterHotWater
 from .merge import VERSION as MERGE_VERSION, async_merge, eligible, entry_serial, migrate
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
@@ -225,8 +225,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for item in found:
         await _setup_link(hass, item)
     entry.runtime_data = found
-    update_entry_title(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Renaming the entry renames the unit: its devices are named again.
+    title = entry.title
+
+    async def renamed(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        if entry.title != title:
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(renamed))
     # An entry added for a unit another entry already has joins it.
     serial = entry_serial(hass, entry)
     if serial and any(
@@ -239,14 +246,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 @callback
 def _adopt_unit_name(hass: HomeAssistant, entry: ConfigEntry, found: list[Link]) -> None:
-    """A name given to the unit's device before devices were per connection
-    becomes the unit's, so every connection's device carries it."""
-    if CONF_UNIT_NAME in entry.data or not found:
+    """A name given to the unit's device before it had a device per
+    connection becomes the unit's: its entry's title, which every
+    connection's device is named after."""
+    if not found:
         return
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier((DOMAIN, found[0].entry_id), entry.entry_id)
     if device and device.name_by_user:
-        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_UNIT_NAME: device.name_by_user})
+        hass.config_entries.async_update_entry(entry, title=device.name_by_user)
         registry.async_update_device(device.id, name_by_user=None)
 
 

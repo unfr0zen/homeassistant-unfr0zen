@@ -46,7 +46,11 @@ async def test_native_firmware_status_and_identify(hass, domain):
         config_entry_id=owner.entry_id, identifiers={(domain, IEEE)}, name="Hall", sw_version="1.0"
     )
     data = {"ieee": IEEE} if domain == "zha" else {"device_id": source.id}
-    entry = MockConfigEntry(domain="unfr0zen", data={"transport": domain, **data})
+    entry = MockConfigEntry(
+        domain="unfr0zen",
+        title=f"Hall · {'Zigbee' if domain == 'zha' else 'Matter'}",
+        data={"transport": domain, **data},
+    )
     entry.add_to_hass(hass)
     with patch("custom_components.unfr0zen.calendar.async_start_calendars", side_effect=PlatformNotReady("offline")):
         assert await hass.config_entries.async_setup(entry.entry_id)

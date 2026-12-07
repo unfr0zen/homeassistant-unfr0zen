@@ -60,15 +60,17 @@ def thermostat_title(data: Mapping[str, Any], device: dr.DeviceEntry | None) -> 
     return f"{thermostat_name(data, device)} · {CONNECTION[data[CONF_TRANSPORT]]}"
 
 
-def unit_name(hass: HomeAssistant, config_entry: ConfigEntry) -> str:
-    """The unit's name: as renamed in the panel, else its first connection's
-    source device's."""
-    from .link import CONF_UNIT_NAME, stored
+def default_name(hass: HomeAssistant, config_entry: ConfigEntry) -> str:
+    """The unit's name as its first connection's source device gives it."""
+    from .link import stored
 
-    if name := config_entry.data.get(CONF_UNIT_NAME):
-        return name
-    first = stored(config_entry)[0]
-    return thermostat_name(first, thermostat_device(hass, first))
+    found = stored(config_entry)
+    return thermostat_name(found[0], thermostat_device(hass, found[0])) if found else config_entry.title
+
+
+def unit_name(hass: HomeAssistant, config_entry: ConfigEntry) -> str:
+    """The unit's name: its entry's title, which the user can rename it by."""
+    return config_entry.title or default_name(hass, config_entry)
 
 
 def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
@@ -124,7 +126,6 @@ def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
         if current is None:
             return
         if event.data["device_id"] == current.id:
-            update_entry_title(hass, entry.config_entry)
             return
         source = thermostat_device(hass, link(entry))
         if source is None or source.id != event.data["device_id"]:
@@ -152,15 +153,6 @@ def learn_serial(hass: HomeAssistant, device: dr.DeviceEntry, serial: Any) -> No
         from .merge import async_merge
 
         hass.async_create_background_task(async_merge(hass), "unfr0zen merge")
-
-
-@callback
-def update_entry_title(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """The entry's title: its unit's name, which its connections' devices'
-    names start with, as the integration page lists them under it."""
-    title = unit_name(hass, config_entry)
-    if title != config_entry.title:
-        hass.config_entries.async_update_entry(config_entry, title=title)
 
 
 async def track_mqtt_firmware(hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry) -> None:

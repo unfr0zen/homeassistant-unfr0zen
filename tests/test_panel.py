@@ -119,7 +119,7 @@ async def test_the_panel_lists_each_unit_with_each_connections_entities(hass):
     disabled, *_ = old_entry(hass, {**MQTT, "base": "nestlocal/X"}, "nestlocal:nestlocal/X")
     await async_merge(hass)
     await hass.config_entries.async_set_disabled_by(disabled.entry_id, ConfigEntryDisabler.USER)
-    hass.config_entries.async_update_entry(mqtt, data={**mqtt.data, "unit_name": "Hall"})
+    hass.config_entries.async_update_entry(mqtt, title="Hall")
 
     (unit,) = thermostats(hass)
 
@@ -212,3 +212,12 @@ async def test_a_connection_not_ready_is_retried_on_its_own(hass):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done()
     assert calls == ["nestlocal", "matter", "nestlocal"], "only the one not ready is tried again"
+
+
+async def test_renaming_the_entry_renames_its_devices(hass, mqtt_mock):
+    entry, _ = await setup_z2m(hass, mqtt_mock, devices(), {"heating_times": week()})
+    device = only(entry).runtime_data.device
+    assert dr.async_get(hass).async_get(device.id).name == "Hallway · Zigbee"
+    hass.config_entries.async_update_entry(entry, title="Landing")
+    await hass.async_block_till_done()
+    assert dr.async_get(hass).async_get(device.id).name == "Landing · Zigbee"

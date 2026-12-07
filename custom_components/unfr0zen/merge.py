@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import logging
+import re
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry, ConfigEntryState
@@ -92,7 +93,11 @@ def migrate(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Version 1 held one connection; version 3 keeps its connections in its data."""
     if entry.version == 1 and entry.source != SOURCE_IGNORE and stored(entry):
         connection = keyed(entry.data, entry.entry_id, entry.unique_id or entry.entry_id)
-        hass.config_entries.async_update_entry(entry, data={CONF_CONNECTIONS: [connection]}, version=VERSION)
+        # Its title named the unit and its transport, "Hallway · Zigbee": now the unit alone.
+        title = re.sub(r" · (MQTT|Matter|Zigbee)$", "", entry.title)
+        hass.config_entries.async_update_entry(
+            entry, data={CONF_CONNECTIONS: [connection]}, version=VERSION, title=title
+        )
 
 
 async def async_merge(hass: HomeAssistant) -> None:

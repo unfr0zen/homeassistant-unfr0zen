@@ -29,7 +29,7 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import thermostat_device, thermostat_title
+from .device import thermostat_device, thermostat_name, thermostat_title
 from .link import CONF_CONNECTIONS, connection_key, stored
 from .merge import connection_serial, connections, entry_serial
 from .themes import validated_inventory
@@ -210,7 +210,9 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="already_configured")
         await self.async_set_unique_id(serial or connection_key(connection), raise_on_progress=False)
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=title, data={CONF_CONNECTIONS: [dict(connection)]})
+        # Titled with the unit's name, which its devices are named after.
+        name = thermostat_name(connection, thermostat_device(self.hass, connection))
+        return self.async_create_entry(title=name, data={CONF_CONNECTIONS: [dict(connection)]})
 
     def _title(self, data: dict) -> str:
         return thermostat_title(data, thermostat_device(self.hass, data))

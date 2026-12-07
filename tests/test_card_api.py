@@ -369,21 +369,22 @@ async def test_expanded_thermostat_row_uses_live_registry_data(hass, mqtt_mock, 
     room = ar.async_get(hass).async_get_or_create("Upstairs")
     devices.async_update_device(source.id, area_id=room.id, name_by_user="Hall Nest")
     entry = await setup(hass, {"heating_times": HEATING, "hot_water_times": HOT_WATER})
-    assert entry.title == "Hall Nest"
+    # Named by its entry's title, its own; the transport's device keeps its name.
+    assert entry.title == "Nest Thermostat"
     assert await async_setup_component(hass, "config", {})
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "config/device_registry/list"})
     result = (await client.receive_json())["result"]
     (device,) = [d for d in result if entry.entry_id in d["config_entries"]]
-    assert device["name"] == "Hall Nest · MQTT"
+    assert device["name"] == "Nest Thermostat · MQTT"
     assert device["area_id"] == room.id
     assert device["model"] == device["serial_number"] == "09AB01AC37180Z3D"
     assert device["via_device_id"] == source.id
     await client.send_json_auto_id({"type": "config/entity_registry/list"})
     result = (await client.receive_json())["result"]
     assert {e["entity_id"] for e in result if e["device_id"] == device["id"]} == {
-        "button.upstairs_hall_nest_mqtt_wake_screen",
-        "update.upstairs_hall_nest_mqtt_unfr0zen",
+        "button.upstairs_nest_thermostat_mqtt_wake_screen",
+        "update.upstairs_nest_thermostat_mqtt_unfr0zen",
     }
     assert {e["entity_id"] for e in result if e["device_id"] == source.id} == {
         "calendar.upstairs_hall_nest_heating_schedule",

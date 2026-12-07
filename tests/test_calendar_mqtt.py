@@ -28,7 +28,10 @@ async def calendar(hass: HomeAssistant, mqtt_mock):
     """A Nest that heats Monday 06:00-22:00 and Tuesday from 07:00."""
     await hass.config.async_set_time_zone("Europe/London")
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     setup = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
@@ -88,7 +91,10 @@ async def test_the_calendar_is_on_the_units_own_device(hass: HomeAssistant, mqtt
         config_entry_id=mqtt_entry.entry_id, identifiers={("mqtt", "nestlocal_02aa01ac")}, name="Nest Thermostat"
     )
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     setup = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
@@ -102,7 +108,10 @@ async def test_the_calendar_is_on_the_units_own_device(hass: HomeAssistant, mqtt
 
 async def test_existing_entry_follows_device_and_area_without_changing_its_calendar_id(hass, mqtt_mock):
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     controls = dr.async_get(hass).async_get_or_create(
@@ -132,20 +141,24 @@ async def test_existing_entry_follows_device_and_area_without_changing_its_calen
     )
     devices.async_update_device(nest.id, name_by_user="Landing Nest", area_id=room.id)
     await hass.async_block_till_done()
-    assert entry.title == "Landing Nest"
+    # The title is the user's to rename: a rename of the transport's device leaves it.
+    assert entry.title == "Nest Thermostat"
     (device,) = dr.async_entries_for_config_entry(devices, entry.entry_id)
     assert device.area_id == room.id
-    assert device.name == "Landing Nest · MQTT"
+    assert device.name == "Nest Thermostat · MQTT"
     areas.async_update(room.id, name="Landing")
     await hass.async_block_till_done()
-    assert entry.title == "Landing Nest"
+    assert entry.title == "Nest Thermostat"
     assert hass.states.get(existing.entity_id) is not None
     assert er.async_get(hass).async_get(existing.entity_id).device_id == nest.id
 
 
 async def test_device_controls_work_while_the_calendar_retries(hass, mqtt_mock, caplog):
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"nestlocal:{BASE}", title=BASE, data={"transport": "nestlocal", "base": BASE}
+        domain=DOMAIN,
+        unique_id=f"nestlocal:{BASE}",
+        title="Nest Thermostat · MQTT",
+        data={"transport": "nestlocal", "base": BASE},
     )
     entry.add_to_hass(hass)
     with patch("custom_components.unfr0zen.mqtt_backend.READ_TIMEOUT", 0):

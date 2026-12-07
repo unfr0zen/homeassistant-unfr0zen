@@ -11,8 +11,8 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
-from .device import thermostat_device, unit_name
-from .link import CONF_UNIT_NAME, entity_prefix, make_links, stored
+from .device import default_name, thermostat_device, unit_name
+from .link import entity_prefix, make_links, stored
 from .merge import rank, source_climate
 
 PANEL_PATH = DOMAIN
@@ -121,17 +121,13 @@ def register_panel_api(hass: HomeAssistant) -> None:
     @websocket_api.require_admin
     @callback
     def rename(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-        """Names the unit: an empty name brings back its transport's. Each
-        connection's device follows when the entry is set up again."""
+        """Names the unit: an empty name brings back its transport's."""
         entry = hass.config_entries.async_get_entry(msg["entry_id"])
         if entry is None or entry.domain != DOMAIN:
             connection.send_error(msg["id"], "not_found", "No such thermostat")
             return
-        data = {key: value for key, value in entry.data.items() if key != CONF_UNIT_NAME}
-        if name := msg["name"].strip():
-            data[CONF_UNIT_NAME] = name
-        hass.config_entries.async_update_entry(entry, data=data)
-        hass.config_entries.async_schedule_reload(entry.entry_id)
+        # The entry's title is the unit's name; its devices follow on reload.
+        hass.config_entries.async_update_entry(entry, title=msg["name"].strip() or default_name(hass, entry))
         connection.send_result(msg["id"], {"name": unit_name(hass, entry)})
 
     websocket_api.async_register_command(hass, rename)
