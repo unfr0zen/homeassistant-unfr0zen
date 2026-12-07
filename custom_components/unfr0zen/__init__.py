@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, PlatformNotReady
-from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -37,7 +37,7 @@ from .const import (
     Z2M,
     ZHA,
 )
-from .device import learn_serial, register_thermostat, track_mqtt_firmware, unit_name, update_entry_title
+from .device import learn_serial, register_thermostat, track_mqtt_firmware, update_entry_title
 from .display import DisplaySettings
 from .link import CONF_UNIT_NAME, Link, link, make_links
 from .matter_backend import MatterBackend, MatterHotWater
@@ -198,8 +198,7 @@ async def _start(entry: ScheduleConfigEntry, coordinator: ScheduleCoordinator) -
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Version 1 held one connection, version 2 each as a subentry; version 3
-    holds them in its data, every connection's entities on the unit's device."""
+    """Version 1 held one connection; version 3 holds its connections in its data."""
     migrate(hass, entry)
     return entry.version == MERGE_VERSION
 
@@ -214,7 +213,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _adopt_unit_name(hass, entry, found)
     for item in found:
         await _setup_link(hass, item)
-    _tidy_devices(hass, entry, found)
     entry.runtime_data = found
     update_entry_title(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -239,46 +237,6 @@ def _adopt_unit_name(hass: HomeAssistant, entry: ConfigEntry, found: list[Link])
     if device and device.name_by_user:
         hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_UNIT_NAME: device.name_by_user})
         registry.async_update_device(device.id, name_by_user=None)
-
-
-@callback
-def _tidy_devices(hass: HomeAssistant, entry: ConfigEntry, found: list[Link]) -> None:
-    """Moves each connection's entities onto its device from any other
-    unfr0zen device of the entry, such as a unit device they shared or rows
-    under it, and removes those left empty. Calendars, on their transport's
-    device, and a boiler's entities, on its own, stay."""
-    devices = dr.async_get(hass)
-    entities = er.async_get(hass)
-    mine = {}
-    for item in found:
-        if device := devices.async_get_device_by_identifier((DOMAIN, item.entry_id), entry.entry_id):
-            mine[item.unique_id] = device.id
-    left: set[str] = set()
-    for entity in er.async_entries_for_config_entry(entities, entry.entry_id):
-        device = devices.async_get(entity.device_id) if entity.device_id else None
-        keys = [key for domain, key in device.identifiers if domain == DOMAIN] if device else []
-        if not keys or any(key.endswith("_opentherm") for key in keys) or device.id in mine.values():
-            continue
-        target = next((mine[prefix] for prefix in mine if entity.unique_id.startswith(prefix)), None)
-        if target is not None:
-            entities.async_update_entity(entity.entity_id, device_id=target)
-            left.add(device.id)
-    for device_id in left:
-        if not er.async_entries_for_device(entities, device_id, include_disabled_entities=True):
-            devices.async_remove_device(device_id)
-    # A device brought back from an earlier one can carry the unit's name as
-    # its own, hiding its protocol; one without an area takes the first's.
-    name = unit_name(hass, entry)
-    first = devices.async_get(mine[found[0].unique_id]) if found and found[0].unique_id in mine else None
-    for device_id in mine.values():
-        device = devices.async_get(device_id)
-        changes: dict[str, Any] = {}
-        if device.name_by_user == name:
-            changes["name_by_user"] = None
-        if not device.area_id and first is not None and first.area_id:
-            changes["area_id"] = first.area_id
-        if changes:
-            devices.async_update_device(device_id, **changes)
 
 
 async def _setup_link(hass: HomeAssistant, entry: Link) -> None:

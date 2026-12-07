@@ -1,6 +1,6 @@
 """One entry per unit: entries of the same unit merged without deleting
-anything, each connection a subentry with its device and entities, and the
-sidebar panel's list."""
+anything, each connection keeping its device and entities, and the sidebar
+panel's list."""
 
 import json
 
@@ -133,58 +133,3 @@ async def test_zigbee2mqtt_learns_the_serial_the_unit_reports(hass, mqtt_mock):
     async_fire_mqtt_message(hass, DEVICE, json.dumps({"temperature": 20}))
     await hass.async_block_till_done()
     assert dr.async_get(hass).async_get(device.id).serial_number == SERIAL
-
-
-async def test_an_entry_of_subentries_keeps_every_device_and_entity(hass):
-    """Version 2 kept each connection as a subentry with its own device."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=SERIAL,
-        version=2,
-        data={},
-        subentries_data=[
-            {
-                "data": {**MQTT, "device_key": "old-mqtt", "entity_prefix": f"nestlocal:nestlocal/{SERIAL}"},
-                "subentry_type": "connection",
-                "title": "MQTT",
-                "unique_id": f"nestlocal:nestlocal/{SERIAL}",
-            },
-            {
-                "data": {**Z2M, "device_key": "old-zigbee", "entity_prefix": "zigbee2mqtt:0x1"},
-                "subentry_type": "connection",
-                "title": "Zigbee",
-                "unique_id": "zigbee2mqtt:0x1",
-            },
-        ],
-    )
-    entry.add_to_hass(hass)
-    subs = {sub.data["transport"]: sub.subentry_id for sub in entry.subentries.values()}
-    devices = dr.async_get(hass)
-    registry = er.async_get(hass)
-    made = {}
-    for transport, key, prefix in [
-        ("nestlocal", "old-mqtt", f"nestlocal:nestlocal/{SERIAL}"),
-        ("zigbee2mqtt", "old-zigbee", "zigbee2mqtt:0x1"),
-    ]:
-        device = devices.async_get_or_create(
-            config_entry_id=entry.entry_id, config_subentry_id=subs[transport], identifiers={(DOMAIN, key)}
-        )
-        select = registry.async_get_or_create(
-            "select",
-            DOMAIN,
-            f"{prefix}-theme",
-            config_entry=entry,
-            config_subentry_id=subs[transport],
-            device_id=device.id,
-        )
-        made[transport] = (device, select)
-
-    await async_merge(hass)
-
-    assert (entry.version, dict(entry.subentries)) == (3, {})
-    assert [c["device_key"] for c in entry.data["connections"]] == ["old-mqtt", "old-zigbee"]
-    for device, select in made.values():
-        moved = devices.async_get(device.id)
-        assert (moved.config_entry_id, moved.config_subentry_id) == (entry.entry_id, None)
-        entity = registry.async_get(select.entity_id)
-        assert (entity.device_id, entity.config_subentry_id, entity.unique_id) == (device.id, None, select.unique_id)

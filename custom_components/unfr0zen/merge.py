@@ -35,7 +35,7 @@ def rank(connection: Mapping[str, Any]) -> int:
 
 def connections(entry: ConfigEntry) -> list[Mapping[str, Any]]:
     """The entry's connections, best first."""
-    found = [sub.data for sub in entry.subentries.values()] if entry.version == 2 else stored(entry)
+    found = stored(entry)
     return sorted(found, key=rank)
 
 
@@ -68,10 +68,9 @@ def keyed(connection: Mapping[str, Any], key: str, prefix: str) -> dict[str, Any
 
 @callback
 def _gather(hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry) -> None:
-    """Moves `source`'s entities and devices to `target`, out of any subentry.
+    """Moves `source`'s entities and devices to `target`.
 
-    Entities first: a device leaving an entry or subentry takes with it the
-    entities still there."""
+    Entities first: a device leaving an entry takes with it the entities still there."""
     entities = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(entities, source.entry_id):
         entities.async_update_entity(entity.entity_id, config_entry_id=target.entry_id, config_subentry_id=None)
@@ -82,25 +81,10 @@ def _gather(hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry) -> No
 
 @callback
 def migrate(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Keeps the entry's connections in its data: one it was made for, or the
-    subentries of version 2, their entities onto the best one's device."""
-    if entry.version == VERSION:
-        return
+    """Version 1 held one connection; version 3 keeps its connections in its data."""
     if entry.version == 1:
         connection = keyed(entry.data, entry.entry_id, entry.unique_id or entry.entry_id)
         hass.config_entries.async_update_entry(entry, data={CONF_CONNECTIONS: [connection]}, version=VERSION)
-        return
-    subs = sorted(entry.subentries.values(), key=lambda sub: rank(sub.data))
-    found = [
-        keyed(
-            sub.data, sub.data.get(CONF_KEY) or sub.subentry_id, sub.data.get(CONF_PREFIX) or connection_key(sub.data)
-        )
-        for sub in subs
-    ]
-    hass.config_entries.async_update_entry(entry, data={CONF_CONNECTIONS: found}, version=VERSION)
-    _gather(hass, entry, entry)
-    for sub in subs:
-        hass.config_entries.async_remove_subentry(entry, sub.subentry_id)
 
 
 async def async_merge(hass: HomeAssistant) -> None:
