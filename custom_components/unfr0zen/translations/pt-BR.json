@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Adicionar a programação de {thermostat}?"
+        "description": "Adicionar {thermostat} ao unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "Nenhum heating_times nesse tópico: verifique o prefixo e o número de série",
+      "no_schedule": "Não há heating_times ou inventário de temas neste tópico: verifique o prefixo e o número de série",
       "no_device": "O Zigbee2MQTT não lista nenhum Nest com unfr0zen nesse tópico base"
     },
     "abort": {
-      "already_configured": "A programação deste Nest já foi adicionada",
+      "already_configured": "Este Nest já foi adicionado",
       "mqtt_not_ready": "O MQTT não está configurado no Home Assistant",
       "no_device": "Nenhum Nest com unfr0zen nessa integração",
-      "not_a_schedule": "Esse tópico não contém nenhuma programação"
+      "not_a_schedule": "Este tópico não contém uma programação compatível nem um inventário de temas"
     }
   },
   "entity": {

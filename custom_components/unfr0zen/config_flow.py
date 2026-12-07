@@ -29,13 +29,14 @@ from .const import (
     ZHA,
 )
 from .device import thermostat_device, thermostat_title
+from .themes import validated_inventory
 
 # How long to wait for a retained message when asked to look at a topic.
 RETAINED_TIMEOUT = 5
 
 
 class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Adds one unit's schedule."""
+    """Adds one unit and its supported controls."""
 
     VERSION = 1
 
@@ -47,11 +48,17 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_menu(step_id="user", menu_options=[NESTLOCAL, Z2M, ZHA, MATTER])
 
     async def async_step_mqtt(self, discovery_info: MqttServiceInfo) -> ConfigFlowResult:
-        """nestlocal's retained heating_times, seen by MQTT discovery."""
-        base = discovery_info.topic.removesuffix("/heating_times")
+        """nestlocal's retained schedule or theme inventory, seen by MQTT discovery."""
+        topic = discovery_info.topic
         try:
-            json.loads(discovery_info.payload)["days"]
-        except ValueError, KeyError, TypeError:
+            value = json.loads(discovery_info.payload)
+        except ValueError, TypeError:
+            value = None
+        if topic.endswith("/theme_install/inventory") and validated_inventory(value):
+            base = topic.removesuffix("/theme_install/inventory")
+        elif topic.endswith("/heating_times") and _is_schedule(value):
+            base = topic.removesuffix("/heating_times")
+        else:
             return self.async_abort(reason="not_a_schedule")
         await self.async_set_unique_id(f"{NESTLOCAL}:{base}")
         self._abort_if_unique_id_configured()
@@ -73,13 +80,18 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             base = user_input[CONF_BASE].strip().rstrip("/")
             if not await mqtt.async_wait_for_mqtt_client(self.hass):
                 return self.async_abort(reason="mqtt_not_ready")
-            if await _retained(self, f"{base}/heating_times") is None:
+            if not base or any(char in base for char in ("+", "#", "\0")):
                 errors["base"] = "no_schedule"
             else:
+                # Claim this exact topic before subscribing: the retained reply
+                # can also start an MQTT discovery flow.
                 await self.async_set_unique_id(f"{NESTLOCAL}:{base}")
                 self._abort_if_unique_id_configured()
-                data = {CONF_TRANSPORT: NESTLOCAL, CONF_BASE: base}
-                return self.async_create_entry(title=self._title(data), data=data)
+                if await _has_capability(self, base):
+                    data = {CONF_TRANSPORT: NESTLOCAL, CONF_BASE: base}
+                    return self.async_create_entry(title=self._title(data), data=data)
+                await self.async_set_unique_id(None)
+                errors["base"] = "no_schedule"
         return self.async_show_form(
             step_id="nestlocal",
             data_schema=vol.Schema({vol.Required(CONF_BASE, default="nestlocal/"): str}),
@@ -196,3 +208,28 @@ async def _retained(flow: ScheduleConfigFlow, topic: str) -> Any:
         return None
     finally:
         unsubscribe()
+
+
+def _is_schedule(value: Any) -> bool:
+    return isinstance(value, dict) and isinstance(value.get("days"), dict)
+
+
+async def _has_capability(flow: ScheduleConfigFlow, base: str) -> bool:
+    """Either retained capability suffices; listen for both without a serial timeout."""
+
+    async def check(topic, validator):
+        return bool(validator(await _retained(flow, f"{base}/{topic}")))
+
+    tasks = [
+        asyncio.create_task(check("heating_times", _is_schedule)),
+        asyncio.create_task(check("theme_install/inventory", validated_inventory)),
+    ]
+    try:
+        for task in asyncio.as_completed(tasks):
+            if await task:
+                return True
+        return False
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

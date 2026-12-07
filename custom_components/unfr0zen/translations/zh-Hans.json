@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "添加 {thermostat} 的日程吗？"
+        "description": "将 {thermostat} 添加到 unfr0zen？"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "该主题上没有 heating_times：请检查前缀和序列号",
+      "no_schedule": "该主题没有 heating_times 或主题清单：请检查前缀和序列号",
       "no_device": "Zigbee2MQTT 在该基础主题下未列出 unfr0zen Nest"
     },
     "abort": {
-      "already_configured": "此 Nest 的计划已添加",
+      "already_configured": "此 Nest 已添加",
       "mqtt_not_ready": "Home Assistant 中尚未设置 MQTT",
       "no_device": "该集成中没有 unfr0zen Nest",
-      "not_a_schedule": "该主题不包含计划"
+      "not_a_schedule": "该主题没有受支持的日程或主题清单"
     }
   },
   "entity": {

@@ -82,7 +82,9 @@ Copy `custom_components/unfr0zen` into your configuration's `custom_components/`
 ## Setup
 
 Click **Add integration** above, or go to **Settings → Devices & services → Add integration → unfr0zen**, and pick how
-Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by itself.
+Home Assistant reaches the Nest. A Nest on MQTT shows up under **Discovered** by itself when it publishes a heating
+schedule or a compatible theme inventory. Both capabilities use the same entry; calendars appear when schedules
+are available.
 
 Add one entry per Nest. Expand the thermostat’s name and connection to see its area, serial number (when available), and unfr0zen entities. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. The current Matter firmware exposes none of these display settings. Device controls work independently of the calendars.
 
@@ -168,9 +170,39 @@ protocol is in unfr0zen's [protocol reference](https://unfr0zen.com/protocols/).
 
 </details>
 
+## Home screen themes
+
+Add the **unfr0zen themes** dashboard card and choose the thermostat's home screen theme select entity:
+
+```yaml
+type: custom:unfr0zen-themes-card
+entity: select.nest_thermostat_home_screen_theme
+```
+
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
+    <img src="docs/images/themes-card-light.png" alt="Installed themes, current selection and managed theme actions" width="400">
+</picture>
+
+With compatible direct MQTT firmware, **Installed** lists bundled, local and managed themes and which theme is active.
+**Browse** loads the published theme catalogue. Download and installation run in Home Assistant, not the browser.
+Home Assistant and the thermostat verify the Ed25519-signed manifest and check the package's size and SHA-256.
+Installation does not activate a theme automatically. Activate it separately from Installed.
+
+Managed themes can be updated from Browse, rolled back when a previous version exists, or removed when inactive.
+Bundled and local themes cannot be overwritten or removed by the manager. Deployment operations require
+a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
+persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
+the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation, rollback
+and removal also keep the same job ID when retrying an interrupted command.
+The last successfully fetched catalogue is available when the catalogue server cannot be reached.
+
+Older firmware and other transports retain the existing selector where they expose installed themes;
+the card uses that selector rather than offering deployment actions.
+
 ## Dashboard cards
 
-Two cards come with the integration, in the card picker as **unfr0zen heating** and **unfr0zen hot water**:
+The schedule cards are in the card picker as **unfr0zen heating** and **unfr0zen hot water**:
 
 ```yaml
 type: custom:unfr0zen-heating-card
@@ -297,7 +329,7 @@ data:
 
 The integration and its cards are in English, Čeština, Dansk, Deutsch, Español, Français, Italiano, Nederlands, Norsk
 bokmål, Polski, Português (Brasil), Svenska and 简体中文, in the language you use Home Assistant in; anything a
-translation lacks is in English.
+translation lacks is in English. The theme deployment card is currently in English.
 
 To add one, copy each `en.json` under a new language code, translate its values (keep the keys and the `{placeholders}`),
 and add the code to `LANGUAGES` at the top of the cards' script:

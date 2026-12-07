@@ -19,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
 HEATING = "calendar.nest_thermostat_heating_schedule"
 LOCK = {"temperature_lock_low": 19, "temperature_lock_high": 22, "temperature_lock_pin_set": True}
+THEMES = [
+    {"id": "stock", "label": "Stock", "source": "bundled"},
+    {"id": "paper", "label": "Paper dial", "source": "managed", "version": "1.2.0", "can_rollback": True},
+    {"id": "minimal", "label": "Minimal", "source": "local"},
+]
+THEME_STATE = {"theme": "Stock", "themes": THEMES}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -81,7 +87,10 @@ def prepare(api, page, compose):
     if result["type"] != "create_entry":
         raise RuntimeError(f"MQTT setup failed: {result.get('errors')}")
     publish(compose, "availability", "online")
-    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK})
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE})
+    publish(
+        compose, "theme_install/inventory", {"protocol": 1, "chunk_size": 16384, "active": "stock", "themes": THEMES}
+    )
     weekday = [dict(on="06:00", off="07:30"), dict(on="17:30", off="19:00")]
     weekend = [dict(on="07:30", off="09:00"), dict(on="18:00", off="19:30")]
     publish(compose, "hot_water_times", {"days": {day: weekend if day in ("sat", "sun") else weekday for day in DAYS}})
@@ -216,7 +225,7 @@ def capture_lock(page: Page, api: APIRequestContext, compose, theme, output):
     expect(host.locator(".state")).to_have_text("Locked · 19°–22°")  # noqa: RUF001
     shot(host.locator("ha-card"), "lock-card")
     # Locking from unlocked: the PIN to set, then the range.
-    publish(compose, "state", {"schedules": True, "temperature_lock": False, **LOCK})
+    publish(compose, "state", {"schedules": True, "temperature_lock": False, **LOCK, **THEME_STATE})
     expect(host.locator(".state")).to_have_text("Unlocked")
     host.locator('[data-action="start"]').click()
     panel = host.locator("dialog[open] .panel")
@@ -230,7 +239,7 @@ def capture_lock(page: Page, api: APIRequestContext, compose, theme, output):
     panel.locator('[data-kind="temperature"]').click()
     shot(panel, "lock-temperature")
     page.keyboard.press("Escape")
-    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK})
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE})
 
 
 def generate(browser: Browser, playwright, compose, url, output):
@@ -267,6 +276,11 @@ def generate(browser: Browser, playwright, compose, url, output):
             )
             capture(page, api, compose, theme, output)
             capture_lock(page, api, compose, theme, output)
+            host = page.locator("unfr0zen-themes-card")
+            host.evaluate("el => el.style.width = '400px'")
+            expect(host.locator(".theme")).to_have_count(3)
+            expect(host.get_by_role("tab", name="Installed")).to_have_attribute("aria-selected", "true")
+            screenshot(host.locator("ha-card"), output / f"themes-card-{theme}.png")
     api.dispose()
 
 

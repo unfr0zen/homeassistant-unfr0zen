@@ -1,0 +1,460 @@
+"""Catalogue and resumable, per-thermostat MQTT theme deployment."""
+
+import asyncio
+import base64
+from collections.abc import Callable
+import hashlib
+import json
+import re
+from typing import Any
+from urllib.parse import urlparse
+from uuid import uuid4
+
+from aiohttp import ClientError
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from homeassistant.components import mqtt, websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.entity_registry import async_get as entity_registry
+from homeassistant.helpers.storage import Store
+import voluptuous as vol
+
+from .const import DOMAIN
+
+CATALOG = "https://github.com/unfr0zen/themes/releases/latest/download/index.json"
+RELEASE_PUBLIC_KEY = "tafbl84PBQkYj86ryemniYIYidLZC3acTWoh7SwoB7Q="
+MAX_CATALOG = 1024 * 1024
+MAX_PACKAGE = 16 * 1024 * 1024
+MAX_UNPACKED = 32 * 1024 * 1024
+TIMEOUT = 15
+
+
+def release_url(url: str) -> bool:
+    """Only assets of the theme repository can be selected by the catalogue."""
+    parsed = urlparse(url)
+    return (
+        parsed.scheme == "https"
+        and parsed.netloc == "github.com"
+        and parsed.path.startswith("/unfr0zen/themes/releases/download/")
+        and not parsed.query
+        and not parsed.fragment
+    )
+
+
+async def download(hass: HomeAssistant, url: str, limit: int) -> bytes:
+    session = async_get_clientsession(hass)
+    # Limit response size even when the server doesn't give a Content-Length.
+    async with asyncio.timeout(60):
+        for _ in range(5):
+            async with session.get(url, allow_redirects=False) as response:
+                if response.status in (301, 302, 303, 307, 308):
+                    url = str(response.url.join(response.url.__class__(response.headers["Location"])))
+                    parsed = urlparse(url)
+                    if not release_url(url) and not (
+                        parsed.scheme == "https"
+                        and parsed.netloc in ("release-assets.githubusercontent.com", "objects.githubusercontent.com")
+                    ):
+                        raise HomeAssistantError("Unexpected theme download redirect")
+                    continue
+                response.raise_for_status()
+                result = bytearray()
+                async for chunk in response.content.iter_chunked(65536):
+                    result.extend(chunk)
+                    if len(result) > limit:
+                        raise HomeAssistantError("Theme download is too large")
+                return bytes(result)
+    raise HomeAssistantError("Too many theme download redirects")
+
+
+def manifest_for(item: dict) -> dict:
+    raw = base64.b64decode(item["manifest"], validate=True)
+    signed = json.loads(raw)
+    if (
+        len(raw) > 4096
+        or not isinstance(signed, dict)
+        or set(signed) != {"schema", "api", "id", "version", "size", "sha256", "unpacked_size"}
+        or len(base64.b64decode(item["signature"], validate=True)) != 64
+        or type(signed["schema"]) is not int
+        or signed["schema"] != 1
+        or type(signed["api"]) is not int
+        or signed["api"] != 1
+        or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", signed["id"])
+        or signed["id"] != item["id"]
+        or signed["version"] != item["version"]
+        or not re.fullmatch(r"[a-zA-Z0-9.\-_+]{1,64}", signed["version"])
+        or type(signed["size"]) is not int
+        or not 0 < signed["size"] <= MAX_PACKAGE
+        or not re.fullmatch(r"[a-f0-9]{64}", signed["sha256"])
+        or type(signed["unpacked_size"]) is not int
+        or not 0 < signed["unpacked_size"] <= MAX_UNPACKED
+        or not release_url(item["url"])
+    ):
+        raise ValueError("Invalid theme manifest")
+    try:
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY)).verify(
+            base64.b64decode(item["signature"], validate=True), raw
+        )
+    except InvalidSignature as err:
+        raise ValueError("Invalid theme signature") from err
+    return signed
+
+
+def validate_catalog(data: Any) -> list[dict]:
+    if data["schema"] != 1 or not isinstance(data["themes"], list):
+        raise ValueError("Unsupported theme catalogue")
+    themes = []
+    ids = set()
+    for item in data["themes"]:
+        manifest_for(item)
+        if item["id"] in ids:
+            raise ValueError("Duplicate theme in catalogue")
+        for key in ("name", "author", "license", "description", "preview"):
+            if not isinstance(item[key], str):
+                raise ValueError("Invalid theme metadata")
+        if not release_url(item["preview"]):
+            raise ValueError("Invalid theme preview URL")
+        ids.add(item["id"])
+        themes.append(item)
+    return themes
+
+
+def validated_inventory(value: Any) -> dict:
+    """A protocol-v1 inventory is also the direct MQTT discovery capability."""
+    if (
+        isinstance(value, dict)
+        and type(value.get("protocol")) is int
+        and value["protocol"] == 1
+        and type(value.get("chunk_size")) is int
+        and 0 < value["chunk_size"] <= 16384
+        and isinstance(value.get("themes"), list)
+        and isinstance(value.get("active"), str)
+        and all(
+            isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and isinstance(item.get("label"), str)
+            and item.get("source") in ("local", "bundled", "managed")
+            for item in value["themes"]
+        )
+    ):
+        return value
+    return {}
+
+
+class DeviceError(HomeAssistantError):
+    """An explicit refusal from the thermostat, not a missing acknowledgement."""
+
+
+class ThemeCatalog:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.store = Store(hass, 1, f"{DOMAIN}.theme_catalog")
+        self.lock = asyncio.Lock()
+        self.items: list[dict] | None = None
+        self.warning: str | None = None
+
+    async def get(self, refresh: bool = False) -> dict:
+        async with self.lock:
+            if self.items is not None and not refresh:
+                return {"themes": self.items, "warning": self.warning}
+            try:
+                self.items = validate_catalog(json.loads(await download(self.hass, CATALOG, MAX_CATALOG)))
+                await self.store.async_save(self.items)
+                self.warning = None
+                return {"themes": self.items}
+            except (ClientError, TimeoutError, ValueError, KeyError, TypeError, HomeAssistantError) as err:
+                if self.items is None:
+                    self.items = await self.store.async_load()
+                self.warning = f"Could not refresh catalogue; showing cached themes: {err}"
+                return {"themes": self.items or [], "warning": self.warning}
+
+
+class ThemeManager:
+    def __init__(self, hass: HomeAssistant, entry, changed) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.base = entry.data["base"]
+        self.changed = changed
+        self.inventory: dict = {}
+        self.progress: dict = {}
+        self.pending: dict | None = None
+        self.store = Store(hass, 1, f"{DOMAIN}.theme_job.{entry.entry_id}", serialize_in_event_loop=False)
+        self.task: asyncio.Task | None = None
+        self.waiter: asyncio.Future | None = None
+        self.job: str | None = None
+        self.expected: Callable[[dict], bool] = lambda value: True
+        self.resumed = False
+
+    @property
+    def busy(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    async def start(self) -> None:
+        self.pending = await self.store.async_load()
+        for suffix, handler in (
+            ("status", self._status),
+            ("inventory", self._inventory),
+        ):
+            self.entry.async_on_unload(
+                await mqtt.async_subscribe(self.hass, f"{self.base}/theme_install/{suffix}", handler, qos=1)
+            )
+        self.entry.async_on_unload(self.stop)
+
+    @callback
+    def stop(self) -> None:
+        if self.task:
+            self.task.cancel()
+
+    @callback
+    def _inventory(self, message) -> None:
+        try:
+            value = validated_inventory(json.loads(message.payload) if message.payload else {})
+        except ValueError, TypeError:
+            return
+        self.inventory = value
+        if value and self.pending and not self.resumed and not self.busy:
+            self.resumed = True
+            self._launch(self._resume())
+        self.changed()
+
+    @callback
+    def _status(self, message) -> None:
+        if message.retain:
+            return
+        try:
+            status = json.loads(message.payload)
+            if status["job"] != self.job:
+                return
+        except ValueError, TypeError, KeyError:
+            return
+        if self.waiter is not None and not self.waiter.done() and self.expected(status):
+            self.waiter.set_result(status)
+
+    @callback
+    def _progress(self, **fields) -> None:
+        self.progress = fields
+        self.changed()
+
+    async def _request(self, op: str, **fields) -> dict:
+        # MQTT QoS 1 may redeliver; retain the same job and offsets for retries.
+        expected_states = {
+            "begin": ("receiving", "installed"),
+            "chunk": ("receiving", "installed"),
+            "finish": ("installed",),
+            "cancel": ("cancelled",),
+            "activate": ("active",),
+            "rollback": ("rolled_back",),
+            "remove": ("removed",),
+        }[op]
+        self.expected = lambda value: (
+            value.get("state") == "error"
+            or (
+                value.get("state") in expected_states
+                and (
+                    op != "chunk"
+                    or value.get("state") != "receiving"
+                    or (type(value.get("offset")) is int and value["offset"] > fields["offset"])
+                )
+            )
+        )
+        for _ in range(3):
+            self.waiter = self.hass.loop.create_future()
+            try:
+                await mqtt.async_publish(
+                    self.hass,
+                    f"{self.base}/set/theme_install",
+                    json.dumps({"op": op, "job": self.job, **fields}),
+                    qos=1,
+                    retain=False,
+                )
+                async with asyncio.timeout(TIMEOUT):
+                    status = await self.waiter
+                if status.get("state") == "error":
+                    raise DeviceError(str(status.get("error", "Thermostat rejected operation")))
+                return status
+            except TimeoutError:
+                continue
+            finally:
+                self.waiter = None
+        raise HomeAssistantError("No response from thermostat. Check MQTT and retry.")
+
+    @callback
+    def _launch(self, work) -> None:
+        self.task = self.entry.async_create_background_task(self.hass, self._run(work), "Theme operation")
+        self.changed()
+
+    async def _run(self, work) -> None:
+        try:
+            await work
+        except (HomeAssistantError, ValueError, KeyError, TypeError, ClientError, TimeoutError) as err:
+            self._progress(state="error", error=str(err), id=self.progress.get("id"))
+        finally:
+            self.task = None
+            self.changed()
+
+    async def action(self, op: str, theme_id: str, catalog: ThemeCatalog) -> None:
+        if not self.inventory:
+            raise HomeAssistantError("Theme deployment is not supported by this thermostat")
+        if not self.entry.runtime_data.display.online:
+            raise HomeAssistantError("Thermostat is offline")
+        if self.busy:
+            raise HomeAssistantError("A theme operation is already running")
+        if op in ("retry", "cancel"):
+            if not self.pending:
+                raise HomeAssistantError("There is no pending install")
+            if op == "cancel" and self.pending.get("op"):
+                raise HomeAssistantError("Retry the pending operation to obtain its final result")
+            self._launch(self._resume() if op == "retry" else self._cancel())
+            return
+        if self.pending:
+            raise HomeAssistantError("Resolve the pending theme operation first")
+        if op == "install":
+            result = await catalog.get()
+            item = next((item for item in result["themes"] if item["id"] == theme_id), None)
+            if not item:
+                raise HomeAssistantError("Theme is no longer in the catalogue. Refresh and try again.")
+            if not self.inventory or not self.entry.runtime_data.display.online:
+                raise HomeAssistantError("Thermostat went offline")
+            existing = next((theme for theme in self.inventory["themes"] if theme["id"] == theme_id), None)
+            if existing and existing["source"] != "managed":
+                raise HomeAssistantError("A local or bundled theme already has this ID")
+            if existing and existing.get("sha256") == manifest_for(item)["sha256"]:
+                raise HomeAssistantError("This theme package is already installed")
+            if self.busy or self.pending:
+                raise HomeAssistantError("A theme operation is already running")
+            self._launch(self._install(item))
+        else:
+            theme = next((item for item in self.inventory["themes"] if item["id"] == theme_id), None)
+            if not theme or (op != "activate" and theme["source"] != "managed"):
+                raise HomeAssistantError("Theme is not installed or is not managed")
+            if op == "rollback" and theme.get("can_rollback") is False:
+                raise HomeAssistantError("No previous version is available")
+            if op == "remove" and self.inventory["active"] == theme_id:
+                raise HomeAssistantError("Activate another theme before removing this one")
+            self._launch(self._start_command(op, theme_id))
+
+    async def _install(self, item: dict) -> None:
+        signed = manifest_for(item)
+        self._progress(state="downloading", id=item["id"])
+        package = await download(self.hass, item["url"], signed["size"])
+        if len(package) != signed["size"] or hashlib.sha256(package).hexdigest() != signed["sha256"]:
+            raise HomeAssistantError("Downloaded package does not match its manifest")
+        self.pending = {"job": str(uuid4()), "item": item, "package": base64.b64encode(package).decode()}
+        # Save before begin; a replay of this job can resume at the device's offset.
+        await self.store.async_save(self.pending)
+        await self._transfer()
+
+    async def _resume(self) -> None:
+        if self.pending.get("op"):
+            await self._command()
+        else:
+            await self._transfer()
+
+    async def _transfer(self) -> None:
+        pending = self.pending
+        item = pending["item"]
+        signed = manifest_for(item)
+        package = base64.b64decode(pending["package"], validate=True)
+        if len(package) != signed["size"] or hashlib.sha256(package).hexdigest() != signed["sha256"]:
+            raise HomeAssistantError("Cached package does not match its manifest")
+        self.job = pending["job"]
+        self._progress(state="receiving", id=item["id"], offset=0, size=len(package))
+        status = await self._request("begin", manifest=item["manifest"], signature=item["signature"])
+        if status.get("state") != "installed":
+            while status.get("state") == "receiving":
+                offset = status.get("offset")
+                if type(offset) is not int or not 0 <= offset <= len(package):
+                    raise HomeAssistantError("Thermostat reported an invalid transfer offset")
+                self._progress(state="receiving", id=item["id"], offset=offset, size=len(package))
+                if offset == len(package):
+                    status = await self._request("finish")
+                    break
+                chunk = package[offset : offset + self.inventory["chunk_size"]]
+                status = await self._request("chunk", offset=offset, data=base64.b64encode(chunk).decode())
+                if status.get("state") == "receiving" and status.get("offset", -1) <= offset:
+                    raise HomeAssistantError("Thermostat did not advance transfer. Retry to resume.")
+        if status.get("state") != "installed":
+            raise HomeAssistantError("Thermostat did not confirm the installation")
+        if status.get("sha256") != signed["sha256"] or status.get("id") != item["id"]:
+            raise HomeAssistantError("Thermostat confirmed a different package")
+        await self._clear()
+        self._progress(state="installed", id=item["id"], offset=len(package), size=len(package))
+
+    async def _clear(self) -> None:
+        await self.store.async_save(None)
+        self.pending = None
+
+    async def _cancel(self) -> None:
+        self.job = self.pending["job"]
+        status = await self._request("cancel")
+        if status.get("state") != "cancelled":
+            raise HomeAssistantError("Thermostat did not confirm cancellation")
+        await self._clear()
+        self._progress(state="cancelled")
+
+    async def _start_command(self, op: str, theme_id: str) -> None:
+        self.pending = {"job": str(uuid4()), "op": op, "id": theme_id}
+        await self.store.async_save(self.pending)
+        await self._command()
+
+    async def _command(self) -> None:
+        op, theme_id = self.pending["op"], self.pending["id"]
+        self.job = self.pending["job"]
+        self._progress(state=op, id=theme_id)
+        try:
+            status = await self._request(op, id=theme_id)
+        except DeviceError:
+            await self._clear()
+            raise
+        expected = {"activate": "active", "rollback": "rolled_back", "remove": "removed"}[op]
+        if status.get("state") != expected:
+            raise HomeAssistantError("Thermostat did not confirm operation")
+        await self._clear()
+        self._progress(state=expected, id=theme_id)
+
+
+def register_theme_api(hass: HomeAssistant) -> None:
+    catalog = ThemeCatalog(hass)
+
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): "unfr0zen/themes",
+            vol.Required("entity_id"): str,
+            vol.Required("op"): vol.In(
+                ("browse", "refresh", "install", "activate", "rollback", "remove", "retry", "cancel")
+            ),
+            vol.Optional("theme_id", default=""): str,
+        }
+    )
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def handle(hass, connection, msg):
+        entity = entity_registry(hass).async_get(msg["entity_id"])
+        entry = hass.config_entries.async_get_entry(entity.config_entry_id) if entity else None
+        runtime = getattr(entry, "runtime_data", None)
+        manager = getattr(runtime, "themes", None)
+        if (
+            not entity
+            or entity.platform != DOMAIN
+            or entity.domain != "select"
+            or manager is None
+            or entity.unique_id != f"{entry.unique_id or entry.entry_id}-theme"
+        ):
+            connection.send_error(msg["id"], "not_supported", "Choose an unfr0zen theme selector")
+            return
+        if not manager.inventory:
+            connection.send_error(msg["id"], "not_supported", "Theme deployment unavailable")
+            return
+        try:
+            op = msg["op"]
+            if op in ("browse", "refresh"):
+                result = await catalog.get(refresh=op == "refresh")
+                connection.send_result(msg["id"], result)
+            else:
+                await manager.action(op, msg["theme_id"], catalog)
+                connection.send_result(msg["id"])
+        except HomeAssistantError as err:
+            connection.send_error(msg["id"], "theme_error", str(err))
+
+    websocket_api.async_register_command(hass, handle)

@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Přidat plán pro {thermostat}?"
+        "description": "Přidat {thermostat} do unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "V tomto tématu není heating_times: zkontrolujte prefix a sériové číslo",
+      "no_schedule": "Na tomto tématu není heating_times ani inventář motivů: zkontrolujte předponu a sériové číslo",
       "no_device": "Zigbee2MQTT v tomto základním tématu neuvádí žádný Nest s unfr0zen"
     },
     "abort": {
-      "already_configured": "Plán tohoto termostatu Nest je již přidán",
+      "already_configured": "Tento Nest je již přidán",
       "mqtt_not_ready": "MQTT není v Home Assistant nastaveno",
       "no_device": "V této integraci není žádný Nest s unfr0zen",
-      "not_a_schedule": "Toto téma neobsahuje žádný plán"
+      "not_a_schedule": "Téma neobsahuje podporovaný plán ani inventář motivů"
     }
   },
   "entity": {

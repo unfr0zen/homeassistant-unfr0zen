@@ -12,7 +12,7 @@ from typing import Any
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, PlatformNotReady
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.event import async_call_later
@@ -40,6 +40,7 @@ from .display import DisplaySettings
 from .matter_backend import MatterBackend, MatterHotWater
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
 from .templock import TemperatureLock
+from .themes import ThemeManager, register_theme_api
 from .zha_backend import ZhaBackend, ZhaHotWater
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ class Runtime:
     temperature_lock: TemperatureLock
     hot_water: ScheduleCoordinator | None = None
     boiler: DataUpdateCoordinator | None = None
+    themes: ThemeManager | None = None
 
 
 type ScheduleConfigEntry = ConfigEntry[Runtime]
@@ -108,6 +110,7 @@ type ScheduleConfigEntry = ConfigEntry[Runtime]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serves the cards and has the frontend load them, without a resource
     the user adds."""
+    register_theme_api(hass)
     if not await hass.async_add_executor_job(CARDS.is_file):
         _LOGGER.debug("No cards at %s", CARDS)
         return True
@@ -182,14 +185,49 @@ async def async_setup_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> 
     await display.async_start()
     temperature_lock = TemperatureLock(hass, entry)
     entry.runtime_data = Runtime(ScheduleCoordinator(hass, entry, backend), device, display, temperature_lock)
+    if entry.data[CONF_TRANSPORT] == NESTLOCAL:
+        manager = ThemeManager(hass, entry, lambda: display.update_theme_inventory(manager.inventory))
+        entry.runtime_data.themes = manager
+        await manager.start()
     await temperature_lock.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry) -> None:
+async def _has_direct_schedule(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
+    """A theme-capable unit need not publish schedules. Watch for one later."""
+    runtime = entry.runtime_data
+    backend = runtime.schedule.backend
+    if not isinstance(backend, NestlocalBackend):
+        return True
+    deferred = False
+
+    @callback
+    def on_update(value: Any) -> None:
+        nonlocal deferred
+        if deferred:
+            deferred = False
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    stop = await backend.async_start(on_update)
+    try:
+        present = await backend.async_wait_initial()
+    except BaseException:
+        stop()
+        raise
+    if not present and runtime.themes is not None and runtime.themes.inventory:
+        deferred = True
+        entry.async_on_unload(stop)
+        return False
+    # _start reuses this subscription and installs its own coordinator callback.
+    return True
+
+
+async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:
     """Start the calendars when their transport can supply a schedule."""
     runtime = entry.runtime_data
+    if not await _has_direct_schedule(hass, entry):
+        return False
     hot_water = hot_water_backend_for(hass, dict(entry.data))
     presence = None
     if hot_water is not None:
@@ -224,6 +262,8 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
                         hass, HOT_WATER_RETRY, lambda _: hass.config_entries.async_schedule_reload(entry.entry_id)
                     )
                 )
+
+    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:

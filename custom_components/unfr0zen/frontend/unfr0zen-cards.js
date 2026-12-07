@@ -96,6 +96,7 @@ function pickerEntries() {
   for (const card of [
     { type: "unfr0zen-heating-card", name: t("picker_heating_name"), description: t("picker_heating_description") },
     { type: "unfr0zen-hot-water-card", name: t("picker_hot_water_name"), description: t("picker_hot_water_description") },
+    { type: "unfr0zen-themes-card", name: "unfr0zen themes", description: "Install and manage home screen themes" },
     { type: "unfr0zen-lock-card", name: t("picker_lock_name"), description: t("picker_lock_description") },
   ]) {
     const entry = window.customCards.find((c) => c.type === card.type);
@@ -2412,5 +2413,210 @@ class Unfr0zenLockCard extends HTMLElement {
 customElements.get("unfr0zen-heating-card") || customElements.define("unfr0zen-heating-card", Unfr0zenHeatingCard);
 customElements.get("unfr0zen-hot-water-card") || customElements.define("unfr0zen-hot-water-card", Unfr0zenHotWaterCard);
 customElements.get("unfr0zen-lock-card") || customElements.define("unfr0zen-lock-card", Unfr0zenLockCard);
+
+const THEME_STYLES = `
+  :host { display: block; color: var(--primary-text-color); }
+  ha-card { padding: 20px; }
+  h2 { font-size: 1.3rem; margin: 0 0 16px; font-weight: 600; }
+  .tabs, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabs { border-bottom: 1px solid var(--divider-color); margin-bottom: 14px; }
+  button { font: inherit; font-weight: 600; color: var(--primary-text-color); cursor: pointer;
+    background: var(--secondary-background-color); border: 0; border-radius: 16px; padding: 8px 12px; }
+  .tabs button[aria-selected="true"] { background: var(--secondary-background-color); color: var(--primary-text-color);
+    box-shadow: inset 0 -3px var(--primary-color); }
+  .primary { background: var(--primary-color); color: white; }
+  button:disabled { opacity: .45; cursor: default; }
+  .theme { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--divider-color); }
+  .theme:last-child { border: 0; }
+  .preview { width: 66px; height: 66px; border-radius: 50%; object-fit: contain; flex: none;
+    background: var(--secondary-background-color); display: grid; place-items: center; }
+  .details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .name { font-weight: 600; margin-bottom: 4px; }
+  .meta, .hint { color: var(--secondary-text-color); font-size: .85rem; line-height: 1.4; }
+  .actions { margin-top: 8px; }
+  .badge { color: var(--primary-color); font-weight: 600; }
+  .status { background: var(--secondary-background-color); border-radius: 12px; margin: 12px 0; padding: 12px; overflow-wrap: anywhere; }
+  .error { color: var(--error-color); }
+  progress { display: block; width: 100%; margin-top: 8px; accent-color: var(--primary-color); }
+  select { width: 100%; padding: 8px; color: var(--primary-text-color); background: var(--secondary-background-color);
+    border: 1px solid var(--divider-color); border-radius: 8px; font: inherit; }
+`;
+
+class Unfr0zenThemesCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._tab = "installed";
+    this._catalog = null;
+    this.shadowRoot.addEventListener("click", (event) => this._click(event));
+    this.shadowRoot.addEventListener("change", (event) => this._select(event));
+  }
+
+  static getConfigForm() {
+    return { schema: [
+      { name: "entity", required: true, selector: { entity: { filter: { domain: "select", integration: "unfr0zen" } } } },
+      { name: "name", selector: { text: {} } },
+    ] };
+  }
+
+  static getStubConfig(hass) {
+    const entities = Object.keys(hass.states).filter(id => id.startsWith("select."));
+    return { entity: entities.find(id => hass.states[id].attributes.theme_inventory)
+      ?? entities.find(id => hass.states[id].attributes.theme_selector === true)
+      ?? entities.find(id => id.endsWith("_theme")) ?? "" };
+  }
+
+  setConfig(config) {
+    if (!config?.entity) throw new Error("Choose a theme selector");
+    this._config = config;
+    this._catalog = null;
+    this._tab = "installed";
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const state = hass.states[this._config?.entity];
+    if (state !== this._state) {
+      this._state = state;
+      this._render();
+    }
+  }
+
+  getCardSize() { return 4; }
+
+  _button(op, id, label, disabled = false, primary = false) {
+    return `<button data-op="${op}" data-id="${escapeHtml(id)}" ${disabled ? "disabled" : ""}
+      class="${primary ? "primary" : ""}">${escapeHtml(label)}</button>`;
+  }
+
+  _render() {
+    if (!this._config) return;
+    const state = this._state;
+    const attr = state?.attributes ?? {};
+    const inv = attr.theme_inventory;
+    const pending = attr.theme_pending;
+    const busy = attr.theme_busy || this._sending;
+    const blocked = busy || pending || unavailable(state);
+    const disabled = blocked || this._hass?.user?.is_admin === false;
+    const admin = this._hass?.user?.is_admin !== false;
+    let content = "";
+    if (!state) {
+      content = `<p class="hint">${escapeHtml(t("entity_not_found", { entity: this._config.entity }))}</p>`;
+    } else if (!inv) {
+      content = `<p class="hint">Installed themes · Deployment requires compatible MQTT firmware.</p>
+        <select aria-label="Installed theme" ${unavailable(state) ? "disabled" : ""}>
+          ${(attr.options ?? []).map(option => `<option value="${escapeHtml(option)}" ${state.state === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
+        </select>`;
+    } else {
+      const p = attr.theme_progress ?? {};
+      const failure = inv.last_failure;
+      const recovery = { rolled_back: "Previous version restored", stock: "Stock theme restored", error: "Recovery failed; check the thermostat" };
+      const status = { receiving: "Installing", downloading: "Downloading", installed: "Installed — ready to activate",
+        active: "Activated", removed: "Removed", rolled_back: "Rolled back", cancelled: "Cancelled",
+        activate: "Activating", rollback: "Rolling back", remove: "Removing", error: "Operation failed" }[p.state];
+      const percent = p.size > 0 ? Math.round(100 * p.offset / p.size) : null;
+      content = `<div class="tabs" role="tablist"><button role="tab" aria-selected="${this._tab === "installed"}" data-tab="installed">Installed</button>
+        <button role="tab" aria-selected="${this._tab === "browse"}" data-tab="browse">Browse</button></div>
+        ${!admin ? '<p class="hint">Administrator access is required for theme deployment.</p>' : ""}
+        ${unavailable(state) ? '<p class="hint">Thermostat offline. Reconnect to manage themes.</p>' : ""}
+        ${failure ? `<div class="status" role="status"><strong>Theme recovery</strong>
+          <div>${escapeHtml(failure.id)} · ${escapeHtml(failure.error)}</div>
+          ${failure.action ? `<div class="hint">${escapeHtml(recovery[failure.action] ?? failure.action)}</div>` : ""}
+        </div>` : ""}
+        ${status || pending ? `<div class="status" role="status"><strong>${escapeHtml(status ?? "Pending operation")}</strong>
+          ${p.id ? ` · ${escapeHtml(p.id)}` : ""}
+          ${p.error ? `<div class="error">${escapeHtml(p.error)}</div>` : ""}
+          ${p.state === "receiving" && percent !== null ? `<progress value="${percent}" max="100"></progress><span class="meta">${percent}% transferred</span>` : ""}
+          ${pending && !busy ? `<div class="actions">${this._button("retry", "", "Retry", !admin || unavailable(state), true)}
+            ${attr.theme_can_cancel ? this._button("cancel", "", "Cancel installation", !admin || unavailable(state)) : ""}</div>` : ""}
+        </div>` : ""}
+        ${this._tab === "installed" ? this._installed(inv, disabled) : this._browse(inv, disabled, admin)}`;
+    }
+    this.shadowRoot.innerHTML = `<style>${THEME_STYLES}</style><ha-card><h2>${escapeHtml(this._config.name ?? "Home screen themes")}</h2>
+      ${this._error ? `<div class="status error" role="alert">${escapeHtml(this._error)}</div>` : ""}${content}</ha-card>`;
+  }
+
+  _installed(inv, disabled) {
+    return inv.themes.map(theme => {
+      const active = theme.id === inv.active;
+      const managed = theme.source === "managed";
+      return `<div class="theme"><div class="preview"><ha-icon icon="mdi:clock-outline"></ha-icon></div>
+        <div class="details"><div class="name">${escapeHtml(theme.label)} ${active ? '<span class="badge">· Active</span>' : ""}</div>
+          <div class="meta">${escapeHtml(theme.source)}${theme.version ? ` · v${escapeHtml(theme.version)}` : ""}</div>
+          <div class="actions">
+            ${active ? "" : this._button("activate", theme.id, "Activate", disabled, true)}
+            ${managed && theme.can_rollback !== false ? this._button("rollback", theme.id, "Rollback", disabled) : ""}
+            ${managed && !active ? this._button("remove", theme.id, "Remove", disabled) : ""}
+          </div>
+        </div></div>`;
+    }).join("") || '<p class="hint">No themes reported.</p>';
+  }
+
+  _browse(inv, disabled, admin) {
+    if (!admin) return "";
+    if (this._loading) return '<p class="hint">Loading catalogue…</p>';
+    const catalog = this._catalog;
+    return `${this._button("refresh", "", "Refresh catalogue", false)}
+      ${catalog?.warning ? `<p class="hint">${escapeHtml(catalog.warning)}</p>` : ""}
+      ${(catalog?.themes ?? []).map(theme => {
+        const installed = inv.themes.find(item => item.id === theme.id);
+        const update = installed?.source === "managed" && installed.version !== theme.version;
+        const label = installed ? (update ? "Update" : "Installed") : "Install";
+        return `<div class="theme"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <div class="details"><div class="name">${escapeHtml(theme.name)}</div>
+            <div class="meta">v${escapeHtml(theme.version)} · ${escapeHtml(theme.author)} · ${escapeHtml(theme.license)}</div>
+            <div class="hint">${escapeHtml(theme.description)}</div>
+            <div class="actions">${this._button("install", theme.id, label, disabled || !!installed && !update, true)}</div>
+          </div></div>`;
+      }).join("") || '<p class="hint">No catalogue themes available.</p>'}`;
+  }
+
+  async _request(op, id = "") {
+    return this._hass.callWS({ type: "unfr0zen/themes", entity_id: this._config.entity, op, theme_id: id });
+  }
+
+  async _load(refresh = false) {
+    this._loading = true;
+    this._error = null;
+    this._render();
+    try { this._catalog = await this._request(refresh ? "refresh" : "browse"); }
+    catch (err) { this._error = err?.message ?? String(err); }
+    finally { this._loading = false; this._render(); }
+  }
+
+  async _click(event) {
+    const button = event.target.closest?.("button");
+    if (!button || button.disabled) return;
+    const { tab, op, id } = button.dataset;
+    if (tab) {
+      this._tab = tab;
+      this._render();
+      if (tab === "browse" && !this._catalog && !this._loading && this._hass?.user?.is_admin !== false) await this._load();
+      return;
+    }
+    if (op === "refresh") return this._load(true);
+    if (!op || this._sending) return;
+    if (["remove", "rollback", "cancel"].includes(op) && !window.confirm(`${button.textContent.trim()}?`)) return;
+    this._sending = true;
+    this._error = null;
+    this._render();
+    try { await this._request(op, id); }
+    catch (err) { this._error = err?.message ?? String(err); }
+    finally { this._sending = false; this._render(); }
+  }
+
+  async _select(event) {
+    if (event.target.tagName !== "SELECT") return;
+    try {
+      await this._hass.callService("select", "select_option", { option: event.target.value }, { entity_id: this._config.entity });
+    } catch (err) {
+      this._error = err?.message ?? String(err);
+      this._render();
+    }
+  }
+}
+
+customElements.get("unfr0zen-themes-card") || customElements.define("unfr0zen-themes-card", Unfr0zenThemesCard);
 
 pickerEntries();

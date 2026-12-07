@@ -16,6 +16,20 @@ async def async_setup_entry(
 
 class ThemeSelect(DisplayEntity, SelectEntity):
     @property
+    def extra_state_attributes(self):
+        manager = self.coordinator.entry.runtime_data.themes
+        if manager is None or not manager.inventory:
+            return {"theme_selector": True}
+        return {
+            "theme_selector": True,
+            "theme_inventory": manager.inventory,
+            "theme_progress": manager.progress,
+            "theme_busy": manager.busy,
+            "theme_pending": manager.pending is not None,
+            "theme_can_cancel": manager.pending is not None and not manager.pending.get("op"),
+        }
+
+    @property
     def options(self) -> list[str]:
         return self.coordinator.data.get("themes", [])
 

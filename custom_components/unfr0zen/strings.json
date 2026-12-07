@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Add the schedule for {thermostat}?"
+        "description": "Add {thermostat} to unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "No heating_times on that topic: check the prefix and serial",
+      "no_schedule": "No heating_times or theme inventory on that topic: check the prefix and serial",
       "no_device": "Zigbee2MQTT lists no unfr0zen Nest under that base topic"
     },
     "abort": {
-      "already_configured": "This Nest's schedule is already added",
+      "already_configured": "This Nest is already added",
       "mqtt_not_ready": "MQTT is not set up in Home Assistant",
       "no_device": "No unfr0zen Nest in that integration",
-      "not_a_schedule": "That topic holds no schedule"
+      "not_a_schedule": "That topic holds no supported schedule or theme inventory"
     }
   },
   "entity": {

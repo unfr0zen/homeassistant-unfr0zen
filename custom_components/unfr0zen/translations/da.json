@@ -12,7 +12,7 @@
         }
       },
       "confirm": {
-        "description": "Tilføj tidsplanen for {thermostat}?"
+        "description": "Tilføj {thermostat} til unfr0zen?"
       },
       "nestlocal": {
         "data": {
@@ -44,14 +44,14 @@
       }
     },
     "error": {
-      "no_schedule": "Ingen heating_times på det emne: tjek præfiks og serienummer",
+      "no_schedule": "Ingen heating_times eller temaoversigt på emnet: kontrollér præfiks og serienummer",
       "no_device": "Zigbee2MQTT viser ingen unfr0zen Nest under det basisemne"
     },
     "abort": {
-      "already_configured": "Denne Nests tidsplan er allerede tilføjet",
+      "already_configured": "Denne Nest er allerede tilføjet",
       "mqtt_not_ready": "MQTT er ikke sat op i Home Assistant",
       "no_device": "Ingen unfr0zen Nest i den integration",
-      "not_a_schedule": "Det emne indeholder ingen tidsplan"
+      "not_a_schedule": "Emnet indeholder ingen understøttet tidsplan eller temaoversigt"
     }
   },
   "entity": {

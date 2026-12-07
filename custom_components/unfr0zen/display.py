@@ -55,6 +55,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self.transport = entry.data[CONF_TRANSPORT]
         self.online = True
         self.sources: dict[str, str] = {}
+        self._reported: dict[str, Any] = {}
+        self._theme_inventory: dict[str, Any] = {}
 
     def _source_domain(self, key: str) -> str:
         return "select" if self.transport == MATTER and key in MATTER_PRESETS else DOMAINS[key]
@@ -75,7 +77,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _received(self, msg: mqtt.ReceiveMessage) -> None:
         if not msg.payload:
-            self.async_set_updated_data({})
+            self._reported = {}
+            self._update_display({})
             return
         try:
             payload = json.loads(msg.payload)
@@ -93,8 +96,29 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
             )
         if self.transport == Z2M:
             values = self.data | values
+        self._reported = values
+        self._update_display(values)
+
+    @callback
+    def update_theme_inventory(self, inventory: dict) -> None:
+        """Inventory is authoritative for a capable thermostat, even without state."""
+        self._theme_inventory = inventory
+        if not self._update_display(self._reported):
+            self.async_update_listeners()
+
+    @callback
+    def _update_display(self, values: dict) -> bool:
+        if self._theme_inventory:
+            themes = self._theme_inventory["themes"]
+            active = self._theme_inventory["active"]
+            values = values | {
+                "theme": next((theme["label"] for theme in themes if theme["id"] == active), active),
+                "themes": [theme["label"] for theme in themes],
+            }
         if values != self.data:
             self.async_set_updated_data(values)
+            return True
+        return False
 
     @callback
     def _availability(self, msg: mqtt.ReceiveMessage) -> None:

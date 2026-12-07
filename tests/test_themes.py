@@ -1,0 +1,336 @@
+"""Direct MQTT theme deployment, including replay of interrupted jobs."""
+
+import base64
+import hashlib
+import json
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+import pytest
+from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
+
+from custom_components.unfr0zen import themes
+from custom_components.unfr0zen.themes import CATALOG, ThemeCatalog, validate_catalog
+
+from .conftest import week
+from .test_hot_water_mqtt import BASE, setup
+
+PACKAGE = b"example theme package"
+SHA256 = hashlib.sha256(PACKAGE).hexdigest()
+MANIFEST = {
+    "schema": 1,
+    "api": 1,
+    "id": "paper",
+    "version": "1.0.0",
+    "size": len(PACKAGE),
+    "sha256": SHA256,
+    "unpacked_size": 100,
+}
+URL = "https://github.com/unfr0zen/themes/releases/download/v1/"
+TEST_KEY = Ed25519PrivateKey.generate()
+SIGNED = json.dumps(MANIFEST).encode()
+ITEM = {
+    "id": "paper",
+    "name": "Paper",
+    "version": "1.0.0",
+    "author": "Will",
+    "description": "Paper dial",
+    "license": "MIT",
+    "url": URL + "paper.tar.gz",
+    "preview": URL + "preview.png",
+    "manifest": base64.b64encode(SIGNED).decode(),
+    "signature": base64.b64encode(TEST_KEY.sign(SIGNED)).decode(),
+}
+CATALOG_BYTES = json.dumps({"schema": 1, "themes": [ITEM]}).encode()
+INVENTORY = {
+    "protocol": 1,
+    "chunk_size": 8,
+    "active": "stock",
+    "themes": [
+        {"id": "stock", "label": "Stock", "source": "bundled"},
+        {"id": "local", "label": "Local", "source": "local"},
+        {"id": "old", "label": "Old", "source": "managed", "version": "1.0.0", "can_rollback": False},
+    ],
+}
+
+
+@pytest.fixture(autouse=True)
+def signing_key(monkeypatch):
+    monkeypatch.setattr(
+        themes, "RELEASE_PUBLIC_KEY", base64.b64encode(TEST_KEY.public_key().public_bytes_raw()).decode()
+    )
+
+
+@pytest.fixture
+async def device(hass, mqtt_mock):
+    entry = await setup(
+        hass,
+        {
+            "heating_times": week(),
+            "state": {"schedules": True, "theme": "Stock", "themes": INVENTORY["themes"]},
+            "theme_install/inventory": INVENTORY,
+        },
+    )
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    return entry, entry.runtime_data.themes, select_id
+
+
+async def test_inventory_is_per_device_and_legacy_selector_survives(hass, device):
+    _, manager, select_id = device
+    assert hass.states.get(select_id).attributes["theme_inventory"] == INVENTORY
+    async_fire_mqtt_message(hass, "nestlocal/other/theme_install/inventory", "{}")
+    assert manager.inventory == INVENTORY
+    async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", "")
+    await hass.async_block_till_done()
+    assert "theme_inventory" not in hass.states.get(select_id).attributes
+    assert hass.states.get(select_id).attributes["options"] == ["Stock", "Local", "Old"]
+
+
+async def test_catalogue_cached_on_failure_and_rejects_untrusted_assets(hass):
+    with patch.object(themes, "download", return_value=CATALOG_BYTES):
+        assert (await ThemeCatalog(hass).get())["themes"] == [ITEM]
+    with patch.object(themes, "download", side_effect=TimeoutError):
+        cached = await ThemeCatalog(hass).get()
+        assert cached["themes"] == [ITEM]
+        assert "cached" in cached["warning"]
+    with pytest.raises(ValueError):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"url": "https://example.com/paper.tar.gz"}]})
+    with pytest.raises(ValueError):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"version": "2.0.0"}]})
+    with pytest.raises(ValueError, match="Invalid theme signature"):
+        validate_catalog({"schema": 1, "themes": [ITEM | {"signature": base64.b64encode(b"x" * 64).decode()}]})
+
+
+def firmware(hass, mqtt_mock, *, offset=0, fail=False):
+    messages = []
+    bytes_received = bytearray(PACKAGE[:offset])
+
+    async def publish(topic, payload, *args, **kwargs):
+        if topic != f"{BASE}/set/theme_install":
+            return
+        assert args[:2] == (1, False) or (kwargs.get("qos") == 1 and kwargs.get("retain") is False)
+        request = json.loads(payload)
+        messages.append(request)
+        status = {"job": request["job"], "state": "receiving", "offset": len(bytes_received)}
+        if request["op"] == "chunk":
+            assert request["offset"] == len(bytes_received)
+            if fail:
+                status = {"job": request["job"], "state": "error", "error": "Storage temporarily unavailable"}
+            else:
+                # A stale QoS 1 acknowledgement (or a response to another job) does not advance the worker.
+                async_fire_mqtt_message(hass, f"{BASE}/theme_install/status", json.dumps(status))
+                bytes_received.extend(base64.b64decode(request["data"]))
+                status["offset"] = len(bytes_received)
+        elif request["op"] == "finish":
+            assert bytes_received == PACKAGE
+            status |= {"state": "installed", "sha256": SHA256, "id": ITEM["id"]}
+        elif request["op"] == "cancel":
+            status |= {"state": "cancelled"}
+        elif request["op"] in ("activate", "rollback", "remove"):
+            status["state"] = {"activate": "active", "rollback": "rolled_back", "remove": "removed"}[request["op"]]
+        async_fire_mqtt_message(hass, f"{BASE}/theme_install/status", json.dumps(status))
+
+    mqtt_mock.async_publish.side_effect = publish
+    return messages
+
+
+async def test_install_resumes_same_persisted_job_and_does_not_activate(hass, mqtt_mock, device):
+    _, manager, select_id = device
+    first = firmware(hass, mqtt_mock, offset=8, fail=True)
+
+    async def download(_hass, url, _limit):
+        return CATALOG_BYTES if url == CATALOG else PACKAGE
+
+    with patch.object(themes, "download", side_effect=download):
+        await manager.action("install", "paper", ThemeCatalog(hass))
+        await manager.task
+    assert first[0]["manifest"] == ITEM["manifest"]
+    assert first[0]["signature"] == ITEM["signature"]
+    assert manager.progress["state"] == "error"
+    assert manager.pending == await manager.store.async_load()
+    assert hass.states.get(select_id).attributes["theme_pending"]
+    replay = firmware(hass, mqtt_mock, offset=8)
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert {r["job"] for r in first + replay} == {first[0]["job"]}
+    assert [r["op"] for r in replay] == ["begin", "chunk", "chunk", "finish"]
+    assert [r["offset"] for r in replay if r["op"] == "chunk"] == [8, 16]
+    assert manager.progress["state"] == "installed"
+    assert manager.pending is None
+    assert await manager.store.async_load() is None
+
+
+async def test_refuses_bad_hash_and_local_or_active_removal(hass, mqtt_mock, device):
+    _, manager, _ = device
+    messages = firmware(hass, mqtt_mock)
+
+    async def download(_hass, url, _limit):
+        return CATALOG_BYTES if url == CATALOG else b"corrupt"
+
+    with patch.object(themes, "download", side_effect=download):
+        await manager.action("install", "paper", ThemeCatalog(hass))
+        await manager.task
+    assert "does not match" in manager.progress["error"]
+    assert messages == []
+    for op, theme in (("remove", "stock"), ("remove", "local"), ("rollback", "old")):
+        with pytest.raises(HomeAssistantError):
+            await manager.action(op, theme, ThemeCatalog(hass))
+    await manager.action("activate", "local", ThemeCatalog(hass))
+    await manager.task
+    assert messages[-1]["op"] == "activate"
+    assert messages[-1]["id"] == "local"
+
+
+async def test_websocket_checks_entity_and_browses(hass, hass_ws_client, device):
+    _, _, select_id = device
+    client = await hass_ws_client(hass)
+    with patch.object(themes, "download", return_value=CATALOG_BYTES):
+        await client.send_json_auto_id({"type": "unfr0zen/themes", "entity_id": select_id, "op": "browse"})
+        response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["themes"] == [ITEM]
+    await client.send_json_auto_id({"type": "unfr0zen/themes", "entity_id": "select.nonexistent", "op": "browse"})
+    assert not (await client.receive_json())["success"]
+
+
+async def test_restart_automatically_resumes_a_persisted_install(hass, mqtt_mock, device):
+    entry, manager, _ = device
+    job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
+    await manager.store.async_save({"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()})
+    messages = firmware(hass, mqtt_mock, offset=len(PACKAGE))
+    restored = themes.ThemeManager(hass, entry, entry.runtime_data.display.async_update_listeners)
+    entry.runtime_data.themes = restored
+    await restored.start()
+    async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", json.dumps(INVENTORY))
+    await hass.async_block_till_done()
+    if restored.task:
+        await restored.task
+    assert [r["op"] for r in messages] == ["begin", "finish"]
+    assert {r["job"] for r in messages} == {job}
+    assert restored.progress["state"] == "installed"
+    assert restored.pending is None
+
+
+async def test_retry_management_uses_same_job_after_missing_ack(hass, mqtt_mock, device):
+    _, manager, _ = device
+    requests = []
+
+    async def ignore(topic, payload, *args, **kwargs):
+        if topic == f"{BASE}/set/theme_install":
+            requests.append(json.loads(payload))
+
+    mqtt_mock.async_publish.side_effect = ignore
+    with patch.object(themes, "TIMEOUT", 0.01):
+        await manager.action("activate", "local", ThemeCatalog(hass))
+        await manager.task
+    assert len(requests) == 3
+    assert manager.pending["op"] == "activate"
+    assert not manager.busy
+    assert manager.progress["state"] == "error"
+    with pytest.raises(HomeAssistantError, match="Retry the pending operation"):
+        await manager.action("cancel", "", ThemeCatalog(hass))
+    retry = firmware(hass, mqtt_mock)
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert retry == requests[:1]
+    assert manager.pending is None
+
+
+async def test_installed_ack_requires_matching_package_and_cancel_clears_job(hass, mqtt_mock, device):
+    _, manager, _ = device
+    job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
+    manager.pending = {"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()}
+
+    async def wrong_ack(topic, payload, *args, **kwargs):
+        if topic == f"{BASE}/set/theme_install":
+            request = json.loads(payload)
+            async_fire_mqtt_message(
+                hass,
+                f"{BASE}/theme_install/status",
+                json.dumps(
+                    {
+                        "job": request["job"],
+                        "state": "installed",
+                    }
+                ),
+            )
+
+    mqtt_mock.async_publish.side_effect = wrong_ack
+    await manager.action("retry", "", ThemeCatalog(hass))
+    await manager.task
+    assert manager.progress["state"] == "error"
+    assert manager.pending is not None
+    cancelled = firmware(hass, mqtt_mock)
+    await manager.action("cancel", "", ThemeCatalog(hass))
+    await manager.task
+    assert cancelled == [{"op": "cancel", "job": job}]
+    assert manager.pending is None
+    assert manager.progress["state"] == "cancelled"
+
+
+async def test_theme_only_entry_loads_without_heating_and_adds_calendar_later(hass, mqtt_mock):
+    """A present themes inventory must not be held up by a missing schedule."""
+    import asyncio
+
+    from homeassistant.config_entries import ConfigEntryState
+
+    retained = {
+        "state": {"schedules": True, "theme": "Stock", "themes": INVENTORY["themes"]},
+        "theme_install/inventory": INVENTORY,
+    }
+    entry = await asyncio.wait_for(setup(hass, retained), timeout=3)
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    assert hass.states.get(select_id).attributes["theme_inventory"] == INVENTORY
+    assert hass.states.get("calendar.nest_thermostat_heating_schedule") is None
+    assert entry.state is ConfigEntryState.LOADED
+
+    # Retained reports keep arriving while HA reloads and sets up the calendar.
+    retained["heating_times"] = week()
+    async with asyncio.timeout(3):
+        while hass.states.get("calendar.nest_thermostat_heating_schedule") is None:
+            for topic, value in retained.items():
+                async_fire_mqtt_message(hass, f"{BASE}/{topic}", json.dumps(value), retain=True)
+            await asyncio.sleep(0.01)
+    assert hass.states.get(select_id).attributes["theme_inventory"] == INVENTORY
+
+
+async def test_theme_selector_is_distinct_from_native_mqtt_discovery(hass, mqtt_mock, hass_ws_client):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    native_entry = MockConfigEntry(domain="mqtt")
+    native_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    native = registry.async_get_or_create(
+        "select",
+        "mqtt",
+        "nestlocal_02aa01ac_theme",
+        config_entry=native_entry,
+        suggested_object_id="nest_thermostat_home_screen_theme",
+    )
+    entry = await setup(
+        hass,
+        {
+            "state": {"schedules": True, "theme": "Stock", "themes": INVENTORY["themes"]},
+            "theme_install/inventory": INVENTORY,
+        },
+    )
+    managed = registry.async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    assert managed != native.entity_id
+    assert registry.async_get(managed).platform == "unfr0zen"
+    assert registry.async_get(native.entity_id).unique_id == "nestlocal_02aa01ac_theme"
+    assert hass.states.get(managed).attributes["theme_inventory"] == INVENTORY
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "unfr0zen/themes", "entity_id": native.entity_id, "op": "browse"})
+    result = await client.receive_json()
+    assert not result["success"] and result["error"]["code"] == "not_supported"
+
+
+async def test_inventory_alone_exposes_theme_selector(hass, mqtt_mock):
+    entry = await setup(hass, {"theme_install/inventory": INVENTORY})
+    select_id = er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entry.unique_id}-theme")
+    state = hass.states.get(select_id)
+    assert state.state == "Stock"
+    assert state.attributes["options"] == ["Stock", "Local", "Old"]
+    assert state.attributes["theme_inventory"] == INVENTORY
