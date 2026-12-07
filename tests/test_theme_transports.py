@@ -190,6 +190,25 @@ async def exercise_install(hass, manager, installer, select_id):
     assert hass.states.get(select_id).state == ITEM["name"]
 
 
+@pytest.mark.parametrize("state_first", [True, False])
+async def test_zigbee2mqtt_asks_for_the_inventory_whichever_report_comes_first(hass, state_first):
+    """Z2M's retained device state, carrying the inventory, and its bridge
+    device list, naming the theme cluster, arrive in either order."""
+    entry = MagicMock()
+    entry.data = {"transport": "zigbee2mqtt", "base": "zigbee2mqtt", "friendly_name": "Hallway", "ieee": IEEE}
+    entry.async_create_background_task = lambda hass, coro, name: hass.async_create_task(coro)
+    transport = MqttThemeTransport(hass, entry)
+    transport.inventory, transport.status, transport.changed = MagicMock(), MagicMock(), MagicMock()
+    transport.busy = lambda: False
+    state = MagicMock(retain=True, payload=json.dumps({"theme_install_inventory": Installer().inventory}))
+    listed = MagicMock(payload=json.dumps(devices("64516")))
+    with patch.object(MqttThemeTransport, "send", AsyncMock()) as send:
+        for report in ([transport._state, state], [transport._devices, listed])[:: 1 if state_first else -1]:
+            report[0](report[1])
+        await hass.async_block_till_done()
+    send.assert_awaited_once_with({"op": "inventory"})
+
+
 async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
     installer = Installer()
     entry, sent = await setup_z2m(

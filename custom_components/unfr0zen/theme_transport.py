@@ -111,7 +111,9 @@ class MqttThemeTransport:
             self._capability(True)
         if INVENTORY_KEY in payload:
             if isinstance(payload[INVENTORY_KEY], dict) and payload[INVENTORY_KEY].get("protocol") == 1:
-                self.supported = True
+                # As the bridge's device list does, whichever comes first: the
+                # unit is asked for its inventory once it is known to have one.
+                self._capability(True)
             self.inventory(payload[INVENTORY_KEY])
         status = payload.get(STATUS_KEY)
         if (
