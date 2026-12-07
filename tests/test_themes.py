@@ -168,7 +168,7 @@ async def test_install_resumes_same_persisted_job_and_does_not_activate(hass, mq
     assert await manager.store.async_load() is None
 
 
-async def test_refuses_bad_hash_and_local_or_active_removal(hass, mqtt_mock, device):
+async def test_refuses_bad_hash_and_stock_removal_and_removes_local(hass, mqtt_mock, device):
     _, manager, _ = device
     messages = firmware(hass, mqtt_mock)
 
@@ -180,9 +180,12 @@ async def test_refuses_bad_hash_and_local_or_active_removal(hass, mqtt_mock, dev
         await manager.task
     assert "does not match" in manager.progress["error"]
     assert messages == []
-    for op, theme in (("remove", "stock"), ("remove", "local"), ("rollback", "old")):
+    for op, theme in (("remove", "stock"), ("rollback", "local"), ("rollback", "old")):
         with pytest.raises(HomeAssistantError):
             await manager.action(op, theme, ThemeCatalog(hass))
+    await manager.action("remove", "local", ThemeCatalog(hass))
+    await manager.task
+    assert (messages[-1]["op"], messages[-1]["id"]) == ("remove", "local")
     await manager.action("activate", "local", ThemeCatalog(hass))
     await manager.task
     assert messages[-1]["op"] == "activate"

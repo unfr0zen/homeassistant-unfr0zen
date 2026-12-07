@@ -422,8 +422,12 @@ class ThemeManager:
             self._launch(self._install(item))
         else:
             theme = next((item for item in self.inventory["themes"] if item["id"] == theme_id), None)
-            if not theme or (op != "activate" and theme["source"] != "managed"):
-                raise HomeAssistantError("Theme is not installed or is not managed")
+            if not theme:
+                raise HomeAssistantError("Theme is not installed")
+            if op == "rollback" and theme["source"] != "managed":
+                raise HomeAssistantError("Only catalogue themes can be rolled back")
+            if op == "remove" and theme["source"] == "bundled":
+                raise HomeAssistantError("The stock theme cannot be removed")
             if op == "rollback" and theme.get("can_rollback") is False:
                 raise HomeAssistantError("No previous version is available")
             if op == "remove" and self.inventory["active"] == theme_id:

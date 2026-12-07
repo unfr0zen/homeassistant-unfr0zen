@@ -181,29 +181,30 @@ entity: select.nest_thermostat_home_screen_theme
 
 <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
-    <img src="docs/images/themes-card-light.png" alt="Installed themes, current selection and managed theme actions" width="400">
+    <img src="docs/images/themes-card-light.png" alt="Installed themes with the active one checked, delete and rollback buttons, and the marketplace button" width="400">
 </picture>
 
-With compatible direct MQTT firmware, **Installed** lists bundled, local and managed themes and which theme is active.
-**Browse** loads the published [theme catalogue](https://unfr0zen.github.io/themes/) from GitHub Pages. Home Assistant
+With compatible direct MQTT firmware, the card lists the installed themes with the active one checked; tap a theme
+to activate it. The storefront button opens the theme marketplace, which loads the published
+[theme catalogue](https://unfr0zen.github.io/themes/) from GitHub Pages. Home Assistant
 downloads signed packages anonymously from GitHub Container Registry (GHCR) using their content digests rather than
 mutable tags. No GitHub account or token configuration is needed. Installation runs in Home Assistant, not the browser.
 Home Assistant and the thermostat verify the Ed25519-signed manifest and check the package's size and SHA-256.
-Installation does not activate a theme automatically. Activate it separately from Installed.
+Installation does not activate a theme automatically.
 
-Managed themes can be updated from Browse, rolled back when a previous version exists, or removed when inactive.
-Bundled and local themes cannot be overwritten or removed by the manager. Previously bundled dials kept locally
-after a firmware update, including modified copies, appear in Installed with their own labels and in Browse as
-preserved local copies when their IDs match catalogue entries. They remain selectable without the catalogue;
-the manager never offers an install or update over an existing local copy. Deployment operations require
+Every theme but Stock can be deleted, including local ones; pick another theme before deleting the active one.
+Catalogue themes can be updated from the marketplace and rolled back when a previous version exists. Installs never
+overwrite Stock or a local theme. Previously bundled dials kept locally after a firmware update, including modified
+copies, keep their own labels and show as installed in the marketplace when their IDs match catalogue entries;
+the marketplace never offers an install or update over them. Deployment operations require
 a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
 persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
 the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation, rollback
 and removal also keep the same job ID when retrying an interrupted command.
 The last successfully fetched catalogue is available when the catalogue server cannot be reached.
 
-Older firmware and other transports retain the existing selector where they expose installed themes;
-the card uses that selector rather than offering deployment actions.
+With older firmware and other transports that expose installed themes, the card lists them for picking,
+without the marketplace or delete.
 
 ## Dashboard cards
 

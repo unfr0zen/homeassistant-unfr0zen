@@ -2420,41 +2420,99 @@ function themeVersion(version) {
 }
 
 const THEME_STYLES = `
-  :host { display: block; color: var(--primary-text-color); }
-  ha-card { padding: 20px; }
-  h2 { font-size: 1.3rem; margin: 0 0 16px; font-weight: 600; }
-  .tabs, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tabs { border-bottom: 1px solid var(--divider-color); margin-bottom: 14px; }
-  button { font: inherit; font-weight: 600; color: var(--primary-text-color); cursor: pointer;
-    background: var(--secondary-background-color); border: 0; border-radius: 16px; padding: 8px 12px; }
-  .tabs button[aria-selected="true"] { background: var(--secondary-background-color); color: var(--primary-text-color);
-    box-shadow: inset 0 -3px var(--primary-color); }
-  .primary { background: var(--primary-color); color: white; }
-  button:disabled { opacity: .45; cursor: default; }
-  .theme { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--divider-color); }
-  .theme:last-child { border: 0; }
-  .preview { width: 66px; height: 66px; border-radius: 50%; object-fit: contain; flex: none;
-    background: var(--secondary-background-color); display: grid; place-items: center; }
-  .details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .name { font-weight: 600; margin-bottom: 4px; }
-  .meta, .hint { color: var(--secondary-text-color); font-size: .85rem; line-height: 1.4; }
-  .actions { margin-top: 8px; }
-  .badge { color: var(--primary-color); font-weight: 600; }
-  .status { background: var(--secondary-background-color); border-radius: 12px; margin: 12px 0; padding: 12px; overflow-wrap: anywhere; }
-  .error { color: var(--error-color); }
-  progress { display: block; width: 100%; margin-top: 8px; accent-color: var(--primary-color); }
-  select { width: 100%; padding: 8px; color: var(--primary-text-color); background: var(--secondary-background-color);
-    border: 1px solid var(--divider-color); border-radius: 8px; font: inherit; }
+  :host {
+    --u0-accent: var(--primary-color, #03a9f4);
+    --u0-card: var(--ha-card-background, var(--card-background-color, #1c1c1e));
+    --u0-surface: var(--ha-dialog-surface-background, var(--mdc-theme-surface, var(--primary-background-color, #1c1c1e)));
+    --u0-text: var(--primary-text-color, #e1e1e1);
+    --u0-muted: var(--secondary-text-color, #9b9b9b);
+    --u0-control: color-mix(in srgb, var(--u0-text) 14%, transparent);
+    --u0-error: var(--error-color, #db4437);
+    display: block;
+  }
+  ha-card { padding: 12px; color: var(--u0-text); }
+  .tile { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--u0-accent); background: color-mix(in srgb, var(--u0-accent) 20%, transparent); flex: none;
+  }
+  .names { flex: 1; min-width: 0; }
+  .name, .state, .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .name { font-weight: 500; font-size: 1rem; }
+  .state { color: var(--u0-muted); font-size: 0.875rem; margin-top: 2px; }
+  .state.error, .notice.error { color: var(--u0-error); }
+  .bar { height: 4px; border-radius: 2px; background: var(--u0-control); margin-top: 6px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--u0-accent); }
+  .list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 170px; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+  .row.active { background: color-mix(in srgb, var(--u0-accent) 14%, transparent); }
+  .pick {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 8px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--u0-text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .pick ha-icon { color: var(--u0-muted); flex: none; --mdc-icon-size: 20px; }
+  .active .pick ha-icon { color: var(--u0-accent); }
+  .active .pick { cursor: default; }
+  .label { flex: 1; min-width: 0; }
+  .version { color: var(--u0-muted); font-size: 0.8rem; flex: none; }
+  .pick:not(:disabled):hover, .icon-button:not(:disabled):hover { background: var(--u0-control); }
+  .icon-button {
+    border: 0; background: transparent; color: var(--u0-text); width: 36px; height: 36px; border-radius: 50%; flex: none;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; --mdc-icon-size: 20px;
+  }
+  .icon-button.spacer { visibility: hidden; }
+  button:disabled { opacity: .4; cursor: default; }
+  .active .pick:disabled { opacity: 1; }
+  .notice { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--u0-muted); margin-top: 10px; }
+  .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .text-button {
+    border: 0; border-radius: 999px; padding: 6px 14px; background: var(--u0-control); color: var(--u0-text);
+    font: inherit; font-weight: 600; font-size: 0.875rem; cursor: pointer; flex: none;
+  }
+  .text-button.primary { background: color-mix(in srgb, var(--u0-accent) 22%, transparent); color: var(--u0-accent); }
+  dialog {
+    border: 0; padding: 0; background: var(--u0-surface); color: var(--u0-text); border-radius: 28px;
+    width: min(420px, calc(100vw - 32px)); height: min(520px, calc(100vh - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.45);
+  }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .panel-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px; }
+  .panel-title { flex: 1; font-size: 1.3rem; font-weight: 500; }
+  .search {
+    display: flex; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 0 12px; height: 40px; border-radius: 999px;
+    background: var(--u0-control); color: var(--u0-muted); --mdc-icon-size: 20px;
+  }
+  .search input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--u0-text); font: inherit; padding: 0;
+  }
+  .search input::placeholder { color: var(--u0-muted); opacity: 1; }
+  .search:focus-within { outline: 2px solid var(--u0-accent); }
+  .market { flex: 1; overflow-y: auto; padding: 0 20px 20px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .item + .item { border-top: 1px solid var(--divider-color, var(--u0-control)); }
+  .preview { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; background: var(--u0-control); }
+  .about { flex: 1; min-width: 0; }
+  .about .label { font-weight: 500; }
+  .description {
+    color: var(--u0-muted); font-size: 0.85rem; line-height: 1.35; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tag { color: var(--u0-muted); font-size: 0.85rem; flex: none; display: inline-flex; align-items: center; gap: 4px; --mdc-icon-size: 18px; }
+  .market > .notice:first-child { margin-top: 0; }
+  button:focus-visible { outline: 2px solid var(--u0-accent); outline-offset: 2px; }
 `;
 
+const THEME_BUSY = { downloading: "Downloading", receiving: "Installing", activate: "Activating", rollback: "Rolling back", remove: "Deleting" };
+const THEME_RECOVERY = { rolled_back: "previous version restored", stock: "Stock restored", error: "recovery failed" };
+
+/** The Nest's home screen themes: the installed ones as a list to pick from,
+ * and, where the firmware deploys themes, the catalogue in a dialog. */
 class Unfr0zenThemesCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._tab = "installed";
     this._catalog = null;
-    this.shadowRoot.addEventListener("click", (event) => this._click(event));
-    this.shadowRoot.addEventListener("change", (event) => this._select(event));
+    this._dismissed = null;
   }
 
   static getConfigForm() {
@@ -2476,9 +2534,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     this._config = config;
     this._state = this._hass?.states[config.entity];
     this._catalog = null;
-    this._lastAttributes = null;
-    this._lastOption = null;
-    this._tab = "installed";
+    this._last = null;
     this._render();
   }
 
@@ -2491,106 +2547,195 @@ class Unfr0zenThemesCard extends HTMLElement {
     }
   }
 
-  getCardSize() { return 4; }
+  getCardSize() { return 3; }
 
-  _button(op, id, label, disabled = false, primary = false) {
-    return `<button data-op="${op}" data-id="${escapeHtml(id)}" ${disabled ? "disabled" : ""}
-      class="${primary ? "primary" : ""}">${escapeHtml(label)}</button>`;
+  getGridOptions() { return { columns: 6, min_columns: 4 }; }
+
+  /** The attributes to show: Home Assistant drops them while the entity is
+   * unavailable, so the last report stays, with every action disabled. */
+  get _attributes() {
+    const state = this._state;
+    if (state && !unavailable(state)) this._last = { attributes: state.attributes, option: state.state };
+    return (unavailable(state) ? this._last?.attributes : state?.attributes) ?? {};
+  }
+
+  get _admin() { return this._hass?.user?.is_admin !== false; }
+
+  _view() {
+    const attr = this._attributes;
+    const inv = attr.theme_inventory;
+    const offline = unavailable(this._state);
+    const busy = !!(attr.theme_busy || this._sending);
+    const pending = !!attr.theme_pending;
+    return { attr, inv, offline, busy, pending, locked: offline || busy || pending || !this._admin };
+  }
+
+  _label(inv, id) {
+    return inv?.themes.find(theme => theme.id === id)?.label
+      ?? this._catalog?.themes?.find(theme => theme.id === id)?.name ?? id;
+  }
+
+  _iconButton(op, id, icon, label, disabled) {
+    return `<button class="icon-button" data-op="${op}" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(label)}"
+      title="${escapeHtml(label)}" ${disabled ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
+  }
+
+  _textButton(op, label, primary = false, disabled = false) {
+    return `<button class="text-button${primary ? " primary" : ""}" data-op="${op}" ${disabled ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+  }
+
+  /** The line under the title: what is happening, or nothing. */
+  _status(v) {
+    if (!this._state) return { text: t("entity_not_found", { entity: this._config.entity }), error: true };
+    if (v.offline) return { text: t("unavailable") };
+    const p = v.attr.theme_progress ?? {};
+    if (v.busy && THEME_BUSY[p.state]) {
+      const percent = p.state === "receiving" && p.size > 0 ? Math.round((100 * p.offset) / p.size) : null;
+      return { text: `${THEME_BUSY[p.state]} ${this._label(v.inv, p.id)}${percent === null ? "" : ` · ${percent}%`}`, percent };
+    }
+    if (v.busy) return { text: "Working…" };
+    if (v.pending) return { text: "Interrupted", error: true };
+    if (v.inv && !this._admin) return { text: "Administrator access is required to manage themes" };
+    return null;
+  }
+
+  _cardHtml() {
+    const v = this._view();
+    const status = this._status(v);
+    const p = v.attr.theme_progress ?? {};
+    const error = this._error ?? (!v.busy && p.state === "error" && p.error ? p.error : null);
+    const failure = v.inv?.last_failure;
+    const name = this._config.name ?? "Home screen themes";
+    return `
+      <div class="tile">
+        <span class="badge"><ha-icon icon="mdi:palette-outline"></ha-icon></span>
+        <div class="names"><div class="name">${escapeHtml(name)}</div>
+          ${status ? `<div class="state${status.error ? " error" : ""}" role="status">${escapeHtml(status.text)}</div>` : ""}
+          ${status?.percent != null ? `<div class="bar"><span style="width:${status.percent}%"></span></div>` : ""}
+        </div>
+        ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", "Theme marketplace", v.offline) : ""}
+      </div>
+      ${v.pending && !v.busy ? `<div class="notice"><span>${escapeHtml(this._label(v.inv, p.id))} didn't finish.</span>
+        ${v.attr.theme_can_cancel ? this._textButton("cancel", "Cancel", false, v.offline || !this._admin) : ""}
+        ${this._textButton("retry", "Retry", true, v.offline || !this._admin)}</div>` : ""}
+      ${error && error !== this._dismissed ? `<div class="notice error" role="alert"><span>${escapeHtml(error)}</span>
+        ${this._iconButton("dismiss", error, "mdi:close", "Dismiss", false)}</div>` : ""}
+      ${failure ? `<div class="notice error"><span>${escapeHtml(this._label(v.inv, failure.id))} failed: ${escapeHtml(failure.error)}${
+        failure.action ? ` · ${escapeHtml(THEME_RECOVERY[failure.action] ?? failure.action)}` : ""}</span></div>` : ""}
+      ${this._state ? `<div class="list" role="list">${v.inv ? this._installed(v) : this._options(v)}</div>` : ""}`;
+  }
+
+  _installed(v) {
+    const { inv, locked } = v;
+    const deletable = inv.themes.some(theme => theme.source !== "bundled");
+    return inv.themes.map(theme => {
+      const active = theme.id === inv.active;
+      const rollback = theme.source === "managed" && theme.can_rollback !== false;
+      return `<div class="row${active ? " active" : ""}" role="listitem">
+        <button class="pick" data-op="activate" data-id="${escapeHtml(theme.id)}" aria-pressed="${active}" ${locked || active ? "disabled" : ""}>
+          <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
+          <span class="label">${escapeHtml(theme.label)}</span>
+          ${theme.version ? `<span class="version">${escapeHtml(themeVersion(theme.version))}</span>` : ""}
+        </button>
+        ${rollback ? this._iconButton("rollback", theme.id, "mdi:history", `Roll back ${theme.label}`, locked) : ""}
+        ${theme.source !== "bundled"
+          ? this._iconButton("remove", theme.id, "mdi:delete-outline", active ? "Pick another theme to delete this one" : `Delete ${theme.label}`, locked || active)
+          : deletable ? '<span class="icon-button spacer"></span>' : ""}
+      </div>`;
+    }).join("");
+  }
+
+  /** Firmware without theme deployment: its themes, picked through the select. */
+  _options(v) {
+    const current = this._last?.option;
+    return (v.attr.options ?? []).map(option => {
+      const active = option === current;
+      return `<div class="row${active ? " active" : ""}" role="listitem">
+        <button class="pick" data-option="${escapeHtml(option)}" aria-pressed="${active}" ${v.offline || active ? "disabled" : ""}>
+          <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
+          <span class="label">${escapeHtml(option)}</span>
+        </button></div>`;
+    }).join("");
+  }
+
+  /** The marketplace's head, built once as it opens so typing keeps the search's focus. */
+  _marketShell() {
+    return `
+      <div class="panel-head">
+        ${this._iconButton("close", "", "mdi:close", t("close"), false)}
+        <span class="panel-title" id="themes-market-title">Theme marketplace</span>
+        ${this._iconButton("refresh", "", "mdi:refresh", "Refresh", false)}
+      </div>
+      <label class="search"><ha-icon icon="mdi:magnify"></ha-icon>
+        <input type="search" placeholder="Search themes" aria-label="Search themes" autocomplete="off"></label>
+      <div class="market"></div>`;
+  }
+
+  /** The marketplace's themes that match the search. */
+  _marketHtml() {
+    const v = this._view();
+    const catalog = this._catalog;
+    const p = v.attr.theme_progress ?? {};
+    const query = (this._query ?? "").trim().toLowerCase();
+    const matches = (catalog?.themes ?? []).filter(theme =>
+      !query || [theme.name, theme.description, theme.id].some(text => String(text ?? "").toLowerCase().includes(query)));
+    const items = matches.map(theme => {
+      const installed = v.inv?.themes.find(item => item.id === theme.id);
+      const update = installed?.source === "managed" && installed.version !== theme.version;
+      let action;
+      if (v.busy && p.id === theme.id && THEME_BUSY[p.state]) {
+        const percent = p.state === "receiving" && p.size > 0 ? ` ${Math.round((100 * p.offset) / p.size)}%` : "";
+        action = `<span class="tag">${escapeHtml(THEME_BUSY[p.state])}${percent}</span>`;
+      } else if (installed && !update) {
+        action = `<span class="tag"><ha-icon icon="mdi:check"></ha-icon>Installed</span>`;
+      } else {
+        action = `<button class="text-button primary" data-op="install" data-id="${escapeHtml(theme.id)}"
+          title="${escapeHtml(themeVersion(theme.version))}" ${v.locked ? "disabled" : ""}>${update ? "Update" : "Install"}</button>`;
+      }
+      return `<div class="item"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <div class="about"><div class="label">${escapeHtml(theme.name)}</div>
+          ${theme.description ? `<div class="description">${escapeHtml(theme.description)}</div>` : ""}</div>
+        ${action}</div>`;
+    }).join("");
+    let body = items;
+    if (this._loading && !catalog) body = '<div class="notice"><span>Loading…</span></div>';
+    else if (catalog && !catalog.themes?.length) body = '<div class="notice"><span>No themes in the marketplace yet.</span></div>';
+    else if (catalog && !items) body = `<div class="notice"><span>No themes match “${escapeHtml(this._query.trim())}”.</span></div>`;
+    return `${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+      ${catalog?.warning ? `<div class="notice"><span>${escapeHtml(catalog.warning)}</span></div>` : ""}
+      ${body}`;
   }
 
   _render() {
-    if (!this._config) return;
-    const state = this._state;
-    let attr = state?.attributes ?? {};
-    if (!unavailable(state)) {
-      this._lastAttributes = attr;
-      this._lastOption = state.state;
-    } else if (state && this._lastAttributes) {
-      // HA drops attributes for unavailable entities. Keep the last report
-      // visible, with every thermostat action disabled, until it reconnects.
-      attr = this._lastAttributes;
+    if (!this._config || !this.shadowRoot) return;
+    if (!this.shadowRoot.querySelector("ha-card")) {
+      this.shadowRoot.innerHTML = `<style>${THEME_STYLES}</style><ha-card></ha-card><dialog aria-labelledby="themes-market-title"></dialog>`;
+      this.shadowRoot.addEventListener("click", (event) => this._click(event));
+      this.shadowRoot.addEventListener("input", (event) => {
+        if (!event.target.matches?.(".search input")) return;
+        this._query = event.target.value;
+        this._render();
+      });
+      const dialog = this.shadowRoot.querySelector("dialog");
+      // A click on the dialog itself, outside its content, is on the backdrop.
+      dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
     }
-    const inv = attr.theme_inventory;
-    const pending = attr.theme_pending;
-    const busy = attr.theme_busy || this._sending;
-    const blocked = busy || pending || unavailable(state);
-    const disabled = blocked || this._hass?.user?.is_admin === false;
-    const admin = this._hass?.user?.is_admin !== false;
-    let content = "";
-    if (!state) {
-      content = `<p class="hint">${escapeHtml(t("entity_not_found", { entity: this._config.entity }))}</p>`;
-    } else if (!inv) {
-      content = unavailable(state) && !attr.options
-        ? '<p class="hint">Thermostat offline. Reconnect to manage themes.</p>'
-        : `<p class="hint">${unavailable(state) ? "Thermostat offline." : "Installed themes · Deployment requires compatible MQTT firmware."}</p>
-          <select aria-label="Installed theme" ${unavailable(state) ? "disabled" : ""}>
-            ${(attr.options ?? []).map(option => `<option value="${escapeHtml(option)}" ${this._lastOption === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
-          </select>`;
-    } else {
-      const p = attr.theme_progress ?? {};
-      const failure = inv.last_failure;
-      const recovery = { rolled_back: "Previous version restored", stock: "Stock theme restored", error: "Recovery failed; check the thermostat" };
-      const status = { receiving: "Installing", downloading: "Downloading", installed: "Installed — ready to activate",
-        active: "Activated", removed: "Removed", rolled_back: "Rolled back", cancelled: "Cancelled",
-        activate: "Activating", rollback: "Rolling back", remove: "Removing", error: "Operation failed" }[p.state];
-      const percent = p.size > 0 ? Math.round(100 * p.offset / p.size) : null;
-      content = `<div class="tabs" role="tablist"><button role="tab" aria-selected="${this._tab === "installed"}" data-tab="installed">Installed</button>
-        <button role="tab" aria-selected="${this._tab === "browse"}" data-tab="browse">Browse</button></div>
-        ${!admin ? '<p class="hint">Administrator access is required for theme deployment.</p>' : ""}
-        ${unavailable(state) ? '<p class="hint">Thermostat offline. Reconnect to manage themes.</p>' : ""}
-        ${failure ? `<div class="status" role="status"><strong>Theme recovery</strong>
-          <div>${escapeHtml(failure.id)} · ${escapeHtml(failure.error)}</div>
-          ${failure.action ? `<div class="hint">${escapeHtml(recovery[failure.action] ?? failure.action)}</div>` : ""}
-        </div>` : ""}
-        ${status || pending ? `<div class="status" role="status"><strong>${escapeHtml(status ?? "Pending operation")}</strong>
-          ${p.id ? ` · ${escapeHtml(p.id)}` : ""}
-          ${p.error ? `<div class="error">${escapeHtml(p.error)}</div>` : ""}
-          ${p.state === "receiving" && percent !== null ? `<progress value="${percent}" max="100"></progress><span class="meta">${percent}% transferred</span>` : ""}
-          ${pending && !busy ? `<div class="actions">${this._button("retry", "", "Retry", !admin || unavailable(state), true)}
-            ${attr.theme_can_cancel ? this._button("cancel", "", "Cancel installation", !admin || unavailable(state)) : ""}</div>` : ""}
-        </div>` : ""}
-        ${this._tab === "installed" ? this._installed(inv, disabled) : this._browse(inv, disabled, admin)}`;
+    // Only a change is written, so the lists keep their scroll and previews.
+    const card = this.shadowRoot.querySelector("ha-card");
+    const html = this._cardHtml();
+    if (html !== this._cardShown) {
+      const scroll = card.querySelector(".list")?.scrollTop ?? 0;
+      card.innerHTML = html;
+      this._cardShown = html;
+      const list = card.querySelector(".list");
+      if (list) list.scrollTop = scroll;
     }
-    this.shadowRoot.innerHTML = `<style>${THEME_STYLES}</style><ha-card><h2>${escapeHtml(this._config.name ?? "Home screen themes")}</h2>
-      ${this._error ? `<div class="status error" role="alert">${escapeHtml(this._error)}</div>` : ""}${content}</ha-card>`;
-  }
-
-  _installed(inv, disabled) {
-    return inv.themes.map(theme => {
-      const active = theme.id === inv.active;
-      const managed = theme.source === "managed";
-      return `<div class="theme"><div class="preview"><ha-icon icon="mdi:clock-outline"></ha-icon></div>
-        <div class="details"><div class="name">${escapeHtml(theme.label)} ${active ? '<span class="badge">· Active</span>' : ""}</div>
-          <div class="meta">${escapeHtml(theme.source)}${theme.version ? ` · v${escapeHtml(themeVersion(theme.version))}` : ""}</div>
-          <div class="actions">
-            ${active ? "" : this._button("activate", theme.id, "Activate", disabled, true)}
-            ${managed && theme.can_rollback !== false ? this._button("rollback", theme.id, "Rollback", disabled) : ""}
-            ${managed && !active ? this._button("remove", theme.id, "Remove", disabled) : ""}
-          </div>
-        </div></div>`;
-    }).join("") || '<p class="hint">No themes reported.</p>';
-  }
-
-  _browse(inv, disabled, admin) {
-    if (!admin) return "";
-    if (this._loading) return '<p class="hint">Loading catalogue…</p>';
-    const catalog = this._catalog;
-    return `${this._button("refresh", "", "Refresh catalogue", false)}
-      ${catalog?.warning ? `<p class="hint">${escapeHtml(catalog.warning)}</p>` : ""}
-      ${(catalog?.themes ?? []).map(theme => {
-        const installed = inv.themes.find(item => item.id === theme.id);
-        const protectedCopy = installed && installed.source !== "managed";
-        const update = installed?.source === "managed" && installed.version !== theme.version;
-        const label = installed ? (update ? "Update" : "Installed") : "Install";
-        return `<div class="theme"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-          <div class="details"><div class="name">${escapeHtml(theme.name)}</div>
-            <div class="meta">v${escapeHtml(themeVersion(theme.version))} · ${escapeHtml(theme.author)} · ${escapeHtml(theme.license)}</div>
-            <div class="hint">${escapeHtml(theme.description)}</div>
-            ${protectedCopy
-              ? `<div class="hint">${installed.source === "local" ? "Local copy preserved" : "Bundled copy preserved"} · ${escapeHtml(installed.label)}</div>`
-              : `<div class="actions">${this._button("install", theme.id, label, disabled || !!installed && !update, true)}</div>`}
-          </div></div>`;
-      }).join("") || '<p class="hint">No catalogue themes available.</p>'}`;
+    const dialog = this.shadowRoot.querySelector("dialog");
+    const market = dialog.open && dialog.querySelector(".market");
+    if (market) {
+      const items = this._marketHtml();
+      if (items !== this._marketShown) market.innerHTML = this._marketShown = items;
+    }
   }
 
   async _request(op, id = "") {
@@ -2599,38 +2744,59 @@ class Unfr0zenThemesCard extends HTMLElement {
 
   async _load(refresh = false) {
     this._loading = true;
-    this._error = null;
+    this._marketError = null;
     this._render();
     try { this._catalog = await this._request(refresh ? "refresh" : "browse"); }
-    catch (err) { this._error = err?.message ?? String(err); }
+    catch (err) { this._marketError = err?.message ?? String(err); }
     finally { this._loading = false; this._render(); }
+  }
+
+  _openMarket() {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._query = "";
+    this._marketShown = null;
+    dialog.innerHTML = this._marketShell();
+    if (!dialog.open) dialog.showModal();
+    this._render();
+    if (!this._catalog && !this._loading) this._load();
+  }
+
+  _confirm(op, id) {
+    const label = this._label(this._view().inv, id);
+    const question = { remove: `Delete ${label} from the thermostat?`, rollback: `Roll ${label} back to its previous version?`,
+      cancel: "Cancel the interrupted installation?" }[op];
+    return !question || window.confirm(question);
   }
 
   async _click(event) {
     const button = event.target.closest?.("button");
     if (!button || button.disabled) return;
-    const { tab, op, id } = button.dataset;
-    if (tab) {
-      this._tab = tab;
-      this._render();
-      if (tab === "browse" && !this._catalog && !this._loading && this._hass?.user?.is_admin !== false) await this._load();
-      return;
+    const { op, id, option } = button.dataset;
+    if (option !== undefined) return this._select(option);
+    switch (op) {
+      case "market": return this._openMarket();
+      case "close": return this.shadowRoot.querySelector("dialog")?.close();
+      case "refresh": return this._loading ? undefined : this._load(true);
+      case "dismiss": this._dismissed = id; this._error = null; return this._render();
+      case undefined: return;
     }
-    if (op === "refresh") return this._load(true);
-    if (!op || this._sending) return;
-    if (["remove", "rollback", "cancel"].includes(op) && !window.confirm(`${button.textContent.trim()}?`)) return;
+    if (this._sending || !this._confirm(op, id)) return;
     this._sending = true;
     this._error = null;
+    this._marketError = null;
     this._render();
-    try { await this._request(op, id); }
-    catch (err) { this._error = err?.message ?? String(err); }
+    try { await this._request(op, id ?? ""); }
+    catch (err) {
+      const message = err?.message ?? String(err);
+      if (op === "install") this._marketError = message;
+      else this._error = message;
+    }
     finally { this._sending = false; this._render(); }
   }
 
-  async _select(event) {
-    if (event.target.tagName !== "SELECT") return;
+  async _select(option) {
     try {
-      await this._hass.callService("select", "select_option", { option: event.target.value }, { entity_id: this._config.entity });
+      await this._hass.callService("select", "select_option", { option }, { entity_id: this._config.entity });
     } catch (err) {
       this._error = err?.message ?? String(err);
       this._render();

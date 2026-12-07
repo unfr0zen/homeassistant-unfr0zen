@@ -278,8 +278,8 @@ def generate(browser: Browser, playwright, compose, url, output):
             capture_lock(page, api, compose, theme, output)
             host = page.locator("unfr0zen-themes-card")
             host.evaluate("el => el.style.width = '400px'")
-            expect(host.locator(".theme")).to_have_count(3)
-            expect(host.get_by_role("tab", name="Installed")).to_have_attribute("aria-selected", "true")
+            expect(host.locator(".row")).to_have_count(3)
+            expect(host.locator(".row.active .label")).to_have_text("Stock")
             screenshot(host.locator("ha-card"), output / f"themes-card-{theme}.png")
     api.dispose()
 
