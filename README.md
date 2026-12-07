@@ -345,7 +345,7 @@ data:
 
 The integration and its cards are in English, Čeština, Dansk, Deutsch, Español, Français, Italiano, Nederlands, Norsk
 bokmål, Polski, Português (Brasil), Svenska and 简体中文, in the language you use Home Assistant in; anything a
-translation lacks is in English. The theme deployment card is currently in English.
+translation lacks is in English.
 
 To add one, copy each `en.json` under a new language code, translate its values (keep the keys and the `{placeholders}`),
 and add the code to `LANGUAGES` at the top of the cards' script:

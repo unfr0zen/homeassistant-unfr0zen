@@ -9,7 +9,11 @@ globalThis.HTMLElement = class {};
 globalThis.window = { confirm: question => (confirmed.push(question), true) };
 globalThis.document = { documentElement: { lang: "en" } };
 globalThis.customElements = { get: name => elements.get(name), define: (name, element) => elements.set(name, element) };
-globalThis.fetch = async () => ({ ok: true, json: async () => words });
+globalThis.fetch = async (url) => {
+  const lang = String(url).match(/locales\/([\w-]+)\.json/)?.[1] ?? "en";
+  const locale = new URL(`../custom_components/unfr0zen/frontend/locales/${lang}.json`, import.meta.url);
+  return { ok: true, json: async () => JSON.parse(await readFile(locale)) };
+};
 await import("../custom_components/unfr0zen/frontend/unfr0zen-cards.js");
 const Card = elements.get("unfr0zen-themes-card");
 const themes = [
@@ -67,7 +71,7 @@ test("the marketplace opens as a dialog, loads the catalogue via HA, and updates
   assert.equal(shown.length, 1);
   assert.match(dialog.innerHTML, /Theme marketplace[^]*type="search"/);
   assert.equal(calls[0].op, "browse");
-  assert.match(list.innerHTML, /data-op="install" data-id="paper"[^]*Update/);
+  assert.match(list.innerHTML, /data-op="install" data-id="paper"[^>]*>Update</);
   assert.ok(list.innerHTML.includes(`src="${PREVIEW}"`));
   await press({ op: "install", id: "paper" });
   assert.deepEqual(calls[1], { type: "unfr0zen/themes", entity_id: "select.nest_theme", op: "install", theme_id: "paper" });
@@ -123,7 +127,7 @@ test("a local copy keeps its label, shows as installed and is never replaced fro
   const { c, html, market } = card({ theme_inventory: migrated });
   assert.match(html(), /My edited Paper dial/);
   c._catalog = { themes: [offered] };
-  assert.match(market(), /Installed/);
+  assert.match(market(), /<span class="tag"><ha-icon icon="mdi:check"><\/ha-icon>Installed/);
   assert.doesNotMatch(market(), /data-op="install"/);
   c._state = { state: "unavailable", attributes: {} };
   assert.match(html(), /My edited Paper dial/);
@@ -167,10 +171,10 @@ test("an update is a different package, whatever the version says", () => {
   const legacy = "1.0.0+" + "a".repeat(32);
   const { c, market } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], version: legacy }] } });
   c._catalog = { themes: [{ ...offered, version: "0.1.0", url: BLOB + "a".repeat(64) }] };
-  assert.match(market(), /Installed/);
+  assert.match(market(), /<span class="tag"><ha-icon icon="mdi:check"><\/ha-icon>Installed/);
   assert.doesNotMatch(market(), /data-op="install"/);
   c._catalog = { themes: [{ ...offered, version: "0.1.1", url: BLOB + "c".repeat(64) }] };
-  assert.match(market(), /data-op="install"[^]*Update/);
+  assert.match(market(), /data-op="install" data-id="paper"[^>]*>Update</);
 });
 
 test("a theme's details show its previews, version, people and license, with safe links only", () => {
@@ -187,7 +191,7 @@ test("a theme's details show its previews, version, people and license, with saf
   assert.doesNotMatch(html, /javascript:/);
   assert.match(html, /Grace<br>&#60;Linus&#62;/);
   assert.match(html, /<dt>License<\/dt><dd>MIT<\/dd>/);
-  assert.match(html, /data-op="install" data-id="paper"[^]*Update/);
+  assert.match(html, /data-op="install" data-id="paper"[^>]*>Update</);
 });
 
 test("details open from the marketplace and from installed catalogue themes only", () => {
@@ -240,4 +244,26 @@ test("a failed transfer shows in the marketplace and the theme's details", () =>
   assert.match(market(), /Paper: No response/);
   c._details = "paper";
   assert.match(c._detailsHtml(), /Paper: No response/);
+});
+
+test("the card speaks the user's language", async () => {
+  const { c, html, market } = card({ theme_inventory: inventory, theme_busy: true,
+    theme_progress: { state: "receiving", id: "paper", offset: 50, size: 200 } });
+  const speak = async (language) => {
+    c.hass = { ...c._hass, states: { "select.nest_theme": c._state }, locale: { language } };
+    await new Promise(resolve => setTimeout(resolve, 10));
+  };
+  try {
+    await speak("de");
+    assert.match(html(), /Startbildschirm-Designs/);
+    assert.match(html(), /Paper wird installiert · 25%/);
+    assert.match(html(), /title="Local löschen"/);
+    c._catalog = { themes: [offered] };
+    assert.match(market(), /<span class="tag">Installieren 25%<\/span>/);
+    await speak("zh-Hans");
+    assert.match(html(), /正在安装 Paper/);
+  } finally {
+    await speak("en");
+  }
+  assert.match(html(), /Installing Paper/);
 });
