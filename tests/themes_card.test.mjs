@@ -73,3 +73,26 @@ test("legacy selector remains accessible without deployment support", async () =
   await c._select({ target: { tagName: "SELECT", value: "Paper" } });
   assert.deepEqual(calls[0], ["select", "select_option", { option: "Paper" }, { entity_id: "select.nest_theme" }]);
 });
+
+test("a migrated, locally edited dial keeps its label and is not replaced by its catalogue match", () => {
+  const migrated = { ...inventory, active: "paper",
+    themes: [
+      themes[0],
+      { id: "paper", label: "My edited Paper dial", source: "local" },
+    ],
+  };
+  const { c } = card({ theme_inventory: migrated });
+  assert.match(c.shadowRoot.innerHTML, /My edited Paper dial.*Active/);
+  c._catalog = { themes: [
+    { id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: "https://example.com/preview.png" },
+  ] };
+  c._tab = "browse";
+  c._render();
+  assert.match(c.shadowRoot.innerHTML, /Local copy preserved · My edited Paper dial/);
+  assert.doesNotMatch(c.shadowRoot.innerHTML, /data-op="install" data-id="paper"/);
+  c._tab = "installed";
+  c._state = { state: "unavailable", attributes: {} };
+  c._render();
+  assert.match(c.shadowRoot.innerHTML, /My edited Paper dial.*Active/);
+  assert.match(c.shadowRoot.innerHTML, /data-op="activate" data-id="stock"\s+disabled/);
+});

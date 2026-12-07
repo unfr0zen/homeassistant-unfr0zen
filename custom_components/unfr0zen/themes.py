@@ -242,7 +242,7 @@ class ThemeManager:
             "begin": ("receiving", "installed"),
             "chunk": ("receiving", "installed"),
             "finish": ("installed",),
-            "cancel": ("cancelled",),
+            "cancel": ("cancelled", "installed"),
             "activate": ("active",),
             "rollback": ("rolled_back",),
             "remove": ("removed",),
@@ -374,12 +374,15 @@ class ThemeManager:
                 status = await self._request("chunk", offset=offset, data=base64.b64encode(chunk).decode())
                 if status.get("state") == "receiving" and status.get("offset", -1) <= offset:
                     raise HomeAssistantError("Thermostat did not advance transfer. Retry to resume.")
+        await self._confirm_install(status, signed)
+
+    async def _confirm_install(self, status: dict, signed: dict) -> None:
         if status.get("state") != "installed":
             raise HomeAssistantError("Thermostat did not confirm the installation")
-        if status.get("sha256") != signed["sha256"] or status.get("id") != item["id"]:
+        if status.get("sha256") != signed["sha256"] or status.get("id") != signed["id"]:
             raise HomeAssistantError("Thermostat confirmed a different package")
         await self._clear()
-        self._progress(state="installed", id=item["id"], offset=len(package), size=len(package))
+        self._progress(state="installed", id=signed["id"], offset=signed["size"], size=signed["size"])
 
     async def _clear(self) -> None:
         await self.store.async_save(None)
@@ -388,6 +391,11 @@ class ThemeManager:
     async def _cancel(self) -> None:
         self.job = self.pending["job"]
         status = await self._request("cancel")
+        if status.get("state") == "installed":
+            # The final installation acknowledgement may have been lost; cancel
+            # cannot undo a committed package.
+            await self._confirm_install(status, manifest_for(self.pending["item"]))
+            return
         if status.get("state") != "cancelled":
             raise HomeAssistantError("Thermostat did not confirm cancellation")
         await self._clear()

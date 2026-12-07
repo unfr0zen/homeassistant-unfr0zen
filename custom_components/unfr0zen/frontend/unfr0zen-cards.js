@@ -2469,7 +2469,10 @@ class Unfr0zenThemesCard extends HTMLElement {
   setConfig(config) {
     if (!config?.entity) throw new Error("Choose a theme selector");
     this._config = config;
+    this._state = this._hass?.states[config.entity];
     this._catalog = null;
+    this._lastAttributes = null;
+    this._lastOption = null;
     this._tab = "installed";
     this._render();
   }
@@ -2493,7 +2496,15 @@ class Unfr0zenThemesCard extends HTMLElement {
   _render() {
     if (!this._config) return;
     const state = this._state;
-    const attr = state?.attributes ?? {};
+    let attr = state?.attributes ?? {};
+    if (!unavailable(state)) {
+      this._lastAttributes = attr;
+      this._lastOption = state.state;
+    } else if (state && this._lastAttributes) {
+      // HA drops attributes for unavailable entities. Keep the last report
+      // visible, with every thermostat action disabled, until it reconnects.
+      attr = this._lastAttributes;
+    }
     const inv = attr.theme_inventory;
     const pending = attr.theme_pending;
     const busy = attr.theme_busy || this._sending;
@@ -2504,10 +2515,12 @@ class Unfr0zenThemesCard extends HTMLElement {
     if (!state) {
       content = `<p class="hint">${escapeHtml(t("entity_not_found", { entity: this._config.entity }))}</p>`;
     } else if (!inv) {
-      content = `<p class="hint">Installed themes · Deployment requires compatible MQTT firmware.</p>
-        <select aria-label="Installed theme" ${unavailable(state) ? "disabled" : ""}>
-          ${(attr.options ?? []).map(option => `<option value="${escapeHtml(option)}" ${state.state === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
-        </select>`;
+      content = unavailable(state) && !attr.options
+        ? '<p class="hint">Thermostat offline. Reconnect to manage themes.</p>'
+        : `<p class="hint">${unavailable(state) ? "Thermostat offline." : "Installed themes · Deployment requires compatible MQTT firmware."}</p>
+          <select aria-label="Installed theme" ${unavailable(state) ? "disabled" : ""}>
+            ${(attr.options ?? []).map(option => `<option value="${escapeHtml(option)}" ${this._lastOption === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
+          </select>`;
     } else {
       const p = attr.theme_progress ?? {};
       const failure = inv.last_failure;
@@ -2561,13 +2574,16 @@ class Unfr0zenThemesCard extends HTMLElement {
       ${catalog?.warning ? `<p class="hint">${escapeHtml(catalog.warning)}</p>` : ""}
       ${(catalog?.themes ?? []).map(theme => {
         const installed = inv.themes.find(item => item.id === theme.id);
+        const protectedCopy = installed && installed.source !== "managed";
         const update = installed?.source === "managed" && installed.version !== theme.version;
         const label = installed ? (update ? "Update" : "Installed") : "Install";
         return `<div class="theme"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
           <div class="details"><div class="name">${escapeHtml(theme.name)}</div>
             <div class="meta">v${escapeHtml(theme.version)} · ${escapeHtml(theme.author)} · ${escapeHtml(theme.license)}</div>
             <div class="hint">${escapeHtml(theme.description)}</div>
-            <div class="actions">${this._button("install", theme.id, label, disabled || !!installed && !update, true)}</div>
+            ${protectedCopy
+              ? `<div class="hint">${installed.source === "local" ? "Local copy preserved" : "Bundled copy preserved"} · ${escapeHtml(installed.label)}</div>`
+              : `<div class="actions">${this._button("install", theme.id, label, disabled || !!installed && !update, true)}</div>`}
           </div></div>`;
       }).join("") || '<p class="hint">No catalogue themes available.</p>'}`;
   }

@@ -190,7 +190,10 @@ Home Assistant and the thermostat verify the Ed25519-signed manifest and check t
 Installation does not activate a theme automatically. Activate it separately from Installed.
 
 Managed themes can be updated from Browse, rolled back when a previous version exists, or removed when inactive.
-Bundled and local themes cannot be overwritten or removed by the manager. Deployment operations require
+Bundled and local themes cannot be overwritten or removed by the manager. Previously bundled dials kept locally
+after a firmware update, including modified copies, appear in Installed with their own labels and in Browse as
+preserved local copies when their IDs match catalogue entries. They remain selectable without the catalogue;
+the manager never offers an install or update over an existing local copy. Deployment operations require
 a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
 persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
 the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation, rollback

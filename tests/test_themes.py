@@ -334,3 +334,60 @@ async def test_inventory_alone_exposes_theme_selector(hass, mqtt_mock):
     assert state.state == "Stock"
     assert state.attributes["options"] == ["Stock", "Local", "Old"]
     assert state.attributes["theme_inventory"] == INVENTORY
+
+
+@pytest.mark.parametrize("source", ["local", "bundled"])
+async def test_catalogue_cannot_overwrite_a_preserved_theme(hass, mqtt_mock, device, source):
+    """A previously bundled dial may retain its ID and an edited label after firmware update."""
+    _, manager, select_id = device
+    migrated = {
+        **INVENTORY,
+        "active": ITEM["id"],
+        "themes": INVENTORY["themes"] + [{"id": ITEM["id"], "label": "My edited Paper dial", "source": source}],
+    }
+    async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", json.dumps(migrated))
+    await hass.async_block_till_done()
+    state = hass.states.get(select_id)
+    assert state.state == "My edited Paper dial"
+    assert "My edited Paper dial" in state.attributes["options"]
+    messages = firmware(hass, mqtt_mock)
+    with patch.object(themes, "download", return_value=CATALOG_BYTES) as download_mock:
+        with pytest.raises(HomeAssistantError, match="local or bundled"):
+            await manager.action("install", ITEM["id"], ThemeCatalog(hass))
+        download_mock.assert_awaited_once_with(hass, CATALOG, themes.MAX_CATALOG)
+    assert messages == []
+    assert manager.pending is None
+    with patch.object(themes, "download", side_effect=TimeoutError):
+        assert "cached" in (await ThemeCatalog(hass).get())["warning"]
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": select_id, "option": "My edited Paper dial"}, blocking=True
+        )
+    assert mqtt_mock.async_publish.call_args.args[:2] == (f"{BASE}/set/theme", "My edited Paper dial")
+    assert hass.states.get(select_id).state == "My edited Paper dial"
+    async_fire_mqtt_message(hass, f"{BASE}/availability", "offline")
+    await hass.async_block_till_done()
+    assert hass.states.get(select_id).state == "unavailable"
+    assert manager.inventory == migrated
+
+
+@pytest.mark.parametrize("matching", [True, False])
+async def test_cancel_already_committed_job_requires_matching_package(hass, mqtt_mock, device, matching):
+    _, manager, _ = device
+    job = "d96fb742-ac5f-4bc0-b7bd-0c0c89cfec5b"
+    manager.pending = {"job": job, "item": ITEM, "package": base64.b64encode(PACKAGE).decode()}
+
+    async def installed(topic, payload, *args, **kwargs):
+        if topic == f"{BASE}/set/theme_install":
+            assert json.loads(payload) == {"op": "cancel", "job": job}
+            reply = {"job": job, "state": "installed", "id": ITEM["id"], "sha256": SHA256 if matching else "0" * 64}
+            async_fire_mqtt_message(hass, f"{BASE}/theme_install/status", json.dumps(reply))
+
+    mqtt_mock.async_publish.side_effect = installed
+    await manager.action("cancel", "", ThemeCatalog(hass))
+    await manager.task
+    if matching:
+        assert manager.progress["state"] == "installed"
+        assert manager.pending is None
+    else:
+        assert manager.progress["state"] == "error"
+        assert manager.pending is not None
