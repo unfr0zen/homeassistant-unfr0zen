@@ -61,11 +61,11 @@ def thermostat_title(data: Mapping[str, Any], device: dr.DeviceEntry | None) -> 
 
 
 def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
-    """Register a connection's unfr0zen device, in its subentry, and follow its
-    transport's metadata. `entry` is the connection's Link."""
+    """Register the unit's unfr0zen device, which every connection's entities
+    are on, and follow the transport of `entry`, the connection's Link."""
     registry = dr.async_get(hass)
     owner = entry.config_entry.entry_id
-    identifier = (DOMAIN, entry.entry_id)
+    identifier = (DOMAIN, entry.unit_key)
     existing = registry.async_get_device_by_identifier(identifier, owner)
 
     def sync(source: dr.DeviceEntry | None, existing: dr.DeviceEntry | None) -> dr.DeviceEntry:
@@ -77,7 +77,6 @@ def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
             serial = link(entry)[CONF_BASE].rsplit("/", 1)[-1]
         return registry.async_get_or_create(
             config_entry_id=owner,
-            config_subentry_id=entry.subentry_id,
             identifiers={identifier},
             name=name,
             serial_number=serial,
@@ -97,7 +96,7 @@ def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
     def place_calendars(source: dr.DeviceEntry | None) -> None:
         entities = er.async_get(hass)
         for entity in er.async_entries_for_config_entry(entities, owner):
-            if entity.config_subentry_id != entry.subentry_id:
+            if not entity.unique_id.startswith(entry.unique_id):
                 continue
             if entity.domain == "calendar" and entity.device_id in (None, device.id):
                 target = source.id if source else None
@@ -153,7 +152,7 @@ def update_entry_title(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     if not found:
         return
     registry = dr.async_get(hass)
-    device = registry.async_get_device_by_identifier((DOMAIN, found[0].entry_id), config_entry.entry_id)
+    device = registry.async_get_device_by_identifier((DOMAIN, found[0].unit_key), config_entry.entry_id)
     protocols = ", ".join(dict.fromkeys(CONNECTION[item.data[CONF_TRANSPORT]] for item in found))
     title = f"{thermostat_name(found[0].data, device)} · {protocols}"
     if title != config_entry.title:

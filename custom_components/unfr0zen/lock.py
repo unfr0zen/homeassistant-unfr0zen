@@ -13,7 +13,7 @@ import voluptuous as vol
 
 from . import ScheduleConfigEntry
 from .device import thermostat_device
-from .link import entity_prefix, link, per_link
+from .link import ProtocolNamed, entity_prefix, link, per_link, protocol
 from .templock import TemperatureLock
 
 
@@ -45,13 +45,15 @@ async def _setup_connection(
     discover()
 
 
-class TemperatureLockEntity(CoordinatorEntity[TemperatureLock], LockEntity):
+class TemperatureLockEntity(ProtocolNamed, CoordinatorEntity[TemperatureLock], LockEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "temperature_lock"
 
     def __init__(self, entry: ScheduleConfigEntry) -> None:
         super().__init__(entry.runtime_data.temperature_lock)
         self._attr_unique_id = f"{entity_prefix(entry)}-temperature_lock"
+        self._attr_translation_placeholders = {"protocol": protocol(entry)}
+        self.protocol_link = entry
         self.device_entry = entry.runtime_data.device
 
     @property

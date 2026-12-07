@@ -1,33 +1,32 @@
 """One connection of an entry: an entry holds every way Home Assistant reaches its
-unit, each a subentry with its own device and entities, and runs them all.
+unit, and runs them all, their entities on the unit's one device.
 
 A Link stands in for the entry a connection was before entries held several:
-its `data` is the connection, its `entry_id` keys its device and saved theme
-job, its `unique_id` prefixes its entities' unique ids, and its `runtime_data`
-is what setup made for it. Anything else is the entry's.
+its `data` is the connection, its `entry_id` keys its saved theme job, its
+`unique_id` prefixes its entities' unique ids, and its `runtime_data` is what
+setup made for it. Anything else is the entry's.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from functools import partial
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL
 
-SUBENTRY_TYPE = "connection"
-# The entry a migrated connection was, which keys its device and theme job,
-# and that entry's unique id, which prefixes its entities' unique ids.
+CONF_CONNECTIONS = "connections"
+# The entry a migrated connection was, which keys its saved theme job, and
+# that entry's unique id, which prefixes its entities' unique ids.
 CONF_KEY = "device_key"
 CONF_PREFIX = "entity_prefix"
 
 
 def connection_key(connection: Mapping[str, Any]) -> str:
-    """What tells one connection from another, and the prefix of its entities'
-    unique ids: as entries for one connection were keyed."""
+    """What tells one connection from another, and the prefix of a new
+    connection's entities' unique ids: as entries for one connection were keyed."""
     transport = connection[CONF_TRANSPORT]
     if transport == NESTLOCAL:
         return f"{NESTLOCAL}:{connection[CONF_BASE]}"
@@ -36,16 +35,30 @@ def connection_key(connection: Mapping[str, Any]) -> str:
     return f"{transport}:{connection[CONF_IEEE]}"
 
 
-class Link:
-    """One connection of `config_entry`, as `subentry` holds it."""
+def stored(entry: ConfigEntry) -> list[Mapping[str, Any]]:
+    """The entry's connections as stored: the first's device is the unit's."""
+    if CONF_CONNECTIONS in entry.data:
+        return list(entry.data[CONF_CONNECTIONS])
+    # An entry for one connection, before it is migrated.
+    return [entry.data]
 
-    def __init__(self, config_entry: ConfigEntry, subentry: ConfigSubentry) -> None:
+
+class Link:
+    """One connection of `config_entry`."""
+
+    def __init__(self, config_entry: ConfigEntry, connection: Mapping[str, Any], unit_key: str) -> None:
         self.config_entry = config_entry
-        self.subentry_id = subentry.subentry_id
-        self.data: Mapping[str, Any] = subentry.data
-        self.entry_id: str = subentry.data.get(CONF_KEY) or subentry.subentry_id
-        self.unique_id: str = subentry.data.get(CONF_PREFIX) or connection_key(subentry.data)
+        self.data = connection
+        self.entry_id: str = connection.get(CONF_KEY) or connection_key(connection)
+        self.unique_id: str = connection.get(CONF_PREFIX) or connection_key(connection)
+        # The unit's device, which every connection's entities are on.
+        self.unit_key = unit_key
         self.runtime_data: Any = None
+
+    @property
+    def primary(self) -> bool:
+        """Whether this connection's unfr0zen device is the unit's."""
+        return self.entry_id == self.unit_key
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.config_entry, name)
@@ -54,12 +67,18 @@ class Link:
         return f"<Link {self.unique_id} of {self.config_entry.entry_id}>"
 
 
+def make_links(entry: ConfigEntry) -> list[Link]:
+    found = stored(entry)
+    unit_key = (found[0].get(CONF_KEY) or connection_key(found[0])) if found else ""
+    return [Link(entry, connection, unit_key) for connection in found]
+
+
 def links(entry: ConfigEntry) -> list[Link]:
     """The entry's connections, as setup made them or new."""
     made = getattr(entry, "runtime_data", None)
-    if isinstance(made, dict):
-        return list(made.values())
-    return [Link(entry, sub) for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_TYPE]
+    if isinstance(made, list):
+        return made
+    return make_links(entry)
 
 
 def loaded_links(hass: HomeAssistant) -> list[Link]:
@@ -80,11 +99,33 @@ def entity_prefix(entry: Any) -> str:
 def per_link(
     setup: Callable[[HomeAssistant, Any, Callable[..., None]], Awaitable[None]],
 ) -> Callable[[HomeAssistant, ConfigEntry, Callable[..., None]], Awaitable[None]]:
-    """A platform's setup run for each connection of the entry, its entities
-    added to the connection's subentry."""
+    """A platform's setup run for each connection of the entry."""
 
     async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: Callable[..., None]) -> None:
         for item in links(entry):
-            await setup(hass, item, partial(add, config_subentry_id=item.subentry_id))
+            await setup(hass, item, add)
 
     return async_setup_entry
+
+
+def protocol(entry: Any) -> str:
+    """A connection's protocol, as its entities' names end in it."""
+    from .device import CONNECTION
+
+    return CONNECTION[entry.data[CONF_TRANSPORT]]
+
+
+class ProtocolNamed:
+    """An entity whose name ends in its connection's protocol. New entity ids
+    leave it out for the unit's first connection, as they were before units had
+    several; the others' keep it, so each id says which connection it is."""
+
+    protocol_link: Any = None
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        name = super().suggested_object_id  # type: ignore[misc]
+        item = self.protocol_link
+        if name and item is not None and getattr(item, "primary", True):
+            name = name.removesuffix(f" ({protocol(item)})")
+        return name

@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Timeplan for oppvarming"
+        "name": "Timeplan for oppvarming ({protocol})"
       },
       "hot_water": {
-        "name": "Timeplan for varmtvann"
+        "name": "Timeplan for varmtvann ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Vekk skjermen"
+        "name": "Vekk skjermen ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Tema for startskjermen"
+        "name": "Tema for startskjermen ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Skjerm alltid på"
+        "name": "Skjerm alltid på ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatisk lysstyrke"
+        "name": "Automatisk lysstyrke ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Skjermlysstyrke"
+        "name": "Skjermlysstyrke ({protocol})"
       },
       "screen_timeout": {
-        "name": "Tid før skjermen slås av"
+        "name": "Tid før skjermen slås av ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperaturlås"
+        "name": "Temperaturlås ({protocol})"
       }
     }
   },

@@ -69,7 +69,7 @@ async def test_the_heating_calendar_gives_its_week_and_limits(hass, unit):
         "max_temp": 35.0,
         "temp_step": 0.5,
         "max_per_day": 10,
-        "friendly_name": "Nest Thermostat Heating schedule",
+        "friendly_name": "Nest Thermostat Heating schedule (MQTT)",
         "supported_features": 7,
         "location": "",
         "description": "",

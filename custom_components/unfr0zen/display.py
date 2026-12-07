@@ -18,7 +18,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 
 from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
-from .link import entity_prefix, link
+from .link import ProtocolNamed, entity_prefix, link, protocol
 
 # ZHA identifies these standard Analog Output and Binary Output clusters by endpoint.
 ZHA_OUTPUTS = {
@@ -227,7 +227,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         await self.hass.services.async_call(domain, service, target, blocking=True, context=context)
 
 
-class DisplayEntity(CoordinatorEntity[DisplaySettings]):
+class DisplayEntity(ProtocolNamed, CoordinatorEntity[DisplaySettings]):
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -236,6 +236,8 @@ class DisplayEntity(CoordinatorEntity[DisplaySettings]):
         self.key = key
         self._attr_translation_key = key
         self._attr_unique_id = f"{entity_prefix(entry)}-{key}"
+        self._attr_translation_placeholders = {"protocol": protocol(entry)}
+        self.protocol_link = entry
         self.device_entry = entry.runtime_data.device
 
     @property

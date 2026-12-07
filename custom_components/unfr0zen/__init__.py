@@ -39,9 +39,9 @@ from .const import (
 )
 from .device import learn_serial, register_thermostat, track_mqtt_firmware, update_entry_title
 from .display import DisplaySettings
-from .link import SUBENTRY_TYPE, Link, link
+from .link import Link, link, make_links
 from .matter_backend import MatterBackend, MatterHotWater
-from .merge import async_merge, entry_serial, migrate
+from .merge import VERSION as MERGE_VERSION, async_merge, entry_serial, migrate
 from .mqtt_backend import NestlocalBackend, NestlocalHotWater, Z2mBackend, Z2mHotWater
 from .panel import async_register_panel, register_panel_api
 from .templock import TemperatureLock
@@ -111,7 +111,7 @@ class Runtime:
     themes: ThemeManager | None = None
 
 
-# An entry's runtime is its connections, by subentry; the modules take a
+# An entry's runtime is its connections' Links; the modules take a
 # connection's Link where they took an entry.
 type ScheduleConfigEntry = Any
 
@@ -198,22 +198,23 @@ async def _start(entry: ScheduleConfigEntry, coordinator: ScheduleCoordinator) -
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Version 1 held one connection; version 2 holds each as a subentry."""
+    """Version 1 held one connection, version 2 each as a subentry; version 3
+    holds them in its data, every connection's entities on the unit's device."""
     migrate(hass, entry)
-    return entry.version == 2
+    return entry.version == MERGE_VERSION
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Sets up every connection of the unit, each with its device and controls,
-    before the entity platforms start."""
-    found = {
-        sub.subentry_id: Link(entry, sub) for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_TYPE
-    }
-    mqtt_used = any(item.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M) for item in found.values())
+    """Sets up every connection of the unit, with its controls, on the unit's
+    device, before the entity platforms start."""
+    found = make_links(entry)
+    mqtt_used = any(item.data[CONF_TRANSPORT] in (NESTLOCAL, Z2M) for item in found)
     if mqtt_used and not await mqtt.async_wait_for_mqtt_client(hass):
         raise ConfigEntryNotReady("Waiting for MQTT")
-    for item in found.values():
-        await _setup_link(hass, item)
+    # The first connection's device is the unit's: made first, the others' entities join it.
+    device = None
+    for item in found:
+        device = await _setup_link(hass, item, device)
     entry.runtime_data = found
     update_entry_title(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -227,14 +228,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def _setup_link(hass: HomeAssistant, entry: Link) -> None:
-    """One connection: its device, schedule backend, display settings, lock and themes."""
+async def _setup_link(hass: HomeAssistant, entry: Link, device: dr.DeviceEntry | None) -> dr.DeviceEntry:
+    """One connection: its schedule backend, display settings, lock and themes.
+    The first registers the unit's device, which follows its transport; the
+    others' entities go on it."""
     entry.runtime_data = Runtime(entry.data)
-    device = register_thermostat(hass, entry)
-    if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M):
-        await track_mqtt_firmware(hass, entry, device)
+    first = device is None
+    if first:
+        device = register_thermostat(hass, entry)
+        if link(entry)[CONF_TRANSPORT] in (NESTLOCAL, Z2M):
+            await track_mqtt_firmware(hass, entry, device)
     backend = backend_for(hass, dict(link(entry)))
-    if isinstance(backend, ZhaBackend):
+    if first and isinstance(backend, ZhaBackend):
         entry.async_create_background_task(hass, _learn_zha_serial(hass, backend, device), "ZHA serial")
     display = DisplaySettings(hass, entry)
     await display.async_start()
@@ -249,6 +254,7 @@ async def _setup_link(hass: HomeAssistant, entry: Link) -> None:
         runtime.themes = manager
         await manager.start()
     await temperature_lock.async_start()
+    return device
 
 
 async def _learn_zha_serial(hass: HomeAssistant, backend: ZhaBackend, device: dr.DeviceEntry) -> None:
@@ -334,9 +340,9 @@ async def async_start_calendars(hass: HomeAssistant, entry: ScheduleConfigEntry)
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Deletes its connections' saved theme jobs, which can hold a whole package.
     An entry merged into another has none left: they moved with its connections."""
-    # Its subentries now, not those it was set up with: merged ones moved away.
-    for sub in entry.subentries.values():
-        await ThemeManager.async_remove_job(hass, Link(entry, sub))
+    # Its connections now, not those it was set up with: merged ones moved away.
+    for item in make_links(entry):
+        await ThemeManager.async_remove_job(hass, item)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ScheduleConfigEntry) -> bool:

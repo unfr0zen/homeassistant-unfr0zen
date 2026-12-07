@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Plán topení"
+        "name": "Plán topení ({protocol})"
       },
       "hot_water": {
-        "name": "Plán teplé vody"
+        "name": "Plán teplé vody ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Probudit displej"
+        "name": "Probudit displej ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Motiv domovské obrazovky"
+        "name": "Motiv domovské obrazovky ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Trvale zapnutý displej"
+        "name": "Trvale zapnutý displej ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatický jas displeje"
+        "name": "Automatický jas displeje ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Jas displeje"
+        "name": "Jas displeje ({protocol})"
       },
       "screen_timeout": {
-        "name": "Čas do zhasnutí displeje"
+        "name": "Čas do zhasnutí displeje ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Zámek teploty"
+        "name": "Zámek teploty ({protocol})"
       }
     }
   },

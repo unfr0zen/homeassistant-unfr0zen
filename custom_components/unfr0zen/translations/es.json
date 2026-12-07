@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Programación de calefacción"
+        "name": "Programación de calefacción ({protocol})"
       },
       "hot_water": {
-        "name": "Programación de agua caliente"
+        "name": "Programación de agua caliente ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Activar pantalla"
+        "name": "Activar pantalla ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Tema de la pantalla de inicio"
+        "name": "Tema de la pantalla de inicio ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Pantalla siempre encendida"
+        "name": "Pantalla siempre encendida ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Brillo automático de la pantalla"
+        "name": "Brillo automático de la pantalla ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Brillo de la pantalla"
+        "name": "Brillo de la pantalla ({protocol})"
       },
       "screen_timeout": {
-        "name": "Tiempo de espera de la pantalla"
+        "name": "Tiempo de espera de la pantalla ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Bloqueo de temperatura"
+        "name": "Bloqueo de temperatura ({protocol})"
       }
     }
   },

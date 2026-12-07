@@ -15,7 +15,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from . import ScheduleConfigEntry
 from .const import CONF_BASE, CONF_NAME, CONF_TRANSPORT, NESTLOCAL, Z2M
 from .device import thermostat_device
-from .link import entity_prefix, link, per_link
+from .link import ProtocolNamed, entity_prefix, link, per_link, protocol
 
 
 async def _setup_connection(
@@ -24,7 +24,7 @@ async def _setup_connection(
     async_add_entities([ThermostatUpdate(entry)])
 
 
-class ThermostatUpdate(UpdateEntity):
+class ThermostatUpdate(ProtocolNamed, UpdateEntity):
     _attr_has_entity_name = True
     _attr_name = "unfr0zen"
     _attr_device_class = UpdateDeviceClass.FIRMWARE
@@ -37,6 +37,8 @@ class ThermostatUpdate(UpdateEntity):
         self.entry = entry
         self.device_entry = entry.runtime_data.device
         self._attr_unique_id = f"{entity_prefix(entry)}-firmware_update"
+        self._attr_name = f"unfr0zen ({protocol(entry)})"
+        self.protocol_link = entry
 
     @callback
     def _show(self, values: Mapping[str, Any] | None) -> None:

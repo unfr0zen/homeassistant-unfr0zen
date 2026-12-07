@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Heating schedule"
+        "name": "Heating schedule ({protocol})"
       },
       "hot_water": {
-        "name": "Hot water schedule"
+        "name": "Hot water schedule ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Wake screen"
+        "name": "Wake screen ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Home screen theme"
+        "name": "Home screen theme ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Screen always on"
+        "name": "Screen always on ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Screen brightness auto"
+        "name": "Screen brightness auto ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Screen brightness"
+        "name": "Screen brightness ({protocol})"
       },
       "screen_timeout": {
-        "name": "Screen timeout"
+        "name": "Screen timeout ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperature lock"
+        "name": "Temperature lock ({protocol})"
       }
     }
   },

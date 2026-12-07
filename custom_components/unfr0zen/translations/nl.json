@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Verwarmingsschema"
+        "name": "Verwarmingsschema ({protocol})"
       },
       "hot_water": {
-        "name": "Warmwaterschema"
+        "name": "Warmwaterschema ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Scherm wekken"
+        "name": "Scherm wekken ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Thema van het startscherm"
+        "name": "Thema van het startscherm ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Scherm altijd aan"
+        "name": "Scherm altijd aan ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatische schermhelderheid"
+        "name": "Automatische schermhelderheid ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Schermhelderheid"
+        "name": "Schermhelderheid ({protocol})"
       },
       "screen_timeout": {
-        "name": "Time-out van het scherm"
+        "name": "Time-out van het scherm ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperatuurvergrendeling"
+        "name": "Temperatuurvergrendeling ({protocol})"
       }
     }
   },

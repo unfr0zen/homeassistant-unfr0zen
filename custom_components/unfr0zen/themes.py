@@ -701,11 +701,8 @@ def register_theme_api(hass: HomeAssistant) -> None:
         entity = entity_registry(hass).async_get(msg["entity_id"])
         owner = hass.config_entries.async_get_entry(entity.config_entry_id) if entity else None
         # The connection the select belongs to.
-        entry = (
-            next((item for item in links(owner) if item.subentry_id == entity.config_subentry_id), None)
-            if owner
-            else None
-        )
+        found = links(owner) if owner and owner.domain == DOMAIN else []
+        entry = next((item for item in found if entity.unique_id == f"{entity_prefix(item)}-theme"), None)
         runtime = getattr(entry, "runtime_data", None)
         manager = getattr(runtime, "themes", None)
         if (

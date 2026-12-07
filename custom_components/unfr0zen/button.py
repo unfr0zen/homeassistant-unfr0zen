@@ -7,7 +7,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScheduleConfigEntry
 from .const import CONF_BASE, CONF_TRANSPORT, NESTLOCAL
-from .link import entity_prefix, link, per_link
+from .link import ProtocolNamed, entity_prefix, link, per_link, protocol
 
 
 async def _setup_connection(
@@ -16,7 +16,7 @@ async def _setup_connection(
     async_add_entities([WakeScreen(entry)])
 
 
-class WakeScreen(ButtonEntity):
+class WakeScreen(ProtocolNamed, ButtonEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "wake_screen"
     _attr_icon = "mdi:gesture-tap-button"
@@ -25,6 +25,8 @@ class WakeScreen(ButtonEntity):
         self.entry = entry
         self.device_entry = entry.runtime_data.device
         self._attr_unique_id = f"{entity_prefix(entry)}-wake_screen"
+        self._attr_translation_placeholders = {"protocol": protocol(entry)}
+        self.protocol_link = entry
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

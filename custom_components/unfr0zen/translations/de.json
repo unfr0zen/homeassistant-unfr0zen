@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Heizplan"
+        "name": "Heizplan ({protocol})"
       },
       "hot_water": {
-        "name": "Warmwasserplan"
+        "name": "Warmwasserplan ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Display aufwecken"
+        "name": "Display aufwecken ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Design des Startbildschirms"
+        "name": "Design des Startbildschirms ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Display immer eingeschaltet"
+        "name": "Display immer eingeschaltet ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatische Displayhelligkeit"
+        "name": "Automatische Displayhelligkeit ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Displayhelligkeit"
+        "name": "Displayhelligkeit ({protocol})"
       },
       "screen_timeout": {
-        "name": "Zeit bis zum Ausschalten des Displays"
+        "name": "Zeit bis zum Ausschalten des Displays ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperatursperre"
+        "name": "Temperatursperre ({protocol})"
       }
     }
   },

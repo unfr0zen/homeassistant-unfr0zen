@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Harmonogram ogrzewania"
+        "name": "Harmonogram ogrzewania ({protocol})"
       },
       "hot_water": {
-        "name": "Harmonogram ciepłej wody"
+        "name": "Harmonogram ciepłej wody ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Wybudź ekran"
+        "name": "Wybudź ekran ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Motyw ekranu głównego"
+        "name": "Motyw ekranu głównego ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Ekran zawsze włączony"
+        "name": "Ekran zawsze włączony ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatyczna jasność ekranu"
+        "name": "Automatyczna jasność ekranu ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Jasność ekranu"
+        "name": "Jasność ekranu ({protocol})"
       },
       "screen_timeout": {
-        "name": "Czas wygaszania ekranu"
+        "name": "Czas wygaszania ekranu ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Blokada temperatury"
+        "name": "Blokada temperatury ({protocol})"
       }
     }
   },

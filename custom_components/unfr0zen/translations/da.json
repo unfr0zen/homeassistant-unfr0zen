@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Opvarmningstidsplan"
+        "name": "Opvarmningstidsplan ({protocol})"
       },
       "hot_water": {
-        "name": "Varmtvandstidsplan"
+        "name": "Varmtvandstidsplan ({protocol})"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Væk skærmen"
+        "name": "Væk skærmen ({protocol})"
       }
     },
     "select": {
       "theme": {
-        "name": "Tema på startskærmen"
+        "name": "Tema på startskærmen ({protocol})"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Skærm altid tændt"
+        "name": "Skærm altid tændt ({protocol})"
       },
       "screen_brightness_auto": {
-        "name": "Automatisk lysstyrke"
+        "name": "Automatisk lysstyrke ({protocol})"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Skærmens lysstyrke"
+        "name": "Skærmens lysstyrke ({protocol})"
       },
       "screen_timeout": {
-        "name": "Tid før skærmen slukker"
+        "name": "Tid før skærmen slukker ({protocol})"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperaturlås"
+        "name": "Temperaturlås ({protocol})"
       }
     }
   },

@@ -19,7 +19,7 @@ from . import ScheduleConfigEntry, ScheduleCoordinator, async_start_calendars, h
 from .const import CONF_TRANSPORT, DOMAIN, TEMP_LIMITS, TEMP_STEP, ZIGBEE_MATTER_LIMITS
 from .device import thermostat_device, thermostat_name
 from .errors import error, invalid
-from .link import entity_prefix, link, loaded_links, per_link
+from .link import ProtocolNamed, entity_prefix, link, loaded_links, per_link, protocol
 from .schedule import (
     MAX_PER_DAY,
     RRULE_DAYS,
@@ -95,7 +95,7 @@ async def _set_hot_water_schedule(entity: _UnitCalendar, call: ServiceCall) -> N
         await entity.async_set_hot_water_schedule(call.data["days"])
 
 
-class _UnitCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntity):
+class _UnitCalendar(ProtocolNamed, CoordinatorEntity[ScheduleCoordinator], CalendarEntity):
     """What both calendars give the cards: their entry and the unit's
     related entities."""
 
@@ -186,9 +186,12 @@ class ScheduleCalendar(_UnitCalendar):
     def __init__(self, coordinator: ScheduleCoordinator, device: dr.DeviceEntry | None) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = entity_prefix(coordinator.config_entry)
+        self._attr_translation_placeholders = {"protocol": protocol(coordinator.config_entry)}
+        self.protocol_link = coordinator.config_entry
         self.device_entry = device
         if device is None:
-            self._attr_name = f"{thermostat_name(link(coordinator.config_entry), None)} Heating schedule"
+            name = thermostat_name(link(coordinator.config_entry), None)
+            self._attr_name = f"{name} Heating schedule ({protocol(coordinator.config_entry)})"
         self._limits = TEMP_LIMITS.get(link(coordinator.config_entry)[CONF_TRANSPORT], ZIGBEE_MATTER_LIMITS)
 
     @property
@@ -289,9 +292,11 @@ class HotWaterCalendar(_UnitCalendar):
         super().__init__(coordinator)
         entry = coordinator.config_entry
         self._attr_unique_id = f"{entity_prefix(entry)}-hot_water"
+        self._attr_translation_placeholders = {"protocol": protocol(entry)}
+        self.protocol_link = entry
         self.device_entry = device
         if device is None:
-            self._attr_name = f"{thermostat_name(link(entry), None)} Hot water schedule"
+            self._attr_name = f"{thermostat_name(link(entry), None)} Hot water schedule ({protocol(entry)})"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

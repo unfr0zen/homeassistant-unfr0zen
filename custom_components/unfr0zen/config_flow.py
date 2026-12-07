@@ -30,8 +30,8 @@ from .const import (
     ZHA,
 )
 from .device import thermostat_device, thermostat_title
-from .link import connection_key
-from .merge import connection_serial, connections, entry_serial, subentry
+from .link import CONF_CONNECTIONS, connection_key, stored
+from .merge import connection_serial, connections, entry_serial
 from .themes import validated_inventory
 from .zha_backend import ZhaBackend
 
@@ -42,7 +42,7 @@ RETAINED_TIMEOUT = 5
 class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
     """Adds one unit and its supported controls."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         self._base = ""
@@ -203,19 +203,14 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
         if serial:
             for entry in self._async_current_entries(include_ignore=False):
                 if entry.unique_id == serial or entry_serial(self.hass, entry) == serial:
-                    self.hass.config_entries.async_add_subentry(entry, subentry(connection))
+                    self.hass.config_entries.async_update_entry(
+                        entry, data={CONF_CONNECTIONS: [*stored(entry), dict(connection)]}
+                    )
                     self.hass.config_entries.async_schedule_reload(entry.entry_id)
                     return self.async_abort(reason="already_configured")
         await self.async_set_unique_id(serial or connection_key(connection), raise_on_progress=False)
         self._abort_if_unique_id_configured()
-        sub = subentry(connection)
-        return self.async_create_entry(
-            title=title,
-            data={},
-            subentries=[
-                {"data": sub.data, "subentry_type": sub.subentry_type, "title": sub.title, "unique_id": sub.unique_id}
-            ],
-        )
+        return self.async_create_entry(title=title, data={CONF_CONNECTIONS: [dict(connection)]})
 
     def _title(self, data: dict) -> str:
         return thermostat_title(data, thermostat_device(self.hass, data))
