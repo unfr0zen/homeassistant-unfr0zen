@@ -2449,12 +2449,15 @@ const THEME_STYLES = `
   .active .pick ha-icon { color: var(--u0-accent); }
   .active .pick { cursor: default; }
   .label { flex: 1; min-width: 0; }
+  .version { color: var(--u0-muted); font-size: 0.8rem; font-weight: 400; flex: none; }
   .pick:not(:disabled):hover, .icon-button:not(:disabled):hover { background: var(--u0-control); }
   .icon-button {
     border: 0; background: transparent; color: var(--u0-text); width: 36px; height: 36px; border-radius: 50%; flex: none;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; --mdc-icon-size: 20px;
   }
   .icon-button.spacer { visibility: hidden; }
+  .icon-button.filled { width: 40px; height: 40px; background: var(--u0-control); }
+  .icon-button.filled:not(:disabled):hover { background: color-mix(in srgb, var(--u0-text) 24%, transparent); }
   button:disabled { opacity: .4; cursor: default; }
   .active .pick:disabled { opacity: 1; }
   .notice { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--u0-muted); margin-top: 10px; }
@@ -2466,7 +2469,7 @@ const THEME_STYLES = `
   .text-button.primary { background: color-mix(in srgb, var(--u0-accent) 22%, transparent); color: var(--u0-accent); }
   dialog {
     border: 0; padding: 0; background: var(--u0-surface); color: var(--u0-text); border-radius: 28px;
-    width: min(420px, calc(100vw - 32px)); height: min(520px, calc(100vh - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.45);
+    width: min(520px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.45);
   }
   dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: rgba(0,0,0,.5); }
@@ -2491,10 +2494,27 @@ const THEME_STYLES = `
     color: var(--u0-muted); font-size: 0.85rem; line-height: 1.35; margin-top: 2px;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
+  .act { flex: none; width: 88px; display: flex; }
+  .act > .tag, .act > .text-button { flex: 1; justify-content: center; padding-left: 0; padding-right: 0; }
   .tag { color: var(--u0-muted); font-size: 0.85rem; flex: none; display: inline-flex; align-items: center; gap: 4px; --mdc-icon-size: 18px; }
   .market > .notice:first-child { margin-top: 0; }
+  .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 16px; }
+  .shots figure { margin: 0; text-align: center; color: var(--u0-muted); font-size: 0.75rem; }
+  .shots img { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--u0-control); margin-bottom: 4px; }
+  .detail-text { margin: 0 0 14px; line-height: 1.45; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 0.9rem; }
+  .facts dt { color: var(--u0-muted); }
+  .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .facts a { color: var(--u0-accent); }
+  .detail-action { display: flex; justify-content: flex-end; }
   button:focus-visible { outline: 2px solid var(--u0-accent); outline-offset: 2px; }
 `;
+
+/** A theme's version to show: MAJOR.MINOR.PATCH, never an older
+ * catalogue's digest-named version. */
+function themeVersion(version) {
+  return /^\d+\.\d+\.\d+$/.test(version ?? "") ? version : "";
+}
 
 const THEME_BUSY = { downloading: "Downloading", receiving: "Installing", activate: "Activating", rollback: "Rolling back", remove: "Deleting" };
 const THEME_RECOVERY = { rolled_back: "previous version restored", stock: "Stock restored", error: "recovery failed" };
@@ -2528,6 +2548,7 @@ class Unfr0zenThemesCard extends HTMLElement {
     this._config = config;
     this._state = this._hass?.states[config.entity];
     this._catalog = null;
+    this._loadedOnce = false;
     this._last = null;
     this._render();
   }
@@ -2569,8 +2590,8 @@ class Unfr0zenThemesCard extends HTMLElement {
       ?? this._catalog?.themes?.find(theme => theme.id === id)?.name ?? id;
   }
 
-  _iconButton(op, id, icon, label, disabled) {
-    return `<button class="icon-button" data-op="${op}" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(label)}"
+  _iconButton(op, id, icon, label, disabled, kind = "") {
+    return `<button class="icon-button${kind ? ` ${kind}` : ""}" data-op="${op}" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(label)}"
       title="${escapeHtml(label)}" ${disabled ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
   }
 
@@ -2607,7 +2628,7 @@ class Unfr0zenThemesCard extends HTMLElement {
           ${status ? `<div class="state${status.error ? " error" : ""}" role="status">${escapeHtml(status.text)}</div>` : ""}
           ${status?.percent != null ? `<div class="bar"><span style="width:${status.percent}%"></span></div>` : ""}
         </div>
-        ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", "Theme marketplace", v.offline) : ""}
+        ${v.inv && this._admin ? this._iconButton("market", "", "mdi:storefront-outline", "Theme marketplace", v.offline, "filled") : ""}
       </div>
       ${v.pending && !v.busy ? `<div class="notice"><span>${escapeHtml(this._label(v.inv, p.id))} didn't finish.</span>
         ${v.attr.theme_can_cancel ? this._textButton("cancel", "Cancel", false, v.offline || !this._admin) : ""}
@@ -2624,18 +2645,28 @@ class Unfr0zenThemesCard extends HTMLElement {
     const deletable = inv.themes.some(theme => theme.source !== "bundled");
     return inv.themes.map(theme => {
       const active = theme.id === inv.active;
-      const rollback = theme.source === "managed" && theme.can_rollback !== false;
+      const version = this._installedVersion(theme);
+      const release = theme.source === "managed" && this._catalog?.themes?.some(item => item.id === theme.id);
       return `<div class="row${active ? " active" : ""}" role="listitem">
         <button class="pick" data-op="activate" data-id="${escapeHtml(theme.id)}" aria-pressed="${active}" ${locked || active ? "disabled" : ""}>
           <ha-icon icon="${active ? "mdi:check-circle" : "mdi:circle-outline"}"></ha-icon>
           <span class="label">${escapeHtml(theme.label)}</span>
+          ${version ? `<span class="version">${escapeHtml(version)}</span>` : ""}
         </button>
-        ${rollback ? this._iconButton("rollback", theme.id, "mdi:history", `Roll back ${theme.label}`, locked) : ""}
+        ${release ? this._iconButton("details", theme.id, "mdi:information-outline", `About ${theme.label}`, false) : ""}
         ${theme.source !== "bundled"
           ? this._iconButton("remove", theme.id, "mdi:delete-outline", active ? "Pick another theme to delete this one" : `Delete ${theme.label}`, locked || active)
           : deletable ? '<span class="icon-button spacer"></span>' : ""}
       </div>`;
     }).join("");
+  }
+
+  /** An installed theme's version: its own, or, where it was installed under
+   * a digest-named version, the marketplace's for the same package. */
+  _installedVersion(theme) {
+    if (themeVersion(theme.version) || theme.source !== "managed") return themeVersion(theme.version);
+    const release = this._catalog?.themes?.find(item => item.id === theme.id && item.url?.slice(-64) === theme.sha256);
+    return themeVersion(release?.version);
   }
 
   /** Firmware without theme deployment: its themes, picked through the select. */
@@ -2664,32 +2695,77 @@ class Unfr0zenThemesCard extends HTMLElement {
       <div class="market"></div>`;
   }
 
+  /** What the marketplace offers for a theme: install, update, its progress, or that it is installed. */
+  _marketAction(v, theme) {
+    const p = v.attr.theme_progress ?? {};
+    const installed = v.inv?.themes.find(item => item.id === theme.id);
+    // The package, not the version string, tells an update: a release that
+    // only renamed its version is the same package.
+    const update = installed?.source === "managed" && installed.sha256 !== theme.url?.slice(-64);
+    if (v.busy && p.id === theme.id && THEME_BUSY[p.state]) {
+      const percent = p.state === "receiving" && p.size > 0 ? ` ${Math.round((100 * p.offset) / p.size)}%` : "";
+      return `<span class="tag">${escapeHtml(THEME_BUSY[p.state])}${percent}</span>`;
+    }
+    if (installed && !update) return `<span class="tag"><ha-icon icon="mdi:check"></ha-icon>Installed</span>`;
+    return `<button class="text-button primary" data-op="install" data-id="${escapeHtml(theme.id)}"
+      ${v.locked ? "disabled" : ""}>${update ? "Update" : "Install"}</button>`;
+  }
+
+  /** A theme's author or contributor: a name, linked to their page, and their email. */
+  _person(person) {
+    if (typeof person === "string") return escapeHtml(person);
+    const name = escapeHtml(person?.name);
+    const page = /^https:\/\/[^\s]+$/.test(person?.url ?? "")
+      ? `<a href="${escapeHtml(person.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
+    const email = /^[^@\s<>]+@[^@\s<>]+$/.test(person?.email ?? "")
+      ? ` · <a href="mailto:${escapeHtml(person.email)}">${escapeHtml(person.email)}</a>` : "";
+    return page + email;
+  }
+
+  /** One marketplace theme in full: its previews, version, people and license. */
+  _detailsHtml() {
+    const v = this._view();
+    const theme = this._catalog?.themes?.find(item => item.id === this._details);
+    const back = this._detailsFrom === "market"
+      ? this._iconButton("back", "", "mdi:arrow-left", "Back", false)
+      : this._iconButton("close", "", "mdi:close", t("close"), false);
+    const head = `<div class="panel-head">${back}
+      <span class="panel-title" id="themes-market-title">${escapeHtml(theme?.name ?? this._details)}</span></div>`;
+    if (!theme) return `${head}<div class="market"><div class="notice"><span>This theme is no longer in the marketplace.</span></div></div>`;
+    const shots = [["heating", "Heating"], ["cooling", "Cooling"], ["idle", "Idle"], ["off", "Off"]]
+      .filter(([state]) => theme.previews?.[state])
+      .map(([state, label]) => `<figure><img src="${escapeHtml(theme.previews[state])}" alt="${label}" loading="lazy"
+        referrerpolicy="no-referrer"><figcaption>${label}</figcaption></figure>`).join("");
+    const fact = (term, value) => (value ? `<dt>${term}</dt><dd>${value}</dd>` : "");
+    const contributors = Array.isArray(theme.contributors) ? theme.contributors.map(person => this._person(person)).join("<br>") : "";
+    return `${head}<div class="market">
+      ${this._marketError ? `<div class="notice error" role="alert"><span>${escapeHtml(this._marketError)}</span></div>` : ""}
+      ${shots ? `<div class="shots">${shots}</div>` : ""}
+      ${theme.description ? `<p class="detail-text">${escapeHtml(theme.description)}</p>` : ""}
+      <dl class="facts">
+        ${fact("Version", escapeHtml(themeVersion(theme.version)))}
+        ${fact("Author", theme.author ? this._person(theme.author) : "")}
+        ${fact("Contributors", contributors)}
+        ${fact("License", escapeHtml(theme.license ?? ""))}
+      </dl>
+      <div class="detail-action">${this._marketAction(v, theme)}</div>
+    </div>`;
+  }
+
   /** The marketplace's themes that match the search. */
   _marketHtml() {
     const v = this._view();
     const catalog = this._catalog;
-    const p = v.attr.theme_progress ?? {};
     const query = (this._query ?? "").trim().toLowerCase();
     const matches = (catalog?.themes ?? []).filter(theme =>
       !query || [theme.name, theme.description, theme.id].some(text => String(text ?? "").toLowerCase().includes(query)));
-    const items = matches.map(theme => {
-      const installed = v.inv?.themes.find(item => item.id === theme.id);
-      const update = installed?.source === "managed" && installed.version !== theme.version;
-      let action;
-      if (v.busy && p.id === theme.id && THEME_BUSY[p.state]) {
-        const percent = p.state === "receiving" && p.size > 0 ? ` ${Math.round((100 * p.offset) / p.size)}%` : "";
-        action = `<span class="tag">${escapeHtml(THEME_BUSY[p.state])}${percent}</span>`;
-      } else if (installed && !update) {
-        action = `<span class="tag"><ha-icon icon="mdi:check"></ha-icon>Installed</span>`;
-      } else {
-        action = `<button class="text-button primary" data-op="install" data-id="${escapeHtml(theme.id)}"
-          ${v.locked ? "disabled" : ""}>${update ? "Update" : "Install"}</button>`;
-      }
-      return `<div class="item"><img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-        <div class="about"><div class="label">${escapeHtml(theme.name)}</div>
+    const items = matches.map(theme => `<div class="item">
+        <img class="preview" src="${escapeHtml(theme.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <div class="about"><div class="label">${escapeHtml(theme.name)}${
+          themeVersion(theme.version) ? ` <span class="version">${escapeHtml(theme.version)}</span>` : ""}</div>
           ${theme.description ? `<div class="description">${escapeHtml(theme.description)}</div>` : ""}</div>
-        ${action}</div>`;
-    }).join("");
+        ${this._iconButton("details", theme.id, "mdi:information-outline", `About ${theme.name}`, false)}
+        <div class="act">${this._marketAction(v, theme)}</div></div>`).join("");
     let body = items;
     if (this._loading && !catalog) body = '<div class="notice"><span>Loading…</span></div>';
     else if (catalog && !catalog.themes?.length) body = '<div class="notice"><span>No themes in the marketplace yet.</span></div>';
@@ -2712,6 +2788,13 @@ class Unfr0zenThemesCard extends HTMLElement {
       const dialog = this.shadowRoot.querySelector("dialog");
       // A click on the dialog itself, outside its content, is on the backdrop.
       dialog.addEventListener("click", (event) => event.target === dialog && dialog.close());
+      dialog.addEventListener("close", () => (this._details = null));
+    }
+    // The marketplace names the versions of themes installed under digest-named ones.
+    if (!this._catalog && !this._loading && !this._loadedOnce && this._attributes.theme_inventory && this._admin && this._hass) {
+      this._loadedOnce = true;
+      this._load();
+      return;
     }
     // Only a change is written, so the lists keep their scroll and previews.
     const card = this.shadowRoot.querySelector("ha-card");
@@ -2724,6 +2807,11 @@ class Unfr0zenThemesCard extends HTMLElement {
       if (list) list.scrollTop = scroll;
     }
     const dialog = this.shadowRoot.querySelector("dialog");
+    if (dialog.open && this._details) {
+      const details = this._detailsHtml();
+      if (details !== this._detailsShown) dialog.innerHTML = this._detailsShown = details;
+      return;
+    }
     const market = dialog.open && dialog.querySelector(".market");
     if (market) {
       const items = this._marketHtml();
@@ -2747,6 +2835,7 @@ class Unfr0zenThemesCard extends HTMLElement {
   _openMarket() {
     const dialog = this.shadowRoot.querySelector("dialog");
     this._query = "";
+    this._details = null;
     this._marketShown = null;
     dialog.innerHTML = this._marketShell();
     if (!dialog.open) dialog.showModal();
@@ -2754,10 +2843,30 @@ class Unfr0zenThemesCard extends HTMLElement {
     if (!this._catalog && !this._loading) this._load();
   }
 
+  _openDetails(id) {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._detailsFrom = dialog.open && !this._details ? "market" : "card";
+    this._marketScroll = dialog.querySelector(".market")?.scrollTop ?? 0;
+    this._details = id;
+    this._detailsShown = null;
+    if (!dialog.open) dialog.showModal();
+    this._render();
+  }
+
+  /** Back from a theme's details to the marketplace, as it was left. */
+  _backToMarket() {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    this._details = null;
+    this._marketShown = null;
+    dialog.innerHTML = this._marketShell();
+    dialog.querySelector(".search input").value = this._query ?? "";
+    this._render();
+    dialog.querySelector(".market").scrollTop = this._marketScroll ?? 0;
+  }
+
   _confirm(op, id) {
     const label = this._label(this._view().inv, id);
-    const question = { remove: `Delete ${label} from the thermostat?`, rollback: `Roll ${label} back to its previous version?`,
-      cancel: "Cancel the interrupted installation?" }[op];
+    const question = { remove: `Delete ${label} from the thermostat?`, cancel: "Cancel the interrupted installation?" }[op];
     return !question || window.confirm(question);
   }
 
@@ -2768,6 +2877,8 @@ class Unfr0zenThemesCard extends HTMLElement {
     if (option !== undefined) return this._select(option);
     switch (op) {
       case "market": return this._openMarket();
+      case "details": return this._openDetails(id);
+      case "back": return this._backToMarket();
       case "close": return this.shadowRoot.querySelector("dialog")?.close();
       case "refresh": return this._loading ? undefined : this._load(true);
       case "dismiss": this._dismissed = id; this._error = null; return this._render();

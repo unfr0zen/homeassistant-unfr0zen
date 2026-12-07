@@ -166,6 +166,32 @@ def manifest_for(item: dict) -> dict:
     return signed
 
 
+def valid_person(value: Any) -> bool:
+    """An author or contributor: a name, and optionally an email and an https page."""
+    return (
+        isinstance(value, dict)
+        and set(value) <= {"name", "email", "url"}
+        and isinstance(value.get("name"), str)
+        and 0 < len(value["name"]) <= 120
+        and (
+            "email" not in value
+            or (
+                isinstance(value["email"], str)
+                and len(value["email"]) <= 254
+                and re.fullmatch(r"[^@\s<>]+@[^@\s<>]+", value["email"]) is not None
+            )
+        )
+        and (
+            "url" not in value
+            or (
+                isinstance(value["url"], str)
+                and len(value["url"]) <= 512
+                and re.fullmatch(r"https://[^\s]+", value["url"]) is not None
+            )
+        )
+    )
+
+
 def validate_catalog(data: Any) -> list[dict]:
     if (
         not isinstance(data, dict)
@@ -180,9 +206,20 @@ def validate_catalog(data: Any) -> list[dict]:
         signed = manifest_for(item)
         if item["id"] in ids:
             raise ValueError("Duplicate theme in catalogue")
-        for key, limit in (("name", 64), ("author", 120), ("license", 128), ("description", 512)):
+        for key, limit in (("name", 64), ("license", 128), ("description", 512)):
             if not isinstance(item.get(key), str) or not 0 < len(item[key]) <= limit:
                 raise ValueError("Invalid theme metadata")
+        contributors = item.get("contributors", [])
+        if not (
+            (
+                (isinstance(item.get("author"), str) and 0 < len(item["author"]) <= 120)
+                or valid_person(item.get("author"))
+            )
+            and isinstance(contributors, list)
+            and len(contributors) <= 32
+            and all(valid_person(person) for person in contributors)
+        ):
+            raise ValueError("Invalid theme metadata")
         if not preview_url(item.get("preview"), item["id"], "heating", signed["sha256"]):
             raise ValueError("Invalid theme preview URL")
         previews = item.get("previews")
@@ -424,12 +461,8 @@ class ThemeManager:
             theme = next((item for item in self.inventory["themes"] if item["id"] == theme_id), None)
             if not theme:
                 raise HomeAssistantError("Theme is not installed")
-            if op == "rollback" and theme["source"] != "managed":
-                raise HomeAssistantError("Only catalogue themes can be rolled back")
             if op == "remove" and theme["source"] == "bundled":
                 raise HomeAssistantError("The stock theme cannot be removed")
-            if op == "rollback" and theme.get("can_rollback") is False:
-                raise HomeAssistantError("No previous version is available")
             if op == "remove" and self.inventory["active"] == theme_id:
                 raise HomeAssistantError("Activate another theme before removing this one")
             self._launch(self._start_command(op, theme_id))
@@ -529,9 +562,7 @@ def register_theme_api(hass: HomeAssistant) -> None:
         {
             vol.Required("type"): "unfr0zen/themes",
             vol.Required("entity_id"): str,
-            vol.Required("op"): vol.In(
-                ("browse", "refresh", "install", "activate", "rollback", "remove", "retry", "cancel")
-            ),
+            vol.Required("op"): vol.In(("browse", "refresh", "install", "activate", "remove", "retry", "cancel")),
             vol.Optional("theme_id", default=""): str,
         }
     )

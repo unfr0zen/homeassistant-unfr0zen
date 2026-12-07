@@ -180,9 +180,8 @@ async def test_refuses_bad_hash_and_stock_removal_and_removes_local(hass, mqtt_m
         await manager.task
     assert "does not match" in manager.progress["error"]
     assert messages == []
-    for op, theme in (("remove", "stock"), ("rollback", "local"), ("rollback", "old")):
-        with pytest.raises(HomeAssistantError):
-            await manager.action(op, theme, ThemeCatalog(hass))
+    with pytest.raises(HomeAssistantError, match="stock theme"):
+        await manager.action("remove", "stock", ThemeCatalog(hass))
     await manager.action("remove", "local", ThemeCatalog(hass))
     await manager.task
     assert (messages[-1]["op"], messages[-1]["id"]) == ("remove", "local")
@@ -202,6 +201,10 @@ async def test_websocket_checks_entity_and_browses(hass, hass_ws_client, device)
     assert response["result"]["themes"] == [ITEM]
     await client.send_json_auto_id({"type": "unfr0zen/themes", "entity_id": "select.nonexistent", "op": "browse"})
     assert not (await client.receive_json())["success"]
+    await client.send_json_auto_id(
+        {"type": "unfr0zen/themes", "entity_id": select_id, "op": "rollback", "theme_id": "old"}
+    )
+    assert (await client.receive_json())["error"]["code"] == "invalid_format"
 
 
 async def test_restart_automatically_resumes_a_persisted_install(hass, mqtt_mock, device):
@@ -594,12 +597,26 @@ def test_catalogue_requires_schema_and_theme_list(data):
         (ITEM | {"preview": ITEM["preview"] + f"?v={SHA256[:32]}"}, "Invalid theme preview URLs"),
         (ITEM | {"name": ""}, "Invalid theme metadata"),
         (ITEM | {"author": None}, "Invalid theme metadata"),
+        (ITEM | {"author": {"email": "a@example.com"}}, "Invalid theme metadata"),
+        (ITEM | {"author": {"name": "A", "url": "javascript:alert(1)"}}, "Invalid theme metadata"),
+        (ITEM | {"author": {"name": "A", "email": "not an email"}}, "Invalid theme metadata"),
+        (ITEM | {"author": {"name": "A", "phone": "1"}}, "Invalid theme metadata"),
+        (ITEM | {"contributors": {"name": "A"}}, "Invalid theme metadata"),
+        (ITEM | {"contributors": [{"name": ""}]}, "Invalid theme metadata"),
         (ITEM | {"description": "x" * 513}, "Invalid theme metadata"),
     ],
 )
 def test_catalogue_rejects_malformed_entries(entry, message):
     with pytest.raises(ValueError, match=message):
         validate_catalog({"schema": 1, "themes": [entry]})
+
+
+def test_catalogue_accepts_people_with_emails_and_pages():
+    people = {
+        "author": {"name": "Ada", "email": "ada@example.com", "url": "https://example.com/ada"},
+        "contributors": [{"name": "Grace"}, {"name": "Linus", "email": "linus@example.org"}],
+    }
+    assert validate_catalog({"schema": 1, "themes": [ITEM | people]}) == [ITEM | people]
 
 
 @pytest.mark.parametrize(

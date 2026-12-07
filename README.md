@@ -181,7 +181,7 @@ entity: select.nest_thermostat_home_screen_theme
 
 <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/themes-card-dark.png">
-    <img src="docs/images/themes-card-light.png" alt="Installed themes with the active one checked, delete and rollback buttons, and the marketplace button" width="400">
+    <img src="docs/images/themes-card-light.png" alt="Installed themes with their versions, the active one checked, delete buttons and the marketplace button" width="400">
 </picture>
 
 With compatible direct MQTT firmware, the card lists the installed themes with the active one checked; tap a theme
@@ -193,14 +193,14 @@ Home Assistant and the thermostat verify the Ed25519-signed manifest and check t
 Installation does not activate a theme automatically.
 
 Every theme but Stock can be deleted, including local ones; pick another theme before deleting the active one.
-Catalogue themes can be updated from the marketplace and rolled back when a previous version exists. Installs never
+Catalogue themes show their version and can be updated from the marketplace. Installs never
 overwrite Stock or a local theme. Previously bundled dials kept locally after a firmware update, including modified
 copies, keep their own labels and show as installed in the marketplace when their IDs match catalogue entries;
 the marketplace never offers an install or update over them. Deployment operations require
 a Home Assistant administrator. Progress appears in the card; after an interrupted install, Retry resumes the
 persisted job from the thermostat's acknowledged offset. An HA restart also attempts to resume the job once
-the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation, rollback
-and removal also keep the same job ID when retrying an interrupted command.
+the thermostat advertises its inventory. Cancel a pending installation before starting another. Activation and removal
+also keep the same job ID when retrying an interrupted command.
 The last successfully fetched catalogue is available when the catalogue server cannot be reached.
 
 With older firmware and other transports that expose installed themes, the card lists them for picking,

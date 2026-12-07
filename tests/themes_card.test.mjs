@@ -14,12 +14,14 @@ await import("../custom_components/unfr0zen/frontend/unfr0zen-cards.js");
 const Card = elements.get("unfr0zen-themes-card");
 const themes = [
   { id: "stock", label: "Stock", source: "bundled" },
-  { id: "paper", label: "Paper", source: "managed", version: "1", can_rollback: false },
+  { id: "paper", label: "Paper", source: "managed", version: "0.1.0", sha256: "a".repeat(64), can_rollback: false },
   { id: "local", label: "Local", source: "local" },
 ];
 const inventory = { protocol: 1, active: "stock", themes };
 const PREVIEW = "https://unfr0zen.github.io/themes/previews/paper/heating.png";
-const offered = { id: "paper", name: "Paper", version: "2", author: "Author", license: "MIT", description: "Dial", preview: PREVIEW };
+const BLOB = "https://ghcr.io/v2/unfr0zen/themes/blobs/sha256:";
+const offered = { id: "paper", name: "Paper", version: "0.2.0", author: "Author", license: "MIT", description: "Dial",
+  preview: PREVIEW, url: BLOB + "b".repeat(64) };
 
 function card(attr = {}, admin = true) {
   const c = Object.create(Card.prototype);
@@ -136,13 +138,72 @@ test("without admin rights nothing can be changed and the market is hidden", () 
   assert.match(html(), /Administrator access/);
 });
 
-test("versions are compared for updates but never shown", () => {
-  const current = "1.0.0+12345678" + "a".repeat(24);
-  const { c, html, market } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], version: current }] } });
+test("plain versions are shown; digest-named ones and digests are not", () => {
+  const legacy = "1.0.0+12345678" + "a".repeat(24);
+  const { c, html, market } = card({ theme_inventory: { ...inventory, themes: [themes[0], themes[1], { ...themes[1], id: "old", label: "Old", version: legacy }] } });
+  assert.match(html(), /<span class="version">0\.1\.0<\/span>/);
   assert.ok(!html().includes("1.0.0"));
-  c._catalog = { themes: [{ ...offered, version: "1.0.0+12345678" + "b".repeat(24) }] };
-  assert.ok(!market().includes("1.0.0"));
-  assert.match(market(), /data-op="install"[^]*Update/);
-  c._catalog = { themes: [{ ...offered, version: current }] };
+  c._catalog = { themes: [offered] };
+  assert.match(market(), /Paper <span class="version">0\.2\.0<\/span>/);
+  assert.ok(!market().includes("b".repeat(64)));
+});
+
+test("a theme installed under a digest-named version shows its marketplace version", () => {
+  const legacy = "1.0.0+" + "a".repeat(32);
+  const { c, html } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], version: legacy }] } });
+  assert.doesNotMatch(html(), /class="version"/);
+  c._catalog = { themes: [{ ...offered, version: "0.1.0", url: BLOB + "a".repeat(64) }] };
+  assert.match(html(), /Paper<\/span>\s*<span class="version">0\.1\.0<\/span>/);
+  c._catalog = { themes: [{ ...offered, version: "0.2.0", url: BLOB + "c".repeat(64) }] };
+  assert.doesNotMatch(html(), /class="version"/);
+});
+
+test("rollback is not offered", () => {
+  const { html } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], can_rollback: true }] } });
+  assert.doesNotMatch(html(), /rollback|Roll back/);
+});
+
+test("an update is a different package, whatever the version says", () => {
+  const legacy = "1.0.0+" + "a".repeat(32);
+  const { c, market } = card({ theme_inventory: { ...inventory, themes: [themes[0], { ...themes[1], version: legacy }] } });
+  c._catalog = { themes: [{ ...offered, version: "0.1.0", url: BLOB + "a".repeat(64) }] };
   assert.match(market(), /Installed/);
+  assert.doesNotMatch(market(), /data-op="install"/);
+  c._catalog = { themes: [{ ...offered, version: "0.1.1", url: BLOB + "c".repeat(64) }] };
+  assert.match(market(), /data-op="install"[^]*Update/);
+});
+
+test("a theme's details show its previews, version, people and license, with safe links only", () => {
+  const { c } = card({ theme_inventory: inventory });
+  c._catalog = { themes: [{ ...offered, license: "MIT",
+    previews: { heating: PREVIEW, cooling: PREVIEW, idle: PREVIEW, off: PREVIEW },
+    author: { name: "Ada", email: "ada@example.com", url: "https://example.com/ada" },
+    contributors: [{ name: "Grace", url: "javascript:alert(1)" }, { name: "<Linus>" }] }] };
+  c._details = "paper";
+  const html = c._detailsHtml();
+  assert.equal((html.match(/<img /g) ?? []).length, 4);
+  assert.match(html, /<dt>Version<\/dt><dd>0\.2\.0<\/dd>/);
+  assert.match(html, /<a href="https:\/\/example\.com\/ada"[^>]*>Ada<\/a> · <a href="mailto:ada@example\.com">/);
+  assert.doesNotMatch(html, /javascript:/);
+  assert.match(html, /Grace<br>&#60;Linus&#62;/);
+  assert.match(html, /<dt>License<\/dt><dd>MIT<\/dd>/);
+  assert.match(html, /data-op="install" data-id="paper"[^]*Update/);
+});
+
+test("details open from the marketplace and from installed catalogue themes only", () => {
+  const { c, html, market } = card({ theme_inventory: inventory });
+  assert.doesNotMatch(html(), /data-op="details"/);
+  c._catalog = { themes: [offered, { ...offered, id: "local", name: "Local" }] };
+  assert.match(html(), /data-op="details" data-id="paper"/);
+  assert.doesNotMatch(html(), /data-op="details" data-id="local"/);
+  assert.match(market(), /data-op="details" data-id="local"/);
+  c._details = "gone";
+  assert.match(c._detailsHtml(), /no longer in the marketplace/);
+});
+
+test("a catalogue author may still be plain text", () => {
+  const { c } = card({ theme_inventory: inventory });
+  c._catalog = { themes: [{ ...offered, author: "unfr0zen contributors" }] };
+  c._details = "paper";
+  assert.match(c._detailsHtml(), /<dt>Author<\/dt><dd>unfr0zen contributors<\/dd>/);
 });
