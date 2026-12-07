@@ -7,9 +7,9 @@
 **Home Assistant cards for looking after a Nest freed by unfr0zen.**
 
 [![Marketplace](https://img.shields.io/badge/Marketplace-custom-41BDF5?logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=unfr0zen&repository=homeassistant-unfr0zen&category=integration)
-[![Release](https://img.shields.io/github/v/release/unfr0zen/homeassistant-unfr0zen?logo=github)](https://github.com/unfr0zen/homeassistant-unfr0zen/releases)
+[![Release](https://badgen.net/github/release/unfr0zen/homeassistant-unfr0zen?icon=github)](https://github.com/unfr0zen/homeassistant-unfr0zen/releases)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![Validate](https://img.shields.io/github/actions/workflow/status/unfr0zen/homeassistant-unfr0zen/validate.yml?label=validate&logo=githubactions&logoColor=white)](https://github.com/unfr0zen/homeassistant-unfr0zen/actions/workflows/validate.yml)
+[![Validate](https://github.com/unfr0zen/homeassistant-unfr0zen/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/unfr0zen/homeassistant-unfr0zen/actions/workflows/validate.yml)
 [![License](https://img.shields.io/github/license/unfr0zen/homeassistant-unfr0zen)](LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/willtm)
 
