@@ -11,8 +11,8 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
-from .device import thermostat_device
-from .link import entity_prefix, links
+from .device import thermostat_device, unit_name
+from .link import CONF_UNIT_NAME, entity_prefix, links
 from .merge import rank, source_climate
 
 PANEL_PATH = DOMAIN
@@ -59,17 +59,19 @@ def async_register_panel(hass: HomeAssistant, version: str) -> None:
 @callback
 def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     entities = er.async_get(hass)
-    found_links = sorted(links(entry), key=lambda item: rank(item.data))
-    unit_key = found_links[0].unit_key if found_links else entry.entry_id
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, unit_key), entry.entry_id)
+    devices = dr.async_get(hass)
     routes = []
-    for item in found_links:
+    own = []
+    for item in sorted(links(entry), key=lambda item: rank(item.data)):
         found = {
             key: entities.async_get_entity_id(domain, DOMAIN, entity_prefix(item) + suffix)
             for key, (domain, suffix) in SUFFIXES.items()
         }
         found["climate"] = source_climate(hass, item.data)
         source = thermostat_device(hass, item.data)
+        device = devices.async_get_device_by_identifier((DOMAIN, item.entry_id), entry.entry_id)
+        if device:
+            own.append(device)
         routes.append(
             {
                 "transport": item.data[CONF_TRANSPORT],
@@ -79,16 +81,15 @@ def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
                 "entities": {key: value for key, value in found.items() if value},
             }
         )
-    area = ar.async_get(hass).async_get_area(device.area_id) if device and device.area_id else None
+    area_id = next((device.area_id for device in own if device.area_id), None)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return {
         "key": entry.unique_id or entry.entry_id,
         "entry_id": entry.entry_id,
-        "name": (device.name_by_user or device.name) if device else entry.title,
-        # The unit's unfr0zen device, which the panel renames.
-        "device_ids": [device.id] if device else [],
+        "name": unit_name(hass, entry),
         "area": area.name if area else None,
-        "serial": device.serial_number if device else None,
-        "firmware": device.sw_version if device else None,
+        "serial": next((device.serial_number for device in own if device.serial_number), None),
+        "firmware": next((device.sw_version for device in own if device.sw_version), None),
         "connections": routes,
     }
 
@@ -108,3 +109,24 @@ def register_panel_api(hass: HomeAssistant) -> None:
         connection.send_result(msg["id"], {"thermostats": thermostats(hass)})
 
     websocket_api.async_register_command(hass, handle)
+
+    @websocket_api.websocket_command(
+        {vol.Required("type"): "unfr0zen/rename", vol.Required("entry_id"): str, vol.Required("name"): str}
+    )
+    @websocket_api.require_admin
+    @callback
+    def rename(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+        """Names the unit: an empty name brings back its transport's. Each
+        connection's device follows when the entry is set up again."""
+        entry = hass.config_entries.async_get_entry(msg["entry_id"])
+        if entry is None or entry.domain != DOMAIN:
+            connection.send_error(msg["id"], "not_found", "No such thermostat")
+            return
+        data = {key: value for key, value in entry.data.items() if key != CONF_UNIT_NAME}
+        if name := msg["name"].strip():
+            data[CONF_UNIT_NAME] = name
+        hass.config_entries.async_update_entry(entry, data=data)
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        connection.send_result(msg["id"], {"name": unit_name(hass, entry)})
+
+    websocket_api.async_register_command(hass, rename)

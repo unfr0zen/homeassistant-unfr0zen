@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Värmeschema ({protocol})"
+        "name": "Värmeschema"
       },
       "hot_water": {
-        "name": "Varmvattenschema ({protocol})"
+        "name": "Varmvattenschema"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Väck skärmen ({protocol})"
+        "name": "Väck skärmen"
       }
     },
     "select": {
       "theme": {
-        "name": "Tema för hemskärmen ({protocol})"
+        "name": "Tema för hemskärmen"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Skärmen alltid på ({protocol})"
+        "name": "Skärmen alltid på"
       },
       "screen_brightness_auto": {
-        "name": "Automatisk ljusstyrka ({protocol})"
+        "name": "Automatisk ljusstyrka"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Skärmens ljusstyrka ({protocol})"
+        "name": "Skärmens ljusstyrka"
       },
       "screen_timeout": {
-        "name": "Tid innan skärmen släcks ({protocol})"
+        "name": "Tid innan skärmen släcks"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Temperaturlås ({protocol})"
+        "name": "Temperaturlås"
       }
     }
   },

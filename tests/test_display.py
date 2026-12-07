@@ -65,11 +65,13 @@ async def test_z2m_display_discovers_partial_reports_and_writes(hass, mqtt_mock)
     async_fire_mqtt_message(hass, DEVICE, '{"screen_always_on":"OFF","screen_timeout":60}')
     async_fire_mqtt_message(hass, DEVICE, '{"screen_brightness_auto":"ON","screen_brightness":80}')
     await hass.async_block_till_done()
-    entity = "number.hallway_screen_timeout"
+    entity = "number.hallway_zigbee_screen_timeout"
     assert float(hass.states.get(entity).state) == 60
     await hass.services.async_call("number", "set_value", {"entity_id": entity, "value": 120}, blocking=True)
     assert (f"{DEVICE}/set", {"screen_timeout": 120}) in sent
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.hallway_screen_always_on"}, blocking=True)
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": "switch.hallway_zigbee_screen_always_on"}, blocking=True
+    )
     assert (f"{DEVICE}/set", {"screen_always_on": "ON"}) in sent
     assert er.async_get(hass).async_get_entity_id("select", "unfr0zen", f"{entity_prefix(only(entry))}-theme") is None
 

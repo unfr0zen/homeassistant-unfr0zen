@@ -1,11 +1,8 @@
-"""One entry per unit: its connections in its data, every connection's entities
-on the unit's one device.
+"""One entry per unit: its connections in its data, each with its own device.
 
-An entry is migrated to keep its connections in its data, the first's
-unfr0zen device the unit's. Entries found to be the same unit, by the serial
-each reports, become the one with the best connection: the others'
-connections join it and their entities move to it, onto its device, keeping
-their ids. Only the emptied entries and their unfr0zen devices go.
+Entries found to be the same unit, by the serial each reports, become the one
+with the best connection: the others' connections, devices and entities move
+to it, keeping their ids, and only the emptied entries go.
 """
 
 from __future__ import annotations
@@ -69,40 +66,18 @@ def keyed(connection: Mapping[str, Any], key: str, prefix: str) -> dict[str, Any
     return {**connection, CONF_KEY: key, CONF_PREFIX: prefix}
 
 
-def _unit_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
-    first = stored(entry)[0]
-    key = first.get(CONF_KEY) or connection_key(first)
-    return dr.async_get(hass).async_get_device_by_identifier((DOMAIN, key), entry.entry_id)
-
-
 @callback
-def _gather(hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry, unit: dr.DeviceEntry | None) -> None:
+def _gather(hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry) -> None:
     """Moves `source`'s entities and devices to `target`, out of any subentry.
-    A connection's own unfr0zen device other than `unit` hands its entities to
-    `unit` and goes, emptied; other devices, such as a boiler, move as they are.
 
     Entities first: a device leaving an entry or subentry takes with it the
     entities still there."""
-    devices = dr.async_get(hass)
     entities = er.async_get(hass)
-    keys = {connection.get(CONF_KEY) or connection_key(connection) for connection in connections(source)}
-    folded = {
-        device.id
-        for device in dr.async_entries_for_config_entry(devices, source.entry_id)
-        if any(domain == DOMAIN and key in keys for domain, key in device.identifiers)
-        and (unit is None or device.id != unit.id)
-    }
     for entity in er.async_entries_for_config_entry(entities, source.entry_id):
-        changes: dict[str, Any] = {"config_entry_id": target.entry_id, "config_subentry_id": None}
-        if unit is not None and entity.device_id in folded:
-            changes["device_id"] = unit.id
-        entities.async_update_entity(entity.entity_id, **changes)
+        entities.async_update_entity(entity.entity_id, config_entry_id=target.entry_id, config_subentry_id=None)
+    devices = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(devices, source.entry_id):
-        if unit is not None and device.id in folded:
-            if not er.async_entries_for_device(entities, device.id, include_disabled_entities=True):
-                devices.async_remove_device(device.id)
-        else:
-            devices.async_update_device(device.id, new_config_entry_id=target.entry_id, new_config_subentry_id=None)
+        devices.async_update_device(device.id, new_config_entry_id=target.entry_id, new_config_subentry_id=None)
 
 
 @callback
@@ -123,7 +98,7 @@ def migrate(hass: HomeAssistant, entry: ConfigEntry) -> None:
         for sub in subs
     ]
     hass.config_entries.async_update_entry(entry, data={CONF_CONNECTIONS: found}, version=VERSION)
-    _gather(hass, entry, entry, _unit_device(hass, entry))
+    _gather(hass, entry, entry)
     for sub in subs:
         hass.config_entries.async_remove_subentry(entry, sub.subentry_id)
 
@@ -140,7 +115,6 @@ async def async_merge(hass: HomeAssistant) -> None:
     for serial, group in groups.items():
         group.sort(key=lambda e: (rank(stored(e)[0]), e.created_at))
         keeper, others = group[0], group[1:]
-        unit = _unit_device(hass, keeper)
         for other in others:
             _LOGGER.info("%s: %s is the same unit; moving its connections to %s", serial, other.title, keeper.title)
             if other.state is ConfigEntryState.LOADED:
@@ -148,9 +122,9 @@ async def async_merge(hass: HomeAssistant) -> None:
             known = {connection_key(c) for c in stored(keeper)}
             joining = [c for c in stored(other) if connection_key(c) not in known]
             hass.config_entries.async_update_entry(
-                keeper, data={CONF_CONNECTIONS: [*stored(keeper), *sorted(joining, key=rank)]}
+                keeper, data={**keeper.data, CONF_CONNECTIONS: [*stored(keeper), *sorted(joining, key=rank)]}
             )
-            _gather(hass, other, keeper, unit)
+            _gather(hass, other, keeper)
             # Emptied: nothing of it is left to delete, its theme jobs moved too.
             hass.config_entries.async_update_entry(other, data={CONF_CONNECTIONS: []})
             await hass.config_entries.async_remove(other.entry_id)

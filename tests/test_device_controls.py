@@ -20,7 +20,7 @@ async def test_zigbee2mqtt_wake_and_update_without_discovery(hass, mqtt_mock):
     units[1]["software_build_id"] = "5.9"
     entry, sent = await setup(hass, mqtt_mock, units, {"heating_times": week()})
     assert dr.async_get(hass).async_get(only(entry).runtime_data.device.id).sw_version == "5.9"
-    await hass.services.async_call("button", "press", {"entity_id": "button.hallway_wake_screen"}, blocking=True)
+    await hass.services.async_call("button", "press", {"entity_id": "button.hallway_zigbee_wake_screen"}, blocking=True)
     assert (f"{DEVICE}/set", {"wake_screen": "wake"}) in sent
     async_fire_mqtt_message(
         hass,
@@ -31,7 +31,7 @@ async def test_zigbee2mqtt_wake_and_update_without_discovery(hass, mqtt_mock):
     )
     async_fire_mqtt_message(hass, DEVICE, '{"local_temperature":20}')
     await hass.async_block_till_done()
-    state = hass.states.get("update.hallway_unfr0zen")
+    state = hass.states.get("update.hallway_zigbee_unfr0zen")
     assert state.state == "on"
     assert state.attributes["update_percentage"] == 37
     assert state.attributes["installed_version"] == "1000"
@@ -52,7 +52,7 @@ async def test_native_firmware_status_and_identify(hass, domain):
         assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert only(entry).runtime_data.device.sw_version == "1.0"
-    update = "update.hall_unfr0zen"
+    update = f"update.hall_{'zigbee' if domain == 'zha' else 'matter'}_unfr0zen"
     assert hass.states.get(update).state == "unavailable"
     entities = er.async_get(hass)
     ota = entities.async_get_or_create(
@@ -67,7 +67,7 @@ async def test_native_firmware_status_and_identify(hass, domain):
     await hass.async_block_till_done()
     assert hass.states.get(update).state == "on"
     assert hass.states.get(update).attributes["latest_version"] == "2.0"
-    press = {"entity_id": "button.hall_wake_screen"}
+    press = {"entity_id": f"button.hall_{'zigbee' if domain == 'zha' else 'matter'}_wake_screen"}
     if domain == "zha":
         cluster = AsyncMock()
         with patch.object(ZhaBackend, "_cluster", return_value=cluster) as get_cluster:

@@ -42,7 +42,7 @@ def matter_device(hass, serial=SERIAL):
     )
 
 
-async def test_entries_of_one_unit_merge_keeping_every_entity_on_one_device(hass):
+async def test_entries_of_one_unit_merge_keeping_every_device_and_entity(hass):
     zigbee, zigbee_device, zigbee_select = old_entry(hass, Z2M, "zigbee2mqtt:0x1", serial=SERIAL.lower())
     matter, matter_dev, matter_select = old_entry(
         hass, {"transport": "matter", "device_id": matter_device(hass).id}, "matter:abc"
@@ -61,19 +61,17 @@ async def test_entries_of_one_unit_merge_keeping_every_entity_on_one_device(hass
     # Each connection keeps the entry it was, which keys its theme job, and its entities' prefix.
     assert [c["device_key"] for c in found] == [mqtt.entry_id, matter.entry_id, zigbee.entry_id]
     assert [c["entity_prefix"] for c in found] == [f"nestlocal:nestlocal/{SERIAL}", "matter:abc", "zigbee2mqtt:0x1"]
-    # Every entity stays, with its id, on the unit's one device: the best connection's.
+    # Every device and entity stays, with its id, now the unit's entry's.
     registry = er.async_get(hass)
-    for select in (mqtt_select, matter_select, zigbee_select):
+    devices = dr.async_get(hass)
+    for device, select in ((mqtt_device, mqtt_select), (matter_dev, matter_select), (zigbee_device, zigbee_select)):
         entity = registry.async_get(select.entity_id)
         assert (entity.config_entry_id, entity.device_id, entity.unique_id) == (
             mqtt.entry_id,
-            mqtt_device.id,
+            device.id,
             select.unique_id,
         )
-    devices = dr.async_get(hass)
-    assert devices.async_get(mqtt_device.id).config_entry_id == mqtt.entry_id
-    # The other connections' unfr0zen devices, emptied, go.
-    assert devices.async_get(matter_dev.id) is None and devices.async_get(zigbee_device.id) is None
+        assert devices.async_get(device.id).config_entry_id == mqtt.entry_id
     assert other.unique_id == "OTHER" and len(other.data["connections"]) == 1
     # A Zigbee unit that hasn't reported its serial keeps its key.
     assert (unknown.unique_id, unknown.version) == ("zigbee2mqtt:0x2", 3)
@@ -106,18 +104,18 @@ async def test_the_preferred_connection_is_the_best_that_reaches_the_unit(hass):
 
 async def test_the_panel_lists_each_unit_with_each_connections_entities(hass):
     matter = matter_device(hass)
-    _mqtt, mqtt_device, mqtt_select = old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
+    mqtt, mqtt_device, mqtt_select = old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
     _, _matter_dev, matter_select = old_entry(hass, {"transport": "matter", "device_id": matter.id}, "matter:abc")
     area = ar.async_get(hass).async_create("Hallway")
-    dr.async_get(hass).async_update_device(mqtt_device.id, area_id=area.id, name_by_user="Hall")
+    dr.async_get(hass).async_update_device(mqtt_device.id, area_id=area.id)
     disabled, *_ = old_entry(hass, {**MQTT, "base": "nestlocal/X"}, "nestlocal:nestlocal/X")
     await async_merge(hass)
     await hass.config_entries.async_set_disabled_by(disabled.entry_id, ConfigEntryDisabler.USER)
+    hass.config_entries.async_update_entry(mqtt, data={**mqtt.data, "unit_name": "Hall"})
 
     (unit,) = thermostats(hass)
 
     assert (unit["key"], unit["name"], unit["area"]) == (SERIAL, "Hall", "Hallway")
-    assert unit["device_ids"] == [mqtt_device.id]
     assert [c["protocol"] for c in unit["connections"]] == ["mqtt", "matter"]
     assert [c["entities"]["themes"] for c in unit["connections"]] == [mqtt_select.entity_id, matter_select.entity_id]
     assert unit["connections"][1]["device_id"] == matter.id
@@ -137,7 +135,7 @@ async def test_zigbee2mqtt_learns_the_serial_the_unit_reports(hass, mqtt_mock):
     assert dr.async_get(hass).async_get(device.id).serial_number == SERIAL
 
 
-async def test_an_entry_of_subentries_keeps_every_entity_on_one_device(hass):
+async def test_an_entry_of_subentries_keeps_every_device_and_entity(hass):
     """Version 2 kept each connection as a subentry with its own device."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -185,12 +183,8 @@ async def test_an_entry_of_subentries_keeps_every_entity_on_one_device(hass):
 
     assert (entry.version, dict(entry.subentries)) == (3, {})
     assert [c["device_key"] for c in entry.data["connections"]] == ["old-mqtt", "old-zigbee"]
-    unit = made["nestlocal"][0]
-    assert (devices.async_get(unit.id).config_entry_id, devices.async_get(unit.id).config_subentry_id) == (
-        entry.entry_id,
-        None,
-    )
-    for _, select in made.values():
+    for device, select in made.values():
+        moved = devices.async_get(device.id)
+        assert (moved.config_entry_id, moved.config_subentry_id) == (entry.entry_id, None)
         entity = registry.async_get(select.entity_id)
-        assert (entity.device_id, entity.config_subentry_id, entity.unique_id) == (unit.id, None, select.unique_id)
-    assert devices.async_get(made["zigbee2mqtt"][0].id) is None
+        assert (entity.device_id, entity.config_subentry_id, entity.unique_id) == (device.id, None, select.unique_id)

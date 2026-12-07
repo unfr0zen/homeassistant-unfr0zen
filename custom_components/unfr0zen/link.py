@@ -18,6 +18,8 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL
 
 CONF_CONNECTIONS = "connections"
+# The unit's name, as renamed in the panel.
+CONF_UNIT_NAME = "unit_name"
 # The entry a migrated connection was, which keys its saved theme job, and
 # that entry's unique id, which prefixes its entities' unique ids.
 CONF_KEY = "device_key"
@@ -51,7 +53,7 @@ class Link:
         self.data = connection
         self.entry_id: str = connection.get(CONF_KEY) or connection_key(connection)
         self.unique_id: str = connection.get(CONF_PREFIX) or connection_key(connection)
-        # The unit's device, which every connection's entities are on.
+        # The first connection's, keying the unit's entry.
         self.unit_key = unit_key
         self.runtime_data: Any = None
 
@@ -113,19 +115,3 @@ def protocol(entry: Any) -> str:
     from .device import CONNECTION
 
     return CONNECTION[entry.data[CONF_TRANSPORT]]
-
-
-class ProtocolNamed:
-    """An entity whose name ends in its connection's protocol. New entity ids
-    leave it out for the unit's first connection, as they were before units had
-    several; the others' keep it, so each id says which connection it is."""
-
-    protocol_link: Any = None
-
-    @property
-    def suggested_object_id(self) -> str | None:
-        name = super().suggested_object_id  # type: ignore[misc]
-        item = self.protocol_link
-        if name and item is not None and getattr(item, "primary", True):
-            name = name.removesuffix(f" ({protocol(item)})")
-        return name

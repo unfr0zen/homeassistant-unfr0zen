@@ -60,17 +60,30 @@ def thermostat_title(data: Mapping[str, Any], device: dr.DeviceEntry | None) -> 
     return f"{thermostat_name(data, device)} · {CONNECTION[data[CONF_TRANSPORT]]}"
 
 
+def unit_name(hass: HomeAssistant, config_entry: ConfigEntry) -> str:
+    """The unit's name: as renamed in the panel, else its first connection's
+    source device's."""
+    from .link import CONF_UNIT_NAME, stored
+
+    if name := config_entry.data.get(CONF_UNIT_NAME):
+        return name
+    first = stored(config_entry)[0]
+    return thermostat_name(first, thermostat_device(hass, first))
+
+
 def register_thermostat(hass: HomeAssistant, entry: Any) -> dr.DeviceEntry:
-    """Register the unit's unfr0zen device, which every connection's entities
-    are on, and follow the transport of `entry`, the connection's Link."""
+    """Register a connection's unfr0zen device, named after the unit and its
+    protocol, and follow its transport's metadata. `entry` is the connection's Link."""
+    from .link import protocol
+
     registry = dr.async_get(hass)
     owner = entry.config_entry.entry_id
-    identifier = (DOMAIN, entry.unit_key)
+    identifier = (DOMAIN, entry.entry_id)
     existing = registry.async_get_device_by_identifier(identifier, owner)
 
     def sync(source: dr.DeviceEntry | None, existing: dr.DeviceEntry | None) -> dr.DeviceEntry:
         identity = source or existing
-        name = existing.name if existing and not source else thermostat_name(link(entry), source)
+        name = f"{unit_name(hass, entry.config_entry)} · {protocol(entry)}"
         # Zigbee devices carry no serial: the one the unit reported stays.
         serial = (identity.serial_number if identity else None) or (existing.serial_number if existing else None)
         if not serial and link(entry)[CONF_TRANSPORT] == NESTLOCAL:
@@ -143,18 +156,9 @@ def learn_serial(hass: HomeAssistant, device: dr.DeviceEntry, serial: Any) -> No
 
 @callback
 def update_entry_title(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """The entry's title: its unit's name, from its best connection's device,
-    and every transport it has, as the integration page lists it."""
-    from .link import links
-    from .merge import rank
-
-    found = sorted(links(config_entry), key=lambda item: rank(item.data))
-    if not found:
-        return
-    registry = dr.async_get(hass)
-    device = registry.async_get_device_by_identifier((DOMAIN, found[0].unit_key), config_entry.entry_id)
-    protocols = ", ".join(dict.fromkeys(CONNECTION[item.data[CONF_TRANSPORT]] for item in found))
-    title = f"{thermostat_name(found[0].data, device)} · {protocols}"
+    """The entry's title: its unit's name, which its connections' devices'
+    names start with, as the integration page lists them under it."""
+    title = unit_name(hass, config_entry)
     if title != config_entry.title:
         hass.config_entries.async_update_entry(config_entry, title=title)
 

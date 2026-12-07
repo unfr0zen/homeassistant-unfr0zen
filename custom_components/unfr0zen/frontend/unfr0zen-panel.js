@@ -340,7 +340,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   _headHtml(unit) {
     const sub = [unit.area, unit.serial].filter(Boolean).join(" · ");
-    const admin = this._hass.user?.is_admin !== false && unit.device_ids?.length;
+    const admin = this._hass.user?.is_admin !== false;
     const name = this._renaming === unit.key
       ? `<input class="rename" value="${escapeHtml(unit.name)}" aria-label="${escapeHtml(t("panel_name"))}"
           placeholder="${escapeHtml(t("panel_name"))}" maxlength="100">`
@@ -350,7 +350,7 @@ class Unfr0zenPanel extends HTMLElement {
       ${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ""}</div>${this._links(unit)}</div>`;
   }
 
-  /** Names the unit's device in Home Assistant; an empty name brings back its own. */
+  /** Names the unit, and with it each connection's device; an empty name brings back its transport's. */
   async _saveName(unit, value) {
     // Enter, then the focus leaving the field: saved once.
     if (!unit || this._renaming !== unit.key) return;
@@ -359,10 +359,7 @@ class Unfr0zenPanel extends HTMLElement {
     const name = value.trim();
     if (name !== unit.name) {
       try {
-        // Every connection's device, so the unit has one name whichever is shown.
-        for (const device of unit.device_ids) {
-          await this._hass.callWS({ type: "config/device_registry/update", device_id: device, name_by_user: name || null });
-        }
+        await this._hass.callWS({ type: "unfr0zen/rename", entry_id: unit.entry_id, name });
       } catch (err) {
         this._error = err?.message ?? String(err);
       }

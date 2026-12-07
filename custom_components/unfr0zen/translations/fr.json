@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "Programme de chauffage ({protocol})"
+        "name": "Programme de chauffage"
       },
       "hot_water": {
-        "name": "Programme d'eau chaude ({protocol})"
+        "name": "Programme d'eau chaude"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "Réveiller l’écran ({protocol})"
+        "name": "Réveiller l’écran"
       }
     },
     "select": {
       "theme": {
-        "name": "Thème de l’écran d’accueil ({protocol})"
+        "name": "Thème de l’écran d’accueil"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "Écran toujours allumé ({protocol})"
+        "name": "Écran toujours allumé"
       },
       "screen_brightness_auto": {
-        "name": "Luminosité automatique ({protocol})"
+        "name": "Luminosité automatique"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "Luminosité de l’écran ({protocol})"
+        "name": "Luminosité de l’écran"
       },
       "screen_timeout": {
-        "name": "Délai de mise en veille de l’écran ({protocol})"
+        "name": "Délai de mise en veille de l’écran"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "Verrouillage de température ({protocol})"
+        "name": "Verrouillage de température"
       }
     }
   },

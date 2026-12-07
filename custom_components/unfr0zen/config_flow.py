@@ -204,7 +204,7 @@ class ScheduleConfigFlow(ConfigFlow, domain=DOMAIN):
             for entry in self._async_current_entries(include_ignore=False):
                 if entry.unique_id == serial or entry_serial(self.hass, entry) == serial:
                     self.hass.config_entries.async_update_entry(
-                        entry, data={CONF_CONNECTIONS: [*stored(entry), dict(connection)]}
+                        entry, data={**entry.data, CONF_CONNECTIONS: [*stored(entry), dict(connection)]}
                     )
                     self.hass.config_entries.async_schedule_reload(entry.entry_id)
                     return self.async_abort(reason="already_configured")

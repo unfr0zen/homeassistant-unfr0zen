@@ -57,41 +57,41 @@
   "entity": {
     "calendar": {
       "schedule": {
-        "name": "制热计划 ({protocol})"
+        "name": "制热计划"
       },
       "hot_water": {
-        "name": "热水计划 ({protocol})"
+        "name": "热水计划"
       }
     },
     "button": {
       "wake_screen": {
-        "name": "唤醒屏幕 ({protocol})"
+        "name": "唤醒屏幕"
       }
     },
     "select": {
       "theme": {
-        "name": "主屏幕主题 ({protocol})"
+        "name": "主屏幕主题"
       }
     },
     "switch": {
       "screen_always_on": {
-        "name": "屏幕常亮 ({protocol})"
+        "name": "屏幕常亮"
       },
       "screen_brightness_auto": {
-        "name": "自动亮度 ({protocol})"
+        "name": "自动亮度"
       }
     },
     "number": {
       "screen_brightness": {
-        "name": "屏幕亮度 ({protocol})"
+        "name": "屏幕亮度"
       },
       "screen_timeout": {
-        "name": "屏幕超时时间 ({protocol})"
+        "name": "屏幕超时时间"
       }
     },
     "lock": {
       "temperature_lock": {
-        "name": "温度锁 ({protocol})"
+        "name": "温度锁"
       }
     }
   },

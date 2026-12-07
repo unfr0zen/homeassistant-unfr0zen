@@ -95,7 +95,7 @@ async def test_the_calendar_is_on_the_units_own_device(hass: HomeAssistant, mqtt
     await retained_on_subscribe(hass, setup, f"{BASE}/heating_times", week())
     (device,) = dr.async_entries_for_config_entry(devices, entry.entry_id)
     assert device.via_device_id == nest.id
-    assert device.name == "Nest Thermostat"
+    assert device.name == "Nest Thermostat · MQTT"
     assert device.model == device.serial_number == "02AA01AC"
     assert er.async_get(hass).async_get("calendar.nest_thermostat_heating_schedule").device_id == nest.id
 
@@ -118,7 +118,7 @@ async def test_existing_entry_follows_device_and_area_without_changing_its_calen
     )
     setup = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
     await retained_on_subscribe(hass, setup, f"{BASE}/heating_times", week())
-    assert entry.title == "Nest Thermostat · MQTT"
+    assert entry.title == "Nest Thermostat"
 
     assert er.async_get(hass).async_get(existing.entity_id).device_id is None
 
@@ -132,13 +132,13 @@ async def test_existing_entry_follows_device_and_area_without_changing_its_calen
     )
     devices.async_update_device(nest.id, name_by_user="Landing Nest", area_id=room.id)
     await hass.async_block_till_done()
-    assert entry.title == "Landing Nest · MQTT"
+    assert entry.title == "Landing Nest"
     (device,) = dr.async_entries_for_config_entry(devices, entry.entry_id)
     assert device.area_id == room.id
-    assert device.name == "Landing Nest"
+    assert device.name == "Landing Nest · MQTT"
     areas.async_update(room.id, name="Landing")
     await hass.async_block_till_done()
-    assert entry.title == "Landing Nest · MQTT"
+    assert entry.title == "Landing Nest"
     assert hass.states.get(existing.entity_id) is not None
     assert er.async_get(hass).async_get(existing.entity_id).device_id == nest.id
 
@@ -151,11 +151,11 @@ async def test_device_controls_work_while_the_calendar_retries(hass, mqtt_mock, 
     with patch("custom_components.unfr0zen.mqtt_backend.READ_TIMEOUT", 0):
         await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.title == "Nest Thermostat · MQTT"
+    assert entry.title == "Nest Thermostat"
     assert "No schedule received over MQTT" in caplog.text
     assert hass.states.get(ENTITY) is None
-    button = "button.nest_thermostat_wake_screen"
-    update = "update.nest_thermostat_unfr0zen"
+    button = "button.nest_thermostat_mqtt_wake_screen"
+    update = "update.nest_thermostat_mqtt_unfr0zen"
     assert hass.states.get(update).state == "unavailable"
     assert hass.states.get(button).state == "unavailable"
     async_fire_mqtt_message(hass, f"{BASE}/availability", "online")
