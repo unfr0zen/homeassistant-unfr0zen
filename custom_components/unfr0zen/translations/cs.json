@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Zámek teploty"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Motiv {theme}"
+      }
     }
   },
   "services": {

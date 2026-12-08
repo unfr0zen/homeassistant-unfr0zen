@@ -9,12 +9,13 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
+from pytest_homeassistant_custom_component.common import async_fire_mqtt_message, async_fire_time_changed
 
 from custom_components.unfr0zen import themes
 from custom_components.unfr0zen.link import entity_prefix
-from custom_components.unfr0zen.themes import CATALOG, ThemeCatalog, validate_catalog
+from custom_components.unfr0zen.themes import CATALOG, CATALOG_DELAY, ThemeCatalog, theme_catalog, validate_catalog
 
 from .conftest import only, week
 from .test_hot_water_mqtt import BASE, setup
@@ -908,3 +909,113 @@ async def test_removing_the_entry_deletes_its_saved_job(hass, mqtt_mock, device)
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert await themes.ThemeManager._store(hass, entry).async_load() is None
+
+
+async def serve(_hass, url, _limit):
+    """The catalogue and the theme's package, as GitHub serves them."""
+    return CATALOG_BYTES if url == CATALOG else PACKAGE
+
+
+def with_paper(hass, sha256, version="0.9.0"):
+    """The thermostat's inventory with an older Paper from the catalogue."""
+    paper = {"id": "paper", "label": "Paper", "source": "managed", "version": version, "sha256": sha256}
+    async_fire_mqtt_message(
+        hass, f"{BASE}/theme_install/inventory", json.dumps(INVENTORY | {"themes": [*INVENTORY["themes"], paper]})
+    )
+
+
+def theme_update(hass, entry, theme_id):
+    unique_id = f"{entity_prefix(only(entry))}-theme_update-{theme_id}"
+    return er.async_get(hass).async_get_entity_id("update", "unfr0zen", unique_id)
+
+
+async def test_a_catalogue_theme_on_the_thermostat_is_updated_from_home_assistant(hass, mqtt_mock, device):
+    entry, manager, _ = device
+    with_paper(hass, "0" * 64)
+    await hass.async_block_till_done()
+    paper = theme_update(hass, entry, "paper")
+    # Until the catalogue loads, the installed revision is the latest known.
+    assert hass.states.get(paper).state == "off"
+    with patch.object(themes, "download", side_effect=serve):
+        async_fire_time_changed(hass, dt_util.utcnow() + CATALOG_DELAY)
+        await hass.async_block_till_done()
+    state = hass.states.get(paper)
+    assert state.state == "on"
+    assert state.attributes["installed_version"] == "0.9.0"
+    assert state.attributes["latest_version"] == ITEM["version"]
+    assert state.attributes["title"] == "Paper"
+    assert state.attributes["entity_picture"] == ITEM["preview"]
+    assert state.attributes["release_url"] == "https://github.com/unfr0zen/themes/tree/main/themes/paper"
+
+    messages = firmware(hass, mqtt_mock)
+    with patch.object(themes, "download", side_effect=serve):
+        await hass.services.async_call("update", "install", {"entity_id": paper}, blocking=True)
+    assert [m["op"] for m in messages] == ["begin", "chunk", "chunk", "chunk", "finish"]
+    assert manager.progress == {"state": "installed", "id": "paper", "offset": len(PACKAGE), "size": len(PACKAGE)}
+    with_paper(hass, SHA256, ITEM["version"])
+    await hass.async_block_till_done()
+    assert hass.states.get(paper).state == "off"
+    # The catalogue's package is installed, whatever version the thermostat reports.
+    with_paper(hass, SHA256, "0.9.0")
+    await hass.async_block_till_done()
+    assert hass.states.get(paper).state == "off"
+
+
+async def test_a_release_the_thermostat_refuses_fails_the_update(hass, mqtt_mock, device):
+    entry, _, _ = device
+    with_paper(hass, "0" * 64)
+    with patch.object(themes, "download", side_effect=serve):
+        await theme_catalog(hass).get()
+        firmware(hass, mqtt_mock, finish_error="theme failed runtime validation")
+        with pytest.raises(HomeAssistantError) as raised:
+            await hass.services.async_call(
+                "update", "install", {"entity_id": theme_update(hass, entry, "paper")}, blocking=True
+            )
+    assert raised.value.translation_key == "theme_device_cannot_draw"
+
+
+async def test_updates_queue_rather_than_find_the_thermostat_busy(hass, mqtt_mock, device):
+    _, manager, _ = device
+    with_paper(hass, "0" * 64)
+    messages = firmware(hass, mqtt_mock)
+    catalog = theme_catalog(hass)
+    held = asyncio.Event()
+
+    async def slow(hass, url, limit):
+        # The first package download is held until the second install has asked.
+        if url != CATALOG and not held.is_set():
+            await held.wait()
+        return await serve(hass, url, limit)
+
+    with patch.object(themes, "download", side_effect=slow):
+        first = asyncio.create_task(manager.install("paper", catalog))
+        while not manager.busy:
+            await asyncio.sleep(0)
+        second = asyncio.create_task(manager.install("paper", catalog))
+        for _ in range(20):
+            await asyncio.sleep(0)
+        held.set()
+        await asyncio.gather(first, second)
+    begins = [m["job"] for m in messages if m["op"] == "begin"]
+    assert len(begins) == 2 and begins[0] != begins[1]
+
+
+async def test_theme_updates_follow_the_thermostats_catalogue_themes(hass, device):
+    entry, _, _ = device
+    await hass.async_block_till_done()
+    # Stock and local themes have no catalogue release to update to.
+    assert theme_update(hass, entry, "stock") is None
+    assert theme_update(hass, entry, "local") is None
+    old = theme_update(hass, entry, "old")
+    assert hass.states.get(old).state == "off", "not in the catalogue: nothing to update to"
+    with_paper(hass, "0" * 64)
+    await hass.async_block_till_done()
+    assert theme_update(hass, entry, "paper")
+    # Removed from the thermostat, its update goes; no inventory removes nothing.
+    async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", "")
+    await hass.async_block_till_done()
+    assert theme_update(hass, entry, "paper") and theme_update(hass, entry, "old")
+    async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", json.dumps(INVENTORY))
+    await hass.async_block_till_done()
+    assert theme_update(hass, entry, "paper") is None
+    assert theme_update(hass, entry, "old")

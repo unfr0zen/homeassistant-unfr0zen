@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Bloqueo de temperatura"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Tema {theme}"
+      }
     }
   },
   "services": {

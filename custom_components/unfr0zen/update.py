@@ -1,4 +1,5 @@
-"""Read-only status of the thermostat's unfr0zen firmware update."""
+"""Read-only status of the thermostat's unfr0zen firmware update, and an
+update for each catalogue theme installed on it."""
 
 from collections.abc import Callable, Mapping
 import json
@@ -10,18 +11,74 @@ from homeassistant.const import STATE_UNAVAILABLE, EntityCategory
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 
 from . import ScheduleConfigEntry
 from .const import CONF_BASE, CONF_NAME, CONF_TRANSPORT, NESTLOCAL, Z2M
 from .device import thermostat_device
 from .link import entity_prefix, link, per_link
+from .themes import CATALOG_DELAY, CATALOG_REFRESH, ThemeCatalog, manifest_for, theme_catalog
+
+THEMES_URL = "https://github.com/unfr0zen/themes/tree/main/themes/"
 
 
 async def _setup_connection(
     hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     async_add_entities([ThermostatUpdate(entry)])
+    if entry.runtime_data.themes is not None:
+        _follow_themes(hass, entry, async_add_entities)
+
+
+def _theme_unique_id(entry: ScheduleConfigEntry, theme_id: str) -> str:
+    return f"{entity_prefix(entry)}-theme_update-{theme_id}"
+
+
+@callback
+def _follow_themes(
+    hass: HomeAssistant, entry: ScheduleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> None:
+    """An update entity for each catalogue theme the thermostat has, added
+    and removed as its inventory changes. The catalogue is fetched
+    CATALOG_DELAY after setup, out of Home Assistant's start, then every
+    CATALOG_REFRESH for new releases."""
+    manager = entry.runtime_data.themes
+    catalog = theme_catalog(hass)
+    registry = er.async_get(hass)
+    prefix = _theme_unique_id(entry, "")
+    shown: set[str] = set()
+
+    @callback
+    def follow() -> None:
+        # No inventory says nothing about the themes: they stay, unavailable.
+        if not manager.inventory:
+            return
+        managed = {theme["id"] for theme in manager.inventory["themes"] if theme["source"] == "managed"}
+        for entity in er.async_entries_for_config_entry(registry, entry.config_entry.entry_id):
+            if (
+                entity.domain == "update"
+                and entity.unique_id.startswith(prefix)
+                and entity.unique_id.removeprefix(prefix) not in managed
+            ):
+                registry.async_remove(entity.entity_id)
+        shown.intersection_update(managed)
+        new = sorted(managed - shown)
+        shown.update(new)
+        if new:
+            async_add_entities([ThemeUpdate(entry, theme_id, catalog) for theme_id in new])
+
+    async def load(_now: Any) -> None:
+        if manager.inventory:
+            await catalog.get()
+
+    async def refresh(_now: Any) -> None:
+        if manager.inventory:
+            await catalog.get(refresh=True)
+
+    entry.async_on_unload(entry.runtime_data.display.async_add_listener(follow))
+    entry.async_on_unload(async_call_later(hass, CATALOG_DELAY, load))
+    entry.async_on_unload(async_track_time_interval(hass, refresh, CATALOG_REFRESH))
+    follow()
 
 
 class ThermostatUpdate(UpdateEntity):
@@ -126,6 +183,96 @@ class ThermostatUpdate(UpdateEntity):
         self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, bind))
         self.async_on_remove(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, bind))
         bind()
+
+
+class ThemeUpdate(UpdateEntity):
+    """A catalogue theme installed on the thermostat. The catalogue's signed
+    package is its release: installing it sends that package, as the themes
+    card does."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "theme"
+    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
+    _attr_should_poll = False
+
+    def __init__(self, entry: ScheduleConfigEntry, theme_id: str, catalog: ThemeCatalog) -> None:
+        self.entry = entry
+        self.theme_id = theme_id
+        self.catalog = catalog
+        self.manager = entry.runtime_data.themes
+        self.device_entry = entry.runtime_data.device
+        self._attr_unique_id = _theme_unique_id(entry, theme_id)
+        self._attr_release_url = THEMES_URL + theme_id
+        installed = self._installed
+        self._attr_translation_placeholders = {"theme": installed["label"] if installed else theme_id}
+
+    @property
+    def _installed(self) -> dict | None:
+        themes = self.manager.inventory.get("themes", ())
+        return next((t for t in themes if t["id"] == self.theme_id and t["source"] == "managed"), None)
+
+    @property
+    def available(self) -> bool:
+        return self._installed is not None and self.manager.online
+
+    @property
+    def installed_version(self) -> str | None:
+        installed = self._installed
+        return installed.get("version") if installed else None
+
+    @property
+    def latest_version(self) -> str | None:
+        release = self.catalog.item(self.theme_id)
+        return release["version"] if release else self.installed_version
+
+    @property
+    def title(self) -> str | None:
+        release = self.catalog.item(self.theme_id)
+        return release["name"] if release else None
+
+    @property
+    def release_summary(self) -> str | None:
+        release = self.catalog.item(self.theme_id)
+        return release["description"][:255] if release else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        release = self.catalog.item(self.theme_id)
+        return release["preview"] if release else super().entity_picture
+
+    @property
+    def in_progress(self) -> bool:
+        progress = self.manager.progress
+        return (
+            self.manager.busy
+            and progress.get("id") == self.theme_id
+            and progress.get("state") in ("downloading", "receiving")
+        )
+
+    @property
+    def update_percentage(self) -> int | None:
+        progress = self.manager.progress
+        if not self.in_progress or progress.get("state") != "receiving" or not progress.get("size"):
+            return None
+        return int(progress["offset"] * 100 / progress["size"])
+
+    def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
+        """Out of date when the installed revision is not the catalogue's
+        package; by version where the thermostat reports no digest."""
+        release, installed = self.catalog.item(self.theme_id), self._installed
+        if release is None or installed is None:
+            return False
+        if installed.get("sha256"):
+            return manifest_for(release)["sha256"] != installed["sha256"]
+        return super().version_is_newer(latest_version, installed_version)
+
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
+        await self.manager.install(self.theme_id, self.catalog)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self.entry.runtime_data.display.async_add_listener(self.async_write_ha_state))
+        self.async_on_remove(self.catalog.async_add_listener(self.async_write_ha_state))
 
 
 async_setup_entry = per_link(_setup_connection)

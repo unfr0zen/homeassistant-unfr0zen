@@ -4,6 +4,7 @@ import asyncio
 import base64
 from collections.abc import Callable
 import contextlib
+from datetime import timedelta
 import hashlib
 import json
 import logging
@@ -48,6 +49,11 @@ TIMEOUT = 15
 # How long a request waits out another exchange on the same link, such as an
 # inventory query over Zigbee, before reporting the thermostat busy.
 BUSY_WAIT = 60
+# How often a thermostat with themes has the catalogue fetched again, so its
+# themes' update entities learn of new releases.
+CATALOG_REFRESH = timedelta(hours=6)
+CATALOG_DELAY = timedelta(seconds=30)
+CATALOG_DATA = f"{DOMAIN}_theme_catalog"
 
 
 def preview_url(url: Any, theme_id: str, state: str, digest: str) -> bool:
@@ -333,40 +339,66 @@ class ThemeCatalog:
         self.items: list[dict] | None = None
         self.warning: str | None = None
         self.warning_key: str | None = None
+        self.listeners: list[Callable[[], None]] = []
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Calls listener whenever the catalogue's themes change."""
+        self.listeners.append(listener)
+        return lambda: self.listeners.remove(listener)
+
+    def item(self, theme_id: str) -> dict | None:
+        """The catalogue's release of a theme, once the catalogue is loaded."""
+        return next((item for item in self.items or () if item["id"] == theme_id), None)
 
     async def get(self, refresh: bool = False) -> dict:
         async with self.lock:
-            if self.items is not None and not refresh:
-                return {"themes": self.items, "warning": self.warning, "warning_key": self.warning_key}
-            try:
-                self.items = validate_catalog(
-                    json.loads(
-                        (await download(self.hass, CATALOG, MAX_CATALOG)).decode("utf-8"),
-                        object_pairs_hook=_unique_fields,
-                    )
+            before = self.items
+            result = await self._get(refresh)
+        if self.items != before:
+            for listener in list(self.listeners):
+                listener()
+        return result
+
+    async def _get(self, refresh: bool) -> dict:
+        if self.items is not None and not refresh:
+            return {"themes": self.items, "warning": self.warning, "warning_key": self.warning_key}
+        try:
+            self.items = validate_catalog(
+                json.loads(
+                    (await download(self.hass, CATALOG, MAX_CATALOG)).decode("utf-8"),
+                    object_pairs_hook=_unique_fields,
                 )
-                await self.store.async_save(self.items)
-                self.warning = self.warning_key = None
-                return {"themes": self.items}
-            except (
-                ClientError,
-                TimeoutError,
-                ValueError,
-                KeyError,
-                TypeError,
-                RecursionError,
-                HomeAssistantError,
-            ) as err:
-                if self.items is None:
-                    cached = await self.store.async_load()
-                    try:
-                        self.items = validate_catalog({"schema": 1, "themes": cached})
-                    except ValueError, KeyError, TypeError:
-                        self.items = None
-                _LOGGER.warning("Could not refresh the theme catalogue: %s", err)
-                self.warning_key = "theme_catalogue_stale" if self.items is not None else "theme_catalogue_missing"
-                self.warning = str(error(self.warning_key))
-                return {"themes": self.items or [], "warning": self.warning, "warning_key": self.warning_key}
+            )
+            await self.store.async_save(self.items)
+            self.warning = self.warning_key = None
+            return {"themes": self.items}
+        except (
+            ClientError,
+            TimeoutError,
+            ValueError,
+            KeyError,
+            TypeError,
+            RecursionError,
+            HomeAssistantError,
+        ) as err:
+            if self.items is None:
+                cached = await self.store.async_load()
+                try:
+                    self.items = validate_catalog({"schema": 1, "themes": cached})
+                except ValueError, KeyError, TypeError:
+                    self.items = None
+            _LOGGER.warning("Could not refresh the theme catalogue: %s", err)
+            self.warning_key = "theme_catalogue_stale" if self.items is not None else "theme_catalogue_missing"
+            self.warning = str(error(self.warning_key))
+            return {"themes": self.items or [], "warning": self.warning, "warning_key": self.warning_key}
+
+
+def theme_catalog(hass: HomeAssistant) -> ThemeCatalog:
+    """The catalogue every thermostat, card and update entity shares."""
+    if CATALOG_DATA not in hass.data:
+        hass.data[CATALOG_DATA] = ThemeCatalog(hass)
+    return hass.data[CATALOG_DATA]
 
 
 class ThemeManager:
@@ -391,6 +423,7 @@ class ThemeManager:
         self.job: str | None = None
         self.expected: Callable[[dict], bool] = lambda value: True
         self.resumed = False
+        self.install_lock = asyncio.Lock()
 
     @staticmethod
     def _store(hass: HomeAssistant, entry) -> Store:
@@ -568,6 +601,21 @@ class ThemeManager:
                 raise error("theme_remove_active")
             self._launch(self._start_command(op, theme_id))
 
+    async def install(self, theme_id: str, catalog: ThemeCatalog) -> None:
+        """Installs a catalogue theme and waits until the thermostat commits it.
+        Installs through here queue, so updating several themes at once does
+        not find the thermostat busy."""
+        async with self.install_lock:
+            await self.action("install", theme_id, catalog)
+            if self.task is not None:
+                # Waited for, not awaited: a cancelled caller leaves the transfer running.
+                await asyncio.wait({self.task})
+            if self.progress.get("state") != "installed" or self.progress.get("id") != theme_id:
+                raise error(
+                    self.progress.get("error_key") or "theme_install_unconfirmed",
+                    **self.progress.get("error_placeholders", {}),
+                )
+
     async def _stop_install(self) -> None:
         """Stops a running download or transfer, then cancels its job on the thermostat."""
         task = self.task
@@ -685,7 +733,7 @@ def send_error(connection, msg_id: int, code: str, err: HomeAssistantError) -> N
 
 
 def register_theme_api(hass: HomeAssistant) -> None:
-    catalog = ThemeCatalog(hass)
+    catalog = theme_catalog(hass)
 
     @websocket_api.websocket_command(
         {
