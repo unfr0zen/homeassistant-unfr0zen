@@ -2512,6 +2512,10 @@ const THEME_STYLES = `
   .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .facts a { color: var(--u0-accent); }
   .detail-action { display: flex; justify-content: flex-end; }
+  /* Fill: a fixed grid height, which the list stretches or scrolls to. */
+  :host([fill]) { height: 100%; }
+  :host([fill][layout="card"]) ha-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+  :host([fill][layout="card"]) .list { max-height: none; flex: 1; min-height: 0; }
   /* Split: the installed themes and the marketplace side by side, each
      filling the height it is given. */
   :host([layout="split"]) { height: 100%; container-name: themes-split; }
@@ -2571,6 +2575,8 @@ class Unfr0zenThemesCard extends HTMLElement {
     // The panel's layout: the marketplace beside the list, not in a dialog.
     this._split = config.layout === "split";
     this.setAttribute?.("layout", this._split ? "split" : "card");
+    // A fixed height from the dashboard's layout editor: the list fills it.
+    this.toggleAttribute?.("fill", typeof config.grid_options?.rows === "number");
     this._shopReady = false;
     this._state = this._hass?.states[config.entity];
     this._catalog = null;
