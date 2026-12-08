@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Temperatursperre"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Design {theme}"
+      }
     }
   },
   "services": {

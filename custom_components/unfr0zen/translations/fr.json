@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Verrouillage de température"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Thème {theme}"
+      }
     }
   },
   "services": {

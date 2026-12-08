@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Temperatuurvergrendeling"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Thema {theme}"
+      }
     }
   },
   "services": {

@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "Temperaturlås"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "Tema {theme}"
+      }
     }
   },
   "services": {

@@ -226,7 +226,11 @@ Installation does not activate a theme automatically.
 Radio transfers use smaller chunks and may take longer than MQTT; keep the thermostat and controller connected.
 
 Every theme but Stock can be deleted, including local ones; pick another theme before deleting the active one.
-Catalogue themes show their version and can be updated from the marketplace. Installs never
+Catalogue themes show their version and can be updated from the marketplace. Each catalogue theme on the
+thermostat also has an update entity, such as `update.nest_thermostat_mqtt_paper_theme`, so new releases appear
+under **Settings → Updates** with the other updates and install from there. Home Assistant checks the catalogue
+shortly after it starts and every six hours; a release is new when its signed package differs from the revision
+on the thermostat. Updates install one at a time and do not change the active theme. Installs never
 overwrite Stock or a local theme. Previously bundled dials kept locally after a firmware update, including modified
 copies, keep their own labels and show as installed in the marketplace when their IDs match catalogue entries;
 the marketplace never offers an install or update over them. Deployment operations require

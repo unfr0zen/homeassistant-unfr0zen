@@ -93,6 +93,11 @@
       "temperature_lock": {
         "name": "温度锁"
       }
+    },
+    "update": {
+      "theme": {
+        "name": "{theme} 主题"
+      }
     }
   },
   "services": {
