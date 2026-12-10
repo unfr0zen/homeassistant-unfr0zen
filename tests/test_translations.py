@@ -35,6 +35,7 @@ def raised_keys():
         "theme_install",
         "theme_install_inventory",
         "theme_install_protocol",
+        "theme_install_revision",
         "theme_install_status",
     }
     for path in PACKAGE.glob("*theme*.py"):
