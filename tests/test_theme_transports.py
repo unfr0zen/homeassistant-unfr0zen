@@ -24,6 +24,7 @@ from custom_components.unfr0zen.native_theme_transport import (
     PROTOCOL,
     REQUEST,
     RESPONSE,
+    REVISION,
     ZIGBEE_CLUSTER,
 )
 from custom_components.unfr0zen.theme_transport import MqttThemeTransport
@@ -207,6 +208,30 @@ async def test_zigbee2mqtt_asks_for_the_inventory_whichever_report_comes_first(h
             report[0](report[1])
         await hass.async_block_till_done()
     send.assert_awaited_once_with({"op": "inventory"})
+
+
+async def test_zigbee2mqtt_asks_for_the_inventory_when_its_revision_changes_instead_of_polling(hass):
+    entry = MagicMock()
+    entry.data = {"transport": "zigbee2mqtt", "base": "zigbee2mqtt", "friendly_name": "Hallway", "ieee": IEEE}
+    entry.async_create_background_task = lambda hass, coro, name: hass.async_create_task(coro)
+    transport = MqttThemeTransport(hass, entry)
+    transport.inventory, transport.status, transport.changed = MagicMock(), MagicMock(), MagicMock()
+    transport.busy = lambda: False
+
+    def state(revision):
+        return MagicMock(retain=False, payload=json.dumps({"theme_install_revision": revision}))
+
+    with patch.object(MqttThemeTransport, "send", AsyncMock()) as send:
+        transport._devices(MagicMock(payload=json.dumps(devices("64516"))))
+        await hass.async_block_till_done()
+        assert send.await_count == 1
+        for revision, asked in ((5, 1), (5, 1), (6, 2)):
+            transport._state(state(revision))
+            await hass.async_block_till_done()
+            assert send.await_count == asked, revision
+        transport.refresh()
+        await hass.async_block_till_done()
+        assert send.await_count == 2, "polled although the converter reports the revision"
 
 
 async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
@@ -394,6 +419,35 @@ async def test_matter_vendor_attributes_over_compatible_server(hass):
         patcher.stop()
 
 
+@pytest.mark.parametrize("reports_revision", [True, False])
+async def test_matter_reads_the_inventory_again_when_its_revision_changes_instead_of_polling(hass, reports_revision):
+    installer = Installer()
+    server = MatterServer(installer)
+    path = f"{MATTER_ENDPOINT}/{MATTER_CLUSTER}/{REVISION}"
+    if reports_revision:
+        server.node.node_data.attributes[path] = 1
+    patcher = patch.object(MatterBackend, "_node", return_value=(server, server.node))
+    entry, manager, _ = await setup_native(hass, "matter", patcher)
+    try:
+        writes = len(server.paths)
+        manager.transport._poll()
+        await wait_query(manager)
+        # Older firmware, without the revision, is still polled.
+        assert (len(server.paths) > writes) != reports_revision
+        writes = len(server.paths)
+        revised = [c for c, f in server.subscribers if f.get("attr_path_filter") == path]
+        assert [f["event_filter"] for _, f in server.subscribers if f.get("attr_path_filter") == path] == [
+            EventType.ATTRIBUTE_UPDATED
+        ]
+        revised[0](EventType.ATTRIBUTE_UPDATED, (server.node.node_id, path, 2))
+        await wait_query(manager)
+        assert len(server.paths) > writes
+        assert manager.transport.evented
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        patcher.stop()
+
+
 async def test_stock_matter_server_deploys_through_the_unit_testing_mailbox(hass):
     installer = Installer()
     server = MatterServer(installer, extension=False, mailbox=True)
@@ -502,6 +556,38 @@ async def test_zha_vendor_attribute_deployment_and_unavailable_fallback(hass):
         assert hass.states.get(entity).state == "unavailable"
         with pytest.raises(HomeAssistantError, match="offline"):
             await manager.action("activate", "stock")
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        patcher.stop()
+        device_patcher.stop()
+
+
+async def test_zha_reads_the_inventory_again_when_the_unit_reports_its_revision(hass):
+    installer = Installer()
+    cluster = zha_cluster(installer)
+
+    def find(_self, cluster_id=0x201):
+        if cluster_id != ZIGBEE_CLUSTER:
+            raise HomeAssistantError("cluster absent")
+        return cluster
+
+    patcher = patch.object(ZhaBackend, "_cluster", find)
+    device_patcher = patch.object(ZhaBackend, "_device", return_value=cluster.endpoint.device)
+    device_patcher.start()
+    entry, manager, _ = await setup_native(hass, "zha", patcher)
+    try:
+        transport = manager.transport
+        with patch.object(type(transport), "_rpc", AsyncMock(return_value=installer.inventory)) as rpc_:
+            transport._poll()
+            await wait_query(manager)
+            assert rpc_.await_count == 1, "polled before any report"
+            cluster.listener_event("attribute_updated", REVISION, 2, None)
+            await hass.async_block_till_done()
+            await wait_query(manager)
+            assert rpc_.await_count == 2
+            transport._poll()
+            await wait_query(manager)
+            assert rpc_.await_count == 2, "polled although the unit reports its revision"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
         patcher.stop()

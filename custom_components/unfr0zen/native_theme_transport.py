@@ -26,12 +26,13 @@ MATTER_CLUSTER = 0xFFF1FC01
 MATTER_MAILBOX = 0xFFF1FC05
 MAILBOX_OCTETS = 0x0019
 ZIGBEE_CLUSTER = 0xFC04
-PROTOCOL, REQUEST, RESPONSE = 0, 1, 2
+PROTOCOL, REQUEST, RESPONSE, REVISION = 0, 1, 2, 3
+# Firmware without the inventory revision is polled; newer firmware reports it.
 INVENTORY_INTERVAL = dt.timedelta(minutes=1)
 
 
 class NativeThemeTransport:
-    """An attribute transport which polls inventory and reads every RPC reply fresh."""
+    """An attribute transport which reads inventory as its revision changes and every RPC reply fresh."""
 
     timeout: int
     chunk_limit: int
@@ -48,11 +49,23 @@ class NativeThemeTransport:
         self.lock = asyncio.Lock()
         self.query: asyncio.Task | None = None
         self.discovered = False
+        # The unit reports its inventory revision: no polling.
+        self.evented = False
 
     async def start(self, inventory: Callable, status: Callable, changed: Callable, busy: Callable) -> None:
         self.inventory, self.status, self.changed, self.busy = inventory, status, changed, busy
-        self.entry.async_on_unload(async_track_time_interval(self.hass, self.refresh, self.interval))
+        self.entry.async_on_unload(async_track_time_interval(self.hass, self._poll, self.interval))
         self.entry.async_on_unload(self.stop)
+        self.refresh()
+
+    @callback
+    def _poll(self, _now=None) -> None:
+        if not self.evented:
+            self.refresh()
+
+    @callback
+    def revised(self) -> None:
+        self.evented = True
         self.refresh()
 
     @callback
@@ -152,7 +165,7 @@ class MatterThemeTransport(NativeThemeTransport):
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
         self.backend = MatterBackend(hass, link(entry)[CONF_DEVICE])
-        self.unsubscribe: Callable | None = None
+        self.unsubscribe: list[Callable] = []
         self.subscribed_node = None
 
     def _connection(self) -> Any:
@@ -160,8 +173,8 @@ class MatterThemeTransport(NativeThemeTransport):
 
         client, node = self.backend._node()
         if self.subscribed_node != (client, node.node_id):
-            if callable(self.unsubscribe):
-                self.unsubscribe()
+            for unsubscribe in self.unsubscribe:
+                unsubscribe()
             self.subscribed_node = (client, node.node_id)
 
             @callback
@@ -172,16 +185,24 @@ class MatterThemeTransport(NativeThemeTransport):
                 else:
                     self.refresh()
 
-            self.unsubscribe = client.subscribe_events(
-                updated, event_filter=EventType.NODE_UPDATED, node_filter=node.node_id
-            )
+            self.unsubscribe = [
+                client.subscribe_events(updated, event_filter=EventType.NODE_UPDATED, node_filter=node.node_id),
+                client.subscribe_events(
+                    lambda event, data: self.revised(),
+                    event_filter=EventType.ATTRIBUTE_UPDATED,
+                    node_filter=node.node_id,
+                    attr_path_filter=self._path(REVISION),
+                ),
+            ]
+        self.evented = self.evented or self._path(REVISION) in node.node_data.attributes
         return client, node
 
     @callback
     def stop(self) -> None:
         super().stop()
-        if callable(self.unsubscribe):
-            self.unsubscribe()
+        for unsubscribe in self.unsubscribe:
+            if callable(unsubscribe):
+                unsubscribe()
 
     def _available(self, connection: Any) -> bool:
         return connection[1].available
@@ -242,9 +263,19 @@ class ZhaThemeTransport(NativeThemeTransport):
     def __init__(self, hass: HomeAssistant, entry) -> None:
         super().__init__(hass, entry)
         self.backend = ZhaBackend(hass, link(entry)[CONF_IEEE])
+        self.listened: Any = None
 
     def _connection(self) -> Any:
-        return self.backend._cluster(ZIGBEE_CLUSTER)
+        cluster = self.backend._cluster(ZIGBEE_CLUSTER)
+        if cluster is not self.listened and callable(getattr(cluster, "add_listener", None)):
+            cluster.add_listener(self)
+            self.listened = cluster
+        return cluster
+
+    def attribute_updated(self, attrid: int, value: Any, *_args: Any) -> None:
+        """zigpy's listener event: the unit reported its inventory revision."""
+        if attrid == REVISION:
+            self.hass.loop.call_soon_threadsafe(self.revised)
 
     def _available(self, connection: Any) -> bool:
         try:

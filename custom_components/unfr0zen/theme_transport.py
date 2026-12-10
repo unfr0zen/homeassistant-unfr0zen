@@ -23,6 +23,7 @@ ZIGBEE_THEME_CLUSTER = "64516"
 INVENTORY_KEY = "theme_install_inventory"
 STATUS_KEY = "theme_install_status"
 PROTOCOL_KEY = "theme_install_protocol"
+REVISION_KEY = "theme_install_revision"
 
 
 class ThemeTransport(Protocol):
@@ -50,6 +51,8 @@ class MqttThemeTransport:
         self.online = True
         self.error = None
         self.supported: bool | None = None
+        # The converter reports the inventory revision: no polling.
+        self.revision: int | None = None
         self.query: asyncio.Task | None = None
         self.request_id: str | None = None
 
@@ -109,6 +112,11 @@ class MqttThemeTransport:
             return
         if payload.get(PROTOCOL_KEY) == 1:
             self._capability(True)
+        revision = payload.get(REVISION_KEY)
+        if isinstance(revision, int) and revision != self.revision:
+            known, self.revision = self.revision is not None, revision
+            if known and self.supported:
+                self._query_inventory()
         if INVENTORY_KEY in payload:
             if isinstance(payload[INVENTORY_KEY], dict) and payload[INVENTORY_KEY].get("protocol") == 1:
                 # As the bridge's device list does, whichever comes first: the
@@ -175,7 +183,7 @@ class MqttThemeTransport:
 
     @callback
     def refresh(self, _now=None) -> None:
-        if not self.direct and self.supported:
+        if not self.direct and self.supported and self.revision is None:
             self._query_inventory()
 
     @callback

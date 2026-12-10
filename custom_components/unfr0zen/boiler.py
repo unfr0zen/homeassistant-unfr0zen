@@ -1,11 +1,12 @@
 """Heat Link telemetry from the thermostat's vendor-specific Matter cluster."""
 
+import contextlib
 from datetime import datetime, timedelta
 import logging
 
 from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
@@ -94,6 +95,12 @@ def mode_path(endpoint, attribute=3):
     return f"{endpoint}/{MODE_SELECT}/{attribute}"
 
 
+def cached(node) -> dict:
+    """The boiler's attributes as the Matter server's subscription keeps them."""
+    modes = {mode_path(t[0], attr) for t in TARGETS if t[0] in node.endpoints for attr in (2, 3)}
+    return {p: v for p, v in node.node_data.attributes.items() if p.startswith(PREFIX) or p in modes}
+
+
 async def setup_boiler(hass, entry, add, entity_class, platform):
     if link(entry)[CONF_TRANSPORT] != MATTER:
         return
@@ -102,16 +109,13 @@ async def setup_boiler(hass, entry, add, entity_class, platform):
         backend = runtime.schedule.backend
 
         async def read():
-            client, node = backend._node()
+            _, node = backend._node()
             if not node.available:
                 raise UpdateFailed("Matter node offline")
             if 64 not in node.endpoints:
                 return {}
-            paths = [
-                PREFIX + "*",
-                *(mode_path(t[0], attr) for t in TARGETS if t[0] in node.endpoints for attr in (2, 3)),
-            ]
-            return await client.read_attribute(node.node_id, paths)
+            # Not asked of the unit, which sleeps: the server's copy is current.
+            return cached(node)
 
         runtime.boiler = DataUpdateCoordinator(
             hass,
@@ -121,6 +125,19 @@ async def setup_boiler(hass, entry, add, entity_class, platform):
             update_interval=timedelta(seconds=60),
             update_method=read,
         )
+        coordinator = runtime.boiler
+        with contextlib.suppress(HomeAssistantError):
+            from matter_server.common.models import EventType
+
+            client, node = backend._node()
+
+            @callback
+            def changed(event, data) -> None:
+                hass.async_create_task(coordinator.async_request_refresh())
+
+            entry.async_on_unload(
+                client.subscribe_events(changed, event_filter=EventType.ATTRIBUTE_UPDATED, node_filter=node.node_id)
+            )
     coordinator = runtime.boiler
     added = set()
 

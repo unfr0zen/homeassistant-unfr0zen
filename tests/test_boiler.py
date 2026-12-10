@@ -7,7 +7,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util.unit_system import METRIC_SYSTEM
 import pytest
 
-from custom_components.unfr0zen.boiler import TARGETS, mode_path
+from custom_components.unfr0zen.boiler import PREFIX, TARGETS, cached, mode_path
 from custom_components.unfr0zen.number import BoilerTarget
 
 
@@ -91,3 +91,15 @@ async def test_dhw_climate_uses_measured_temperature_and_writes_target(hass, cap
     del data[mode_path(77)]
     assert not dhw.available
     assert not any("deprecated" in message and "DomesticHotWater" in message for message in caplog.messages)
+
+
+def test_the_boiler_is_read_from_the_matter_servers_copy():
+    attributes = {
+        PREFIX + "17": 43.5,
+        mode_path(77): 50,
+        mode_path(77, 2): [],
+        mode_path(77, 0): "label",
+        "1/513/0": 2000,
+    }
+    node = SimpleNamespace(endpoints={64: None, 77: None}, node_data=SimpleNamespace(attributes=attributes))
+    assert cached(node) == {PREFIX + "17": 43.5, mode_path(77): 50, mode_path(77, 2): []}
