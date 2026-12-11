@@ -3053,12 +3053,14 @@ window.customIcons.unfr0zen = {
 
 /** Draws again the unfr0zen icons Home Assistant drew before the set above
  * existed: it loads this module after the sidebar can have drawn, and an icon
- * of an unknown set stays blank. */
+ * of an unknown set stays blank. ha-icon marks such an icon legacy and never
+ * clears the mark for a custom set, so it is cleared here. */
 function redrawIcons(root = document, depth = 0) {
   if (depth > 12 || !root?.querySelectorAll) return;
   for (const element of root.querySelectorAll("*")) {
     if (element.localName === "ha-icon" && element.icon?.startsWith("unfr0zen:")) {
       const icon = element.icon;
+      element._legacy = false;
       element.icon = undefined;
       element.icon = icon;
       element.requestUpdate?.();
