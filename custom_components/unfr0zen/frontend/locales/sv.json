@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "OpenTherm-panna",
   "panel_open_boiler": "Öppna pannans enhet",
   "panel_status": "Status",
-  "panel_model": "Modell"
+  "panel_model": "Modell",
+  "panel_sensors": "Sensorer",
+  "panel_open_sensor": "Öppna sensorns enhet"
 }

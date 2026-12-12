@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "OpenTherm-Heizkessel",
   "panel_open_boiler": "Gerät des Heizkessels öffnen",
   "panel_status": "Status",
-  "panel_model": "Modell"
+  "panel_model": "Modell",
+  "panel_sensors": "Sensoren",
+  "panel_open_sensor": "Gerät des Sensors öffnen"
 }
