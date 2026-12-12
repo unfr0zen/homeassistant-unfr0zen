@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "Kotel OpenTherm",
   "panel_open_boiler": "Otevřít zařízení kotle",
   "panel_status": "Stav",
-  "panel_model": "Model"
+  "panel_model": "Model",
+  "panel_sensors": "Čidla",
+  "panel_open_sensor": "Otevřít zařízení čidla"
 }

@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "Kocioł OpenTherm",
   "panel_open_boiler": "Otwórz urządzenie kotła",
   "panel_status": "Stan",
-  "panel_model": "Model"
+  "panel_model": "Model",
+  "panel_sensors": "Czujniki",
+  "panel_open_sensor": "Otwórz urządzenie czujnika"
 }

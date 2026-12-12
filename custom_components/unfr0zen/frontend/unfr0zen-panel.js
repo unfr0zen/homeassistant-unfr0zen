@@ -175,6 +175,32 @@ function boilerOf(hass, unit) {
   return id && hass.devices?.[id] ? id : null;
 }
 
+/** A unit's paired Nest Temperature Sensors, each once by its serial number: the
+ * preferred connection's device for it, else another connection's. */
+function sensorsOf(hass, unit) {
+  const used = best(hass, unit);
+  const connections = [used, ...unit.connections.filter((c) => c !== used)].filter(Boolean);
+  const seen = new Set();
+  return connections
+    .flatMap((c) => c.sensors ?? [])
+    .filter((sensor) => hass.devices?.[sensor.device_id])
+    .filter((sensor) => {
+      const key = sensor.serial ?? sensor.device_id;
+      return !seen.has(key) && seen.add(key);
+    })
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+}
+
+/** A sensor device's temperature, as Home Assistant shows it. */
+function sensorTemperature(hass, deviceId) {
+  const state = Object.values(hass.entities ?? {})
+    .filter((entry) => entry.device_id === deviceId)
+    .map((entry) => hass.states[entry.entity_id])
+    .find((state) => state?.attributes.device_class === "temperature");
+  if (!state || unavailable(state)) return "";
+  return hass.formatEntityState?.(state) ?? `${state.state} ${state.attributes.unit_of_measurement ?? ""}`;
+}
+
 /** A unit's entity for a feature, over its preferred connection for it. */
 function entityOf(hass, unit, key) {
   return best(hass, unit, key)?.entities[key];
@@ -409,12 +435,18 @@ class Unfr0zenPanel extends HTMLElement {
       <button class="route" data-device="${escapeHtml(boiler)}" title="${escapeHtml(t("panel_open_boiler"))}">
         <ha-icon icon="mdi:water-boiler"></ha-icon><span class="what">${escapeHtml(t("panel_opentherm_boiler"))}</span>
         <ha-icon icon="mdi:chevron-right"></ha-icon></button>` : "";
+    const sensors = sensorsOf(this._hass, unit);
+    const sensorRoutes = sensors.length ? `<h3>${escapeHtml(t("panel_sensors"))}</h3>${sensors.map((sensor) => `
+      <button class="route" data-device="${escapeHtml(sensor.device_id)}" title="${escapeHtml(t("panel_open_sensor"))}">
+        <ha-icon icon="mdi:thermometer"></ha-icon><span class="what">${escapeHtml(sensor.name ?? "")}</span>
+        <span class="state">${escapeHtml(sensorTemperature(this._hass, sensor.device_id))}</span>
+        <ha-icon icon="mdi:chevron-right"></ha-icon></button>`).join("")}` : "";
     return `<ha-card class="facts"><h2>${escapeHtml(t("panel_about"))}</h2><dl>
       ${fact(t("panel_area"), escapeHtml(unit.area ?? ""))}
       ${fact(t("panel_serial"), escapeHtml(unit.serial ?? ""))}
       ${fact(t("panel_firmware"), unit.firmware ? `${escapeHtml(unit.firmware)}${updating
         ? `<button class="update" data-more="${escapeHtml(update)}">${escapeHtml(t("panel_update_available"))}</button>` : ""}` : "")}
-      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}${boilerRoute}</div></ha-card>`;
+      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}${boilerRoute}${sensorRoutes}</div></ha-card>`;
   }
 
   /** The ids of the boiler device's entities. */

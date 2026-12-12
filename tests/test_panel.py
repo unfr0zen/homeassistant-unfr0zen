@@ -237,3 +237,33 @@ async def test_each_connection_names_the_boiler_its_integration_lists(hass):
     (unit,) = thermostats(hass)
 
     assert [c["boiler_device_id"] for c in unit["connections"]] == [boiler.id, None]
+
+
+async def test_each_connection_lists_the_sensors_its_integration_links_to_the_unit(hass):
+    mqtt_owner = MockConfigEntry(domain="mqtt")
+    mqtt_owner.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    nest = devices.async_get_or_create(
+        config_entry_id=mqtt_owner.entry_id, identifiers={("mqtt", f"nestlocal_{SERIAL.lower()}")}
+    )
+    for key, name, model in [
+        ("b", "Office Temperature Sensor", "Nest Temperature Sensor"),
+        ("a", "Hall Temperature Sensor", "Nest Temperature Sensor"),
+        ("c", "Boiler", "Boiler"),
+    ]:
+        devices.async_get_or_create(
+            config_entry_id=mqtt_owner.entry_id,
+            identifiers={("mqtt", key)},
+            name=name,
+            model=model,
+            via_device_id=nest.id,
+        )
+    old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
+    await async_merge(hass)
+
+    (unit,) = thermostats(hass)
+
+    assert [s["name"] for s in unit["connections"][0]["sensors"]] == [
+        "Hall Temperature Sensor",
+        "Office Temperature Sensor",
+    ]

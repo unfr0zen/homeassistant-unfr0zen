@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "Chaudière OpenTherm",
   "panel_open_boiler": "Ouvrir l’appareil de la chaudière",
   "panel_status": "État",
-  "panel_model": "Modèle"
+  "panel_model": "Modèle",
+  "panel_sensors": "Capteurs",
+  "panel_open_sensor": "Ouvrir l’appareil du capteur"
 }

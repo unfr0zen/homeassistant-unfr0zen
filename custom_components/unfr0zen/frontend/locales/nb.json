@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "OpenTherm-kjel",
   "panel_open_boiler": "Åpne kjelens enhet",
   "panel_status": "Status",
-  "panel_model": "Modell"
+  "panel_model": "Modell",
+  "panel_sensors": "Sensorer",
+  "panel_open_sensor": "Åpne sensorens enhet"
 }

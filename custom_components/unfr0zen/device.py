@@ -54,6 +54,21 @@ def boiler_device(
     return None
 
 
+SENSOR_MODEL = "Nest Temperature Sensor"
+
+
+def sensor_devices(hass: HomeAssistant, source: dr.DeviceEntry | None) -> list[dr.DeviceEntry]:
+    """The unit's paired Nest Temperature Sensors, as devices its transport's
+    integration links to the unit's own (nestlocal's MQTT discovery, Matter's
+    bridged devices). Zigbee has none."""
+    if source is None:
+        return []
+    # They belong to the unit's own integration entry.
+    entries = dr.async_entries_for_config_entry(dr.async_get(hass), source.config_entry_id)
+    found = [d for d in entries if d.via_device_id == source.id and d.model == SENSOR_MODEL]
+    return sorted(found, key=lambda d: (d.name_by_user or d.name or "").casefold())
+
+
 def _owned_device(hass: HomeAssistant, identifier: tuple[str, str]) -> dr.DeviceEntry | None:
     registry = dr.async_get(hass)
     # Identifiers are unique within the config entry that owns the device.

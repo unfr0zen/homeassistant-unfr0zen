@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "Caldaia OpenTherm",
   "panel_open_boiler": "Apri il dispositivo della caldaia",
   "panel_status": "Stato",
-  "panel_model": "Modello"
+  "panel_model": "Modello",
+  "panel_sensors": "Sensori",
+  "panel_open_sensor": "Apri il dispositivo del sensore"
 }

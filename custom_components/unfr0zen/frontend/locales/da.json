@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "OpenTherm-kedel",
   "panel_open_boiler": "Åbn kedlens enhed",
   "panel_status": "Status",
-  "panel_model": "Model"
+  "panel_model": "Model",
+  "panel_sensors": "Sensorer",
+  "panel_open_sensor": "Åbn sensorens enhed"
 }

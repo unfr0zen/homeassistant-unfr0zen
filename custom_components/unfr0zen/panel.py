@@ -11,7 +11,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
-from .device import boiler_device, default_name, thermostat_device, unit_name
+from .device import boiler_device, default_name, sensor_devices, thermostat_device, unit_name
 from .link import entity_prefix, make_links, stored
 from .merge import rank, source_climate
 
@@ -81,6 +81,10 @@ def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
                 # The device page of the integration the unit is reached through.
                 "device_id": source.id if source else device.id if device else None,
                 "boiler_device_id": boiler.id if boiler else None,
+                "sensors": [
+                    {"device_id": sensor.id, "name": sensor.name_by_user or sensor.name, "serial": sensor.serial_number}
+                    for sensor in sensor_devices(hass, source)
+                ],
                 "entities": {key: value for key, value in found.items() if value},
             }
         )

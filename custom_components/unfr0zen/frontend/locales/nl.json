@@ -181,5 +181,7 @@
   "panel_opentherm_boiler": "OpenTherm-ketel",
   "panel_open_boiler": "Het apparaat van de ketel openen",
   "panel_status": "Status",
-  "panel_model": "Model"
+  "panel_model": "Model",
+  "panel_sensors": "Sensoren",
+  "panel_open_sensor": "Het apparaat van de sensor openen"
 }
