@@ -181,6 +181,7 @@
   "panel_mean": "Média",
   "panel_observed": "Medianas de ciclos de pelo menos 10 minutos. O aumento é medido nos 30 minutos após o fim do aquecimento.",
   "panel_older": "Dias anteriores",
+  "panel_indoor": "Temperatura interna",
   "panel_outdoor": "Temperatura externa",
   "panel_preheat": "Iniciar antes para atingir a temperatura programada",
   "panel_price": "Preço da eletricidade",

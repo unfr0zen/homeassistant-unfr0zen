@@ -181,6 +181,7 @@
   "panel_mean": "Gemiddeld",
   "panel_observed": "Medianen van cycli vanaf 10 minuten. De stijging wordt gemeten in de eerste 30 minuten na het verwarmen.",
   "panel_older": "Eerdere dagen",
+  "panel_indoor": "Binnentemperatuur",
   "panel_outdoor": "Buitentemperatuur",
   "panel_preheat": "Start eerder om de temperatuur op tijd te bereiken",
   "panel_price": "Stroomprijs",

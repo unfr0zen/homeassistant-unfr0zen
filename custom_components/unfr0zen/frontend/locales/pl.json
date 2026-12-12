@@ -181,6 +181,7 @@
   "panel_mean": "Średnia",
   "panel_observed": "Mediany cykli trwających co najmniej 10 minut. Wzrost przez pierwsze 30 minut po wyłączeniu grzania.",
   "panel_older": "Wcześniejsze dni",
+  "panel_indoor": "Temperatura wewnętrzna",
   "panel_outdoor": "Temperatura zewnętrzna",
   "panel_preheat": "Włącz wcześniej, aby osiągnąć temperaturę na czas",
   "panel_price": "Cena prądu",

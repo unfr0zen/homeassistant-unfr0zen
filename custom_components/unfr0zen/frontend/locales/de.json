@@ -181,6 +181,7 @@
   "panel_mean": "Mittelwert",
   "panel_observed": "Medianwerte aus Zyklen ab 10 Minuten. Die Nachwärme wird 30 Minuten nach Heizende erfasst.",
   "panel_older": "Frühere Tage",
+  "panel_indoor": "Innentemperatur",
   "panel_outdoor": "Außentemperatur",
   "panel_preheat": "Früher starten, um den Sollwert rechtzeitig zu erreichen",
   "panel_price": "Strompreis",

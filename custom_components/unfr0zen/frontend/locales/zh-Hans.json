@@ -181,6 +181,7 @@
   "panel_mean": "平均",
   "panel_observed": "至少运行 10 分钟的周期中位数。余热升温指停止制热后 30 分钟内的升温。",
   "panel_older": "更早日期",
+  "panel_indoor": "室内温度",
   "panel_outdoor": "室外温度",
   "panel_preheat": "提前启动以按时达到设定温度",
   "panel_price": "电价",

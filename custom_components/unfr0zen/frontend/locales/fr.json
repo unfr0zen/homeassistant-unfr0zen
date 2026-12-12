@@ -181,6 +181,7 @@
   "panel_mean": "Moyenne",
   "panel_observed": "Médianes des cycles de 10 min ou plus. La hausse est mesurée durant les 30 min après l’arrêt du chauffage.",
   "panel_older": "Jours précédents",
+  "panel_indoor": "Température intérieure",
   "panel_outdoor": "Température extérieure",
   "panel_preheat": "Démarrer en avance pour atteindre la consigne",
   "panel_price": "Prix de l’électricité",

@@ -181,6 +181,7 @@
   "panel_mean": "Average",
   "panel_observed": "Median rates from cycles of at least 10 minutes. Rise is measured in the first 30 minutes after heating stops.",
   "panel_older": "Earlier days",
+  "panel_indoor": "Indoor temperature",
   "panel_outdoor": "Outdoor temperature",
   "panel_preheat": "Start early to reach the scheduled temperature",
   "panel_price": "Electricity price",

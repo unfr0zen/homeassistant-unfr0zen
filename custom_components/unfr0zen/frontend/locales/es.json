@@ -181,6 +181,7 @@
   "panel_mean": "Media",
   "panel_observed": "Medianas de ciclos de al menos 10 minutos. La subida se mide durante los 30 minutos tras apagar la calefacción.",
   "panel_older": "Días anteriores",
+  "panel_indoor": "Temperatura interior",
   "panel_outdoor": "Temperatura exterior",
   "panel_preheat": "Arrancar antes para alcanzar el objetivo a tiempo",
   "panel_price": "Precio de la electricidad",

@@ -181,6 +181,7 @@
   "panel_mean": "Media",
   "panel_observed": "Mediane dei cicli di almeno 10 minuti. La salita si misura nei 30 minuti successivi all’arresto del riscaldamento.",
   "panel_older": "Giorni precedenti",
+  "panel_indoor": "Temperatura interna",
   "panel_outdoor": "Temperatura esterna",
   "panel_preheat": "Avvia prima per raggiungere la temperatura programmata",
   "panel_price": "Prezzo energia elettrica",

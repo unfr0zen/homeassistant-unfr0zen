@@ -181,6 +181,7 @@
   "panel_mean": "Průměr",
   "panel_observed": "Mediány cyklů od 10 minut. Nárůst za prvních 30 minut po skončení topení.",
   "panel_older": "Starší dny",
+  "panel_indoor": "Vnitřní teplota",
   "panel_outdoor": "Venkovní teplota",
   "panel_preheat": "Spustit dříve pro dosažení cíle",
   "panel_price": "Cena elektřiny",

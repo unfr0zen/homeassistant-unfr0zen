@@ -181,6 +181,7 @@
   "panel_mean": "Medel",
   "panel_observed": "Medianer för cykler på minst 10 minuter. Ökning de första 30 minuterna efter uppvärmning.",
   "panel_older": "Tidigare dagar",
+  "panel_indoor": "Inomhustemperatur",
   "panel_outdoor": "Utomhustemperatur",
   "panel_preheat": "Starta tidigare för att nå planerad temperatur",
   "panel_price": "Elpris",

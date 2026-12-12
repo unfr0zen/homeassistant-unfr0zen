@@ -67,6 +67,8 @@ const STYLES = `
     --soft: color-mix(in srgb, var(--text) 5%, transparent);
     --ink: color-mix(in srgb, var(--accent) 72%, var(--text));
     --heat: #f17b35; --cool: #3899ee; --good: #20af87; --delta: #a17ad5;
+    --humidity: color-mix(in srgb, #008aff 70%, var(--text));
+    --outdoor: color-mix(in srgb, #ffa600 50%, var(--text));
     display: flex; flex-direction: column; height: 100dvh; min-height: 0; color: var(--text);
     background: var(--primary-background-color); font: 14px/1.4 var(--ha-font-family-body, Roboto, sans-serif);
     font-variant-numeric: tabular-nums; --mdc-icon-size: 20px;
@@ -125,7 +127,10 @@ const STYLES = `
   .reading { margin: 18px 0 10px; }
   .big { font-size: 48px; line-height: 1.1; font-weight: 350; letter-spacing: -1.5px; }
   .big sup { font-size: 20px; vertical-align: top; line-height: 1.75; letter-spacing: 0; margin-left: 2px; color: var(--muted); }
-  .humidity { color: var(--muted); gap: 3px; font-size: 13px; --mdc-icon-size: 16px; }
+  .indoor { color: var(--text); }
+  .outdoor { color: var(--outdoor); }
+  .humidity { color: var(--humidity); }
+  .row.humidity { gap: 3px; font-size: 13px; --mdc-icon-size: 16px; }
   .target { text-align: end; font-size: 19px; font-weight: 500; padding: 2px 6px; margin-right: -6px; }
   .target small { display: block; font-weight: 400; }
   .spark { display: block; margin: 0 -16px; width: calc(100% + 32px); height: 86px; position: relative; color: var(--tone); }
@@ -393,7 +398,7 @@ const STYLES = `
   .circuit > * { padding: 8px; font-size: 21px; border-radius: 8px; }
   .circuit span, .circuit small { display: flex; color: var(--muted); font-size: 13px; }
   .chart { margin: 14px 12px 40px 50px; }
-  .chart small { color: var(--muted); font-size: 12px; display: block; margin: 9px 0; }
+  .chart small { font-size: 12px; display: block; margin: 9px 0; }
   .plot { position: relative; touch-action: pan-y; cursor: crosshair; user-select: none; }
   .temp-chart, .sub-chart { height: 260px; position: relative; background-image: var(--grid); }
   .sub-chart { height: 76px; }
@@ -516,7 +521,7 @@ const STYLES = `
   @container (max-width: 315px) {
     .actions button { flex-direction: column; font-size: 12px; }
     .big { font-size: 39px; }
-    .humidity { font-size: 12px; }
+    .row.humidity { font-size: 12px; }
     .reading { gap: 4px; }
   }
   @media (max-width: 800px) {
@@ -1204,8 +1209,8 @@ class Unfr0zenPanel extends HTMLElement {
     const attr = data.sensor ? `data-sensor="${escapeHtml(data.sensor)}"` : "";
     const back = data.boiler ? path(g.returnLine, "var(--cool)", 1.6) : "";
     const active = path(g.heating, "var(--heat)", 12) + path(g.cooling, "var(--cool)", 12) + path(g.eco, "var(--good)", 4);
-    const humidity = g.humidity ? `<small>${label("panel_humidity")} (%)</small><div class="sub-chart">
-      ${ticks(g.dry, g.damp, 2, "%")}${svg(path(g.humidity, "var(--green)", 1.6))}</div>` : "";
+    const humidity = g.humidity ? `<small class="humidity">${label("panel_humidity")} (%)</small><div class="sub-chart">
+      ${ticks(g.dry, g.damp, 2, "%")}${svg(path(g.humidity, "var(--humidity)", 1.6))}</div>` : "";
     const modulation = data.boiler && g.modulation ? `<small>${label("panel_modulation")} (%)</small>
       <div class="sub-chart modulation">${ticks(0, 100, 2, "%")}${svg(path(g.modulation, "var(--heat)", 1.6))}</div>` : "";
     const fan = data.fan ? `<small>${icon("mdi:fan")} ${label("panel_fan")} · ${this._duration(data.fan.seconds)}</small>
@@ -1217,21 +1222,22 @@ class Unfr0zenPanel extends HTMLElement {
       const word = key === "delta" ? `ΔT · ${label("panel_flow")} − ${label("panel_return")}`
         : label(key === "price" ? "panel_price" : "panel_outdoor");
       const fmt = key === "price" ? (n) => this._rate(n) : undefined;
-      return `<small>${word} (${escapeHtml(unit)})${key === "price" ? " · " + label("panel_mean") + " " + this._rate(plot.average) : ""}</small>
+      const color = key === "price" ? "muted" : key;
+      return `<small class="${key}">${word} (${escapeHtml(unit)})${key === "price" ? " · " + label("panel_mean") + " " + this._rate(plot.average) : ""}</small>
         <div class="sub-chart">${ticks(min, max, 2, "", fmt)}
-        ${svg(path(paths.unranked, "var(--muted)", 1.6) + path(paths.normal, key === "delta" ? "var(--delta)" : "var(--muted)", 1.6)
+        ${svg(path(paths.unranked, "var(--muted)", 1.6) + path(paths.normal, `var(--${color})`, 1.6)
           + path(paths.high, "var(--danger)", 2) + path(paths.low, "var(--green)", 2))}</div>`;
     };
     const legend = (word, color) => `<span style="--tone:var(--${color})">${label(word)}</span>`;
     const keys = data.boiler ? (g.heating ? legend("panel_burner_on", "heat") : "") : data.sensor ? "" : [
-      legend("temperature", "text"), g.target && legend("panel_target", "green"), g.eco && legend("panel_eco", "good"),
-      data.outdoor && legend("panel_outdoor", "muted"), g.heating && legend("heating", "heat"),
-      g.cooling && legend("cooling", "cool"), g.humidity && legend("panel_humidity", "green"),
+      legend("panel_indoor", "text"), g.target && legend("panel_target", "green"), g.eco && legend("panel_eco", "good"),
+      data.outdoor && legend("panel_outdoor", "outdoor"), g.heating && legend("heating", "heat"),
+      g.cooling && legend("cooling", "cool"), g.humidity && legend("panel_humidity", "humidity"),
       data.price?.paths.low && legend("panel_cheap", "green"), data.price?.paths.normal && legend("panel_normal", "muted"),
       data.price?.paths.high && legend("panel_expensive", "danger"),
     ].filter(Boolean).join("");
     return `<div class="chart ${data.price ? "priced" : ""}">
-      ${data.sensor ? "" : `<small>${label("temperature")} (${escapeHtml(this._degrees)})</small>`}
+      ${data.sensor ? "" : `<small class="${data.boiler ? "" : "indoor"}">${label(data.boiler ? "temperature" : "panel_indoor")} (${escapeHtml(this._degrees)})</small>`}
       <div class="plot" ${attr} style="--grid:${grid}">
         <div class="temp-chart">
           ${svg(`<rect width="1000" height="100" fill="var(--cool)" opacity=".07"/>
@@ -1320,12 +1326,12 @@ class Unfr0zenPanel extends HTMLElement {
       const plot = data[name];
       if (!plot) return "";
       const value = plot.series.find((s) => s.start <= time && time < s.end)?.temp;
-      return `<div>${label(word)} · ${value == null ? "—" : this._rate(value) + " " + escapeHtml(plot.unit)}</div>`;
+      return `<div class="${name}">${label(word)} · ${value == null ? "—" : this._rate(value) + " " + escapeHtml(plot.unit)}</div>`;
     };
     cursor.innerHTML = `<div class="tooltip"><b>${this._date(time)} · ${this._time(time)}</b>
-      <div>${label("temperature")} · ${this._target(row?.temp)}</div>
+      <div>${label("panel_indoor")} · ${this._target(row?.temp)}</div>
       <div>${label("panel_target")} · ${this._target(row?.low, row?.high)}</div>
-      ${row?.humidity != null ? `<div>${label("panel_humidity")} · ${this._number(row.humidity)}%</div>` : ""}
+      ${row?.humidity != null ? `<div class="humidity">${label("panel_humidity")} · ${this._number(row.humidity)}%</div>` : ""}
       ${data.fan ? `<div>${label("panel_fan")} · ${fan?.fan == null ? "—" : label(fan.fan ? "on" : "off")}</div>` : ""}
       ${extra("outdoor", "panel_outdoor")}${extra("price", "panel_price")}
       ${row?.eco ? label("panel_eco") : ""}
@@ -1641,11 +1647,11 @@ class Unfr0zenPanel extends HTMLElement {
   _sensorRows(unit) {
     const state = this._hass.states[entityOf(this._hass, unit, "climate")];
     const attrs = known(state) ? state.attributes : {};
-    const room = [["current_temperature", "mdi:thermometer", "temperature", this._target(attrs.current_temperature)],
-      ["current_humidity", "mdi:water-percent", "panel_humidity", this._number(attrs.current_humidity) + "%"]]
+    const room = [["current_temperature", "mdi:thermometer", "panel_indoor", this._target(attrs.current_temperature)],
+      ["current_humidity", "mdi:water-percent", "panel_humidity", this._number(attrs.current_humidity) + "%", "humidity"]]
       .filter(([key]) => attrs[key] != null)
-      .map(([key, glyph, title, value]) => this._row(glyph, t(title), unit.name, value, "more",
-        entityOf(this._hass, unit, key) ?? state.entity_id)).join("");
+      .map(([key, glyph, title, value, tone]) => this._row(glyph, t(title), unit.name, value, "more",
+        entityOf(this._hass, unit, key) ?? state.entity_id, tone)).join("");
     return room + this._sensorData(unit).map((sensor) => this._row("mdi:bluetooth", sensor.name, this._sensorTime(sensor),
       known(sensor.temperature) ? this._hass.formatEntityState(sensor.temperature) : t("unavailable"), "tab", "sensors", "accent")).join("");
   }
@@ -1861,8 +1867,8 @@ class Unfr0zenPanel extends HTMLElement {
       <div class="big">${this._number(a.current_temperature)}<sup>${escapeHtml(this._degrees)}</sup></div>
       ${graph}
       <div class="row meta">
-        ${a.current_humidity != null ? `<small>${icon("mdi:water-percent")} ${this._number(a.current_humidity)}% ${label("panel_humidity")}</small>` : ""}
-        ${!boiler && known(outdoor) ? `<small>${icon("mdi:thermometer-low")} ${escapeHtml(this._hass.formatEntityState(outdoor))} ${label("panel_outdoor")}</small>` : ""}
+        ${a.current_humidity != null ? `<small class="humidity">${icon("mdi:water-percent")} ${this._number(a.current_humidity)}% ${label("panel_humidity")}</small>` : ""}
+        ${!boiler && known(outdoor) ? `<small class="outdoor">${icon("mdi:thermometer-low")} ${escapeHtml(this._hass.formatEntityState(outdoor))} ${label("panel_outdoor")}</small>` : ""}
         ${!boiler && preheat ? `<small>${icon("mdi:clock-fast")} Early-On</small>` : ""}
         ${!boiler && remaining > 0 ? `<small>${icon("mdi:clock-outline")} ${label("panel_eta")} · ${this._duration(remaining)}</small>` : ""}
         ${!boiler && unit.area ? `<small>${icon("mdi:map-marker-outline")} ${escapeHtml(unit.area)}</small>` : ""}

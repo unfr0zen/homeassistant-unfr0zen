@@ -225,6 +225,21 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".sub-chart.fan")).to_be_visible()
         expect(panel.locator(".chart.priced")).to_be_visible()
         expect(panel.locator(".rhythm-legend")).to_be_visible()
+        history = panel.locator(".history")
+        colors = set()
+        for name in ("Indoor temperature", "Outdoor temperature", "Humidity"):
+            title = history.locator(".chart small").filter(has_text=name)
+            expect(title).to_be_visible()
+            color = title.evaluate("el => getComputedStyle(el).color")
+            marker = history.locator(".legend span").filter(has_text=name)
+            assert marker.evaluate("el => getComputedStyle(el, '::before').backgroundColor") == color
+            assert title.evaluate("""el => {
+                const chart = el.nextElementSibling;
+                return [...chart.querySelectorAll('path[d]:not([d=""])')].some(path =>
+                    getComputedStyle(path).stroke === getComputedStyle(el).color);
+            }""")
+            colors.add(color)
+        assert len(colors) == 3
         preview.set_viewport_size({"width": 1400, "height": 1940})
         shot(panel, "analytics")
         preview.set_viewport_size({"width": 1400, "height": 900})

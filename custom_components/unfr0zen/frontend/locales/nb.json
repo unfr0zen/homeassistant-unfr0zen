@@ -181,6 +181,7 @@
   "panel_mean": "Snitt",
   "panel_observed": "Medianer for sykluser på minst 10 minutter. Stigning de første 30 minuttene etter oppvarming.",
   "panel_older": "Tidligere dager",
+  "panel_indoor": "Innetemperatur",
   "panel_outdoor": "Utetemperatur",
   "panel_preheat": "Start tidlig for å nå planlagt temperatur",
   "panel_price": "Strømpris",

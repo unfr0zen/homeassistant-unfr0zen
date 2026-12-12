@@ -181,6 +181,7 @@
   "panel_mean": "Gennemsnit",
   "panel_observed": "Medianer fra cyklusser på mindst 10 minutter. Stigning i de første 30 minutter efter varmen slukker.",
   "panel_older": "Tidligere dage",
+  "panel_indoor": "Indetemperatur",
   "panel_outdoor": "Udetemperatur",
   "panel_preheat": "Start tidligt for at nå temperaturen til tiden",
   "panel_price": "Elpris",
