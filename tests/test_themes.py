@@ -7,6 +7,7 @@ import json
 from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -1001,7 +1002,7 @@ async def test_updates_queue_rather_than_find_the_thermostat_busy(hass, mqtt_moc
 
 
 async def test_theme_updates_follow_the_thermostats_catalogue_themes(hass, device):
-    entry, _, _ = device
+    entry, _, select_id = device
     await hass.async_block_till_done()
     # Stock and local themes have no catalogue release to update to.
     assert theme_update(hass, entry, "stock") is None
@@ -1011,6 +1012,11 @@ async def test_theme_updates_follow_the_thermostats_catalogue_themes(hass, devic
     with_paper(hass, "0" * 64)
     await hass.async_block_till_done()
     assert theme_update(hass, entry, "paper")
+    registry = er.async_get(hass)
+    updates = [e for e in er.async_entries_for_config_entry(registry, entry.entry_id) if e.domain == "update"]
+    assert len(updates) == 3
+    assert all(e.entity_category == EntityCategory.DIAGNOSTIC for e in updates)
+    assert registry.async_get(select_id).entity_category == EntityCategory.CONFIG
     # Removed from the thermostat, its update goes; no inventory removes nothing.
     async_fire_mqtt_message(hass, f"{BASE}/theme_install/inventory", "")
     await hass.async_block_till_done()

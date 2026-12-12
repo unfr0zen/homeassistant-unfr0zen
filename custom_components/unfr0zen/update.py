@@ -192,6 +192,7 @@ class ThemeUpdate(UpdateEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "theme"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
     _attr_should_poll = False
 
