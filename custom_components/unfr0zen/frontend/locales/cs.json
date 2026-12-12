@@ -176,5 +176,8 @@
   "panel_menu": "Nabídka",
   "panel_rename": "Přejmenovat",
   "panel_name": "Název",
-  "panel_themes": "Motivy"
+  "panel_themes": "Motivy",
+  "panel_boiler": "Kotel",
+  "panel_opentherm_boiler": "Kotel OpenTherm",
+  "panel_open_boiler": "Otevřít zařízení kotle"
 }

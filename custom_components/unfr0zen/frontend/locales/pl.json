@@ -176,5 +176,8 @@
   "panel_menu": "Menu",
   "panel_rename": "Zmień nazwę",
   "panel_name": "Nazwa",
-  "panel_themes": "Motywy"
+  "panel_themes": "Motywy",
+  "panel_boiler": "Kocioł",
+  "panel_opentherm_boiler": "Kocioł OpenTherm",
+  "panel_open_boiler": "Otwórz urządzenie kotła"
 }

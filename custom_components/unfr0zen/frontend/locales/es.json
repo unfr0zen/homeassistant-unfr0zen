@@ -176,5 +176,8 @@
   "panel_menu": "Menú",
   "panel_rename": "Cambiar nombre",
   "panel_name": "Nombre",
-  "panel_themes": "Temas"
+  "panel_themes": "Temas",
+  "panel_boiler": "Caldera",
+  "panel_opentherm_boiler": "Caldera OpenTherm",
+  "panel_open_boiler": "Abrir el dispositivo de la caldera"
 }

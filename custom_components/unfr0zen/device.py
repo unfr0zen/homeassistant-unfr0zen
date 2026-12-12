@@ -38,6 +38,24 @@ def thermostat_device(hass: HomeAssistant, data: Mapping[str, Any]) -> dr.Device
         identifier = ("mqtt", f"zigbee2mqtt_{data[CONF_IEEE]}")
     else:
         identifier = (ZHA, data[CONF_IEEE])
+    return _owned_device(hass, identifier)
+
+
+def boiler_device(
+    hass: HomeAssistant, data: Mapping[str, Any], connection: dr.DeviceEntry | None
+) -> dr.DeviceEntry | None:
+    """The unit's OpenTherm boiler as the connection's transport lists it: nestlocal's
+    MQTT discovery, or the boiler.py device over Matter. None without a boiler."""
+    transport = data[CONF_TRANSPORT]
+    if transport == NESTLOCAL:
+        return _owned_device(hass, ("mqtt", f"nestlocal_{data[CONF_BASE].rsplit('/', 1)[-1].lower()}_boiler"))
+    if transport == MATTER and connection:
+        return _owned_device(hass, (DOMAIN, f"{connection.id}_opentherm"))
+    return None
+
+
+def _owned_device(hass: HomeAssistant, identifier: tuple[str, str]) -> dr.DeviceEntry | None:
+    registry = dr.async_get(hass)
     # Identifiers are unique within the config entry that owns the device.
     for owner in hass.config_entries.async_entries(identifier[0]):
         if device := registry.async_get_device_by_identifier(identifier, owner.entry_id):

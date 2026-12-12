@@ -167,6 +167,13 @@ function best(hass, unit, key) {
     ?? having[0] ?? null;
 }
 
+/** A unit's OpenTherm boiler device, as its preferred connection's integration lists it. */
+function boilerOf(hass, unit) {
+  const used = best(hass, unit);
+  const id = used?.boiler_device_id ?? unit.connections.find((connection) => connection.boiler_device_id)?.boiler_device_id;
+  return id && hass.devices?.[id] ? id : null;
+}
+
 /** A unit's entity for a feature, over its preferred connection for it. */
 function entityOf(hass, unit, key) {
   return best(hass, unit, key)?.entities[key];
@@ -302,7 +309,11 @@ class Unfr0zenPanel extends HTMLElement {
 
   _links(unit) {
     const used = best(this._hass, unit);
-    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c, c === used)).join("")}</span>`;
+    const boiler = boilerOf(this._hass, unit);
+    const label = t("panel_open_boiler");
+    const boilerLink = boiler ? `<button class="link up" data-device="${escapeHtml(boiler)}" title="${escapeHtml(label)}"
+      aria-label="${escapeHtml(label)}"><ha-icon icon="mdi:water-boiler"></ha-icon></button>` : "";
+    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c, c === used)).join("")}${boilerLink}</span>`;
   }
 
   /** A unit's room temperature, from its climate entity over the connection it runs on. */
@@ -391,12 +402,17 @@ class Unfr0zenPanel extends HTMLElement {
         <ha-icon icon="${protocol.icon}"></ha-icon><span class="what">${protocol.name}</span>
         <span class="state">${escapeHtml(state)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
     }).join("");
+    const boiler = boilerOf(this._hass, unit);
+    const boilerRoute = boiler ? `<h3>${escapeHtml(t("panel_boiler"))}</h3>
+      <button class="route" data-device="${escapeHtml(boiler)}" title="${escapeHtml(t("panel_open_boiler"))}">
+        <ha-icon icon="mdi:water-boiler"></ha-icon><span class="what">${escapeHtml(t("panel_opentherm_boiler"))}</span>
+        <ha-icon icon="mdi:chevron-right"></ha-icon></button>` : "";
     return `<ha-card class="facts"><h2>${escapeHtml(t("panel_about"))}</h2><dl>
       ${fact(t("panel_area"), escapeHtml(unit.area ?? ""))}
       ${fact(t("panel_serial"), escapeHtml(unit.serial ?? ""))}
       ${fact(t("panel_firmware"), unit.firmware ? `${escapeHtml(unit.firmware)}${updating
         ? `<button class="update" data-more="${escapeHtml(update)}">${escapeHtml(t("panel_update_available"))}</button>` : ""}` : "")}
-      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}</div></ha-card>`;
+      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}${boilerRoute}</div></ha-card>`;
   }
 
   /** A card, made once per unit, tab and entity, and kept while shown. */
