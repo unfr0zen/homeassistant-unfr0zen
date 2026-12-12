@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Thermischer Status"
-      },
       "heating_rate": {
         "name": "Aufheizrate"
       },

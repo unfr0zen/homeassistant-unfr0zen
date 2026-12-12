@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "智能状态"
-      },
       "heating_rate": {
         "name": "升温速度"
       },

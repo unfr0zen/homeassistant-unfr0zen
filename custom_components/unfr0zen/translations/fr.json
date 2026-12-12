@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Bilan thermique"
-      },
       "heating_rate": {
         "name": "Vitesse de chauffe"
       },

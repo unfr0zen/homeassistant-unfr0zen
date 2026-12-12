@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Tepelný stav"
-      },
       "heating_rate": {
         "name": "Rychlost ohřevu"
       },

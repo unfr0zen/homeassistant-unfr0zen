@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Termisk status"
-      },
       "heating_rate": {
         "name": "Uppvärmningshastighet"
       },

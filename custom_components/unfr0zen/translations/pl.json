@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Stan cieplny"
-      },
       "heating_rate": {
         "name": "Tempo grzania"
       },

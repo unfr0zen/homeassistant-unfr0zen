@@ -90,9 +90,6 @@
       }
     },
     "sensor": {
-      "smart_status": {
-        "name": "Estado térmico"
-      },
       "heating_rate": {
         "name": "Ritmo de calentamiento"
       },
