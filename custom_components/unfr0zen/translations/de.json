@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "Thermischer Status"
+      },
+      "heating_rate": {
+        "name": "Aufheizrate"
+      },
+      "cooling_rate": {
+        "name": "Abkühlrate"
+      },
+      "idle_drift": {
+        "name": "Änderung im Leerlauf"
+      },
+      "rise_after_heating": {
+        "name": "Nachwärme"
       }
     },
     "lock": {

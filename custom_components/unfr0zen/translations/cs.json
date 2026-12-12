@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "Tepelný stav"
+      },
+      "heating_rate": {
+        "name": "Rychlost ohřevu"
+      },
+      "cooling_rate": {
+        "name": "Rychlost chlazení"
+      },
+      "idle_drift": {
+        "name": "Změna v klidu"
+      },
+      "rise_after_heating": {
+        "name": "Doběh tepla"
       }
     },
     "lock": {

@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "Estado térmico"
+      },
+      "heating_rate": {
+        "name": "Taxa de aquecimento"
+      },
+      "cooling_rate": {
+        "name": "Taxa de resfriamento"
+      },
+      "idle_drift": {
+        "name": "Variação em repouso"
+      },
+      "rise_after_heating": {
+        "name": "Aumento após aquecer"
       }
     },
     "lock": {

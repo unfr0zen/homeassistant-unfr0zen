@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "Bilan thermique"
+      },
+      "heating_rate": {
+        "name": "Vitesse de chauffe"
+      },
+      "cooling_rate": {
+        "name": "Vitesse de refroidissement"
+      },
+      "idle_drift": {
+        "name": "Variation au repos"
+      },
+      "rise_after_heating": {
+        "name": "Hausse après chauffage"
       }
     },
     "lock": {

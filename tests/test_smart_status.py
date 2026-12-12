@@ -6,6 +6,7 @@ from unittest.mock import patch
 from homeassistant.exceptions import PlatformNotReady
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_system import METRIC_SYSTEM, US_CUSTOMARY_SYSTEM
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
@@ -97,7 +98,9 @@ async def test_recorder_carry_in_counts_for_coverage_but_not_as_a_temperature_sa
     assert data["minutes_to_heat_one_degree"] is None
 
 
-async def test_sensor_reads_recorder_without_an_open_panel_and_follows_its_climate(recorder_mock, hass, freezer):
+@pytest.mark.parametrize("units", [METRIC_SYSTEM, US_CUSTOMARY_SYSTEM], ids=["celsius", "fahrenheit"])
+async def test_sensor_reads_recorder_without_an_open_panel_and_follows_its_climate(recorder_mock, hass, freezer, units):
+    hass.config.units = units
     source = matter_device(hass)
     registry = er.async_get(hass)
     climate = registry.async_get_or_create("climate", "matter", "thermostat", device_id=source.id)
@@ -124,10 +127,45 @@ async def test_sensor_reads_recorder_without_an_open_panel_and_follows_its_clima
         assert state.attributes["samples"] == 3
         assert state.attributes["minutes_to_heat_one_degree"] == 30
 
+        metrics = {}
+        for key in ("heating_rate", "cooling_rate", "idle_drift", "rise_after_heating"):
+            entity_id = registry.async_get_entity_id("sensor", "unfr0zen", f"{only(entry).unique_id}-{key}")
+            item = registry.async_get(entity_id)
+            assert item.device_id == only(entry).runtime_data.device.id
+            assert item.entity_category is None
+            metric = hass.states.get(entity_id)
+            unit = units.temperature_unit
+            assert metric.attributes["unit_of_measurement"] == (unit if key == "rise_after_heating" else f"{unit}/h")
+            assert metric.attributes["state_class"] == "measurement"
+            if key == "heating_rate":
+                assert float(metric.state) == 2
+            else:
+                assert metric.state == "unknown"
+            metrics[key] = entity_id
+
+        for minutes, temp, action in [(40, 19.5, "idle"), (55, 20, "idle"), (70, 19, "cooling"), (85, 18, "cooling")]:
+            freezer.move_to(now + timedelta(minutes=minutes))
+            hass.states.async_set(climate.entity_id, "auto", {"hvac_action": action, "current_temperature": temp})
+        await async_wait_recording_done(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        freezer.move_to(now + timedelta(minutes=91))
+        with patch("custom_components.unfr0zen.sensor._read_status", wraps=_read_status) as read:
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            read.assert_called_once()
+        for key, expected in {
+            "heating_rate": 2.25,
+            "cooling_rate": -4,
+            "idle_drift": -1,
+            "rise_after_heating": 0.5,
+        }.items():
+            assert float(hass.states.get(metrics[key]).state) == expected == hass.states.get(sensor).attributes[key]
+
         registry.async_remove(climate.entity_id)
-        freezer.move_to(now + timedelta(minutes=42))
+        freezer.move_to(now + timedelta(minutes=97))
         async_fire_time_changed(hass)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
         assert hass.states.get(sensor).state == "unavailable"
         assert "heating_rate" not in hass.states.get(sensor).attributes
+        assert all(hass.states.get(entity_id).state == "unavailable" for entity_id in metrics.values())
         assert await hass.config_entries.async_unload(entry.entry_id)

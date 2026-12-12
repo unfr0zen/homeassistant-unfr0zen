@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "智能状态"
+      },
+      "heating_rate": {
+        "name": "升温速度"
+      },
+      "cooling_rate": {
+        "name": "降温速度"
+      },
+      "idle_drift": {
+        "name": "空闲温度变化"
+      },
+      "rise_after_heating": {
+        "name": "余热升温"
       }
     },
     "lock": {

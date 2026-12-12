@@ -82,14 +82,15 @@ Connections that record different outages can report different rates for the sam
 Residual heating is the peak rise in the first 30 minutes of idle time after heating stops.
 A dash means there is insufficient data for that metric.
 
-Each unfr0zen thermostat device also exposes a **Smart status** sensor. Its state is data coverage (%) over the
-last six hours. Home Assistant reads the linked climate entity's Recorder history at startup and every five
-minutes, even with the panel closed. The sensor is unavailable without usable history.
+On each unfr0zen device, **Sensors** lists **Heating rate**, **Cooling rate** and **Idle drift** in degrees
+per hour, **Rise after heating** in degrees, and **Smart status** as a percentage of the last six hours
+with usable data. Each sensor has its own history and can trigger automations. A measurement shows
+**Unknown** until a qualifying cycle occurs. All five show **Unavailable** without usable history.
 
-For automations, read `heating_rate`, `cooling_rate` and `idle_drift` in degrees per hour, and
-`rise_after_heating` in degrees. The sensor also exposes `samples`, `temperature_unit`,
-`minutes_to_heat_one_degree` and `minutes_to_cool_one_degree`. A missing measurement is `null`.
-Changing the Analytics date range only affects the panel.
+Home Assistant reads the linked climate entity's Recorder history at startup and every five minutes,
+even with the panel closed. Changing the Analytics date range only affects the panel.
+The **Smart status** attributes include `heating_rate`, `cooling_rate`, `idle_drift`, `rise_after_heating`,
+`samples`, `temperature_unit`, `minutes_to_heat_one_degree` and `minutes_to_cool_one_degree`.
 
 **Boiler** shows live OpenTherm readings alongside the selected period. Drag across the chart to zoom.
 ΔT is flow temperature minus return temperature. Duty cycle is the share of recorded time the burner was on.

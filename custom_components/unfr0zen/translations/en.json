@@ -92,6 +92,18 @@
     "sensor": {
       "smart_status": {
         "name": "Smart status"
+      },
+      "heating_rate": {
+        "name": "Heating rate"
+      },
+      "cooling_rate": {
+        "name": "Cooling rate"
+      },
+      "idle_drift": {
+        "name": "Idle drift"
+      },
+      "rise_after_heating": {
+        "name": "Rise after heating"
       }
     },
     "lock": {

@@ -1,27 +1,67 @@
 """Smart status for each thermostat and OpenTherm measurements for Matter boilers."""
 
 from datetime import datetime, timedelta
+import logging
 from math import floor, isfinite
 from statistics import median
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.recorder import get_instance
 from homeassistant.helpers.start import async_at_start
+from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .boiler import BoilerEntity, setup_boiler
 from .link import Link, entity_prefix, per_link
 from .merge import source_climate
 
-SCAN_INTERVAL = timedelta(minutes=5)
 WINDOW_HOURS = 6
 
 
-async def _setup_connection(hass, entry, async_add_entities):
-    async_add_entities([SmartStatus(entry)])
+async def _setup_connection(hass: HomeAssistant, entry: Link, async_add_entities):
+    async def read():
+        climate = source_climate(hass, entry.data)
+        coverage, data = None, {}
+        if climate and "recorder" in hass.config.components:
+            coverage, data = await get_instance(hass).async_add_executor_job(
+                _read_status, hass, climate, dt_util.utcnow()
+            )
+        return coverage, {
+            "climate": climate,
+            "window_hours": WINDOW_HOURS,
+            "temperature_unit": hass.config.units.temperature_unit,
+            **data,
+        }
+
+    coordinator = DataUpdateCoordinator(
+        hass,
+        logging.getLogger(__name__),
+        config_entry=entry.config_entry,
+        name="Smart status",
+        update_interval=timedelta(minutes=5),
+        update_method=read,
+        always_update=False,
+    )
+    coordinator.data = (None, {})
+
+    async def refresh(_hass: HomeAssistant) -> None:
+        await coordinator.async_refresh()
+
+    entry.async_on_unload(async_at_start(hass, refresh))
+    unit = hass.config.units.temperature_unit
+    rate = f"{unit}/h"
+    async_add_entities(
+        [
+            SmartStatusSensor(coordinator, entry, "smart_status", PERCENTAGE, "mdi:chart-timeline-variant"),
+            SmartStatusSensor(coordinator, entry, "heating_rate", rate, "mdi:fire"),
+            SmartStatusSensor(coordinator, entry, "cooling_rate", rate, "mdi:snowflake"),
+            SmartStatusSensor(coordinator, entry, "idle_drift", rate, "mdi:thermometer"),
+            SmartStatusSensor(coordinator, entry, "rise_after_heating", unit, "mdi:heat-wave"),
+        ]
+    )
     await setup_boiler(hass, entry, async_add_entities, BoilerSensor, Platform.SENSOR)
 
 
@@ -107,43 +147,34 @@ def _read_status(hass: HomeAssistant, climate: str, end: datetime) -> tuple[int 
     return thermal_stats(states.get(climate, []), start.timestamp(), end.timestamp())
 
 
-class SmartStatus(SensorEntity):
-    """Coverage and measured thermal behaviour on this unfr0zen device."""
+class SmartStatusSensor(CoordinatorEntity, SensorEntity):
+    """Coverage and thermal measurements share a single Recorder query per connection."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "smart_status"
-    _attr_icon = "mdi:chart-timeline-variant"
-    _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_available = False
 
-    def __init__(self, entry: Link) -> None:
-        self._attr_unique_id = f"{entity_prefix(entry)}-smart_status"
+    def __init__(self, coordinator, entry: Link, key: str, unit: str, icon: str) -> None:
+        super().__init__(coordinator)
         self.device_entry = entry.runtime_data.device
-        self._connection = entry.data
+        self._attr_unique_id = f"{entity_prefix(entry)}-{key}"
+        self._attr_translation_key = key
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = icon
+        if key == "rise_after_heating":
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE_DELTA
 
-    async def async_added_to_hass(self) -> None:
-        @callback
-        def refresh(_hass: HomeAssistant) -> None:
-            self.async_schedule_update_ha_state(force_refresh=True)
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data[0] is not None
 
-        self.async_on_remove(async_at_start(self.hass, refresh))
+    @property
+    def native_value(self) -> int | float | None:
+        coverage, data = self.coordinator.data
+        return coverage if self.translation_key == "smart_status" else data.get(self.translation_key)
 
-    async def async_update(self) -> None:
-        climate = source_climate(self.hass, self._connection)
-        coverage, data = None, {}
-        if climate and "recorder" in self.hass.config.components:
-            coverage, data = await get_instance(self.hass).async_add_executor_job(
-                _read_status, self.hass, climate, dt_util.utcnow()
-            )
-        self._attr_available = coverage is not None
-        self._attr_native_value = coverage
-        self._attr_extra_state_attributes = {
-            "climate": climate,
-            "window_hours": WINDOW_HOURS,
-            "temperature_unit": self.hass.config.units.temperature_unit,
-            **data,
-        }
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return self.coordinator.data[1] if self.translation_key == "smart_status" else None
 
 
 class BoilerSensor(BoilerEntity, SensorEntity):
