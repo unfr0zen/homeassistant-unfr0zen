@@ -179,5 +179,7 @@
   "panel_themes": "Thema's",
   "panel_boiler": "Ketel",
   "panel_opentherm_boiler": "OpenTherm-ketel",
-  "panel_open_boiler": "Het apparaat van de ketel openen"
+  "panel_open_boiler": "Het apparaat van de ketel openen",
+  "panel_status": "Status",
+  "panel_model": "Model"
 }

@@ -179,5 +179,7 @@
   "panel_themes": "Teman",
   "panel_boiler": "Panna",
   "panel_opentherm_boiler": "OpenTherm-panna",
-  "panel_open_boiler": "Öppna pannans enhet"
+  "panel_open_boiler": "Öppna pannans enhet",
+  "panel_status": "Status",
+  "panel_model": "Modell"
 }

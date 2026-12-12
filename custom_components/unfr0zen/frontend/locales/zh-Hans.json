@@ -179,5 +179,7 @@
   "panel_themes": "主题",
   "panel_boiler": "锅炉",
   "panel_opentherm_boiler": "OpenTherm 锅炉",
-  "panel_open_boiler": "打开锅炉设备"
+  "panel_open_boiler": "打开锅炉设备",
+  "panel_status": "状态",
+  "panel_model": "型号"
 }

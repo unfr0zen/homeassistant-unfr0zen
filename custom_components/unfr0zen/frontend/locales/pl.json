@@ -179,5 +179,7 @@
   "panel_themes": "Motywy",
   "panel_boiler": "Kocioł",
   "panel_opentherm_boiler": "Kocioł OpenTherm",
-  "panel_open_boiler": "Otwórz urządzenie kotła"
+  "panel_open_boiler": "Otwórz urządzenie kotła",
+  "panel_status": "Stan",
+  "panel_model": "Model"
 }

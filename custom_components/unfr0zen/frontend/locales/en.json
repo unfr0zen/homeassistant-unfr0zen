@@ -179,5 +179,7 @@
   "panel_themes": "Themes",
   "panel_boiler": "Boiler",
   "panel_opentherm_boiler": "OpenTherm boiler",
-  "panel_open_boiler": "Open the boiler device"
+  "panel_open_boiler": "Open the boiler device",
+  "panel_status": "Status",
+  "panel_model": "Model"
 }

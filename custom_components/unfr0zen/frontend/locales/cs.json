@@ -179,5 +179,7 @@
   "panel_themes": "Motivy",
   "panel_boiler": "Kotel",
   "panel_opentherm_boiler": "Kotel OpenTherm",
-  "panel_open_boiler": "Otevřít zařízení kotle"
+  "panel_open_boiler": "Otevřít zařízení kotle",
+  "panel_status": "Stav",
+  "panel_model": "Model"
 }

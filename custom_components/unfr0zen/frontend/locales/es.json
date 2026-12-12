@@ -179,5 +179,7 @@
   "panel_themes": "Temas",
   "panel_boiler": "Caldera",
   "panel_opentherm_boiler": "Caldera OpenTherm",
-  "panel_open_boiler": "Abrir el dispositivo de la caldera"
+  "panel_open_boiler": "Abrir el dispositivo de la caldera",
+  "panel_status": "Estado",
+  "panel_model": "Modelo"
 }

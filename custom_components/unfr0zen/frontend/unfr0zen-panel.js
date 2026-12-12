@@ -46,6 +46,7 @@ const TABS = [
   { id: "heating", label: () => t("heating"), entity: "heating" },
   { id: "hot_water", label: () => t("hot_water"), entity: "hot_water" },
   { id: "themes", label: () => t("panel_themes"), entity: "themes" },
+  { id: "boiler", label: () => t("panel_boiler"), boiler: true },
 ];
 
 const STYLES = `
@@ -279,6 +280,7 @@ class Unfr0zenPanel extends HTMLElement {
   /** The tabs a unit has: a schedule or themes only where a transport gives them. */
   _tabs(unit) {
     return TABS.filter((tab) => !tab.entity || entityOf(this._hass, unit, tab.entity))
+      .filter((tab) => !tab.boiler || boilerOf(this._hass, unit))
       .filter((tab) => tab.id !== "themes" || this._themed(unit));
   }
 
@@ -415,6 +417,25 @@ class Unfr0zenPanel extends HTMLElement {
       </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}${boilerRoute}</div></ha-card>`;
   }
 
+  /** The ids of the boiler device's entities. */
+  _boilerEntities(boiler) {
+    return Object.values(this._hass.entities ?? {}).filter((entry) => entry.device_id === boiler).map((entry) => entry.entity_id);
+  }
+
+  _boilerFactsHtml(unit) {
+    const boiler = boilerOf(this._hass, unit);
+    const device = this._hass.devices[boiler];
+    const live = this._boilerEntities(boiler).some((entity) => this._hass.states[entity] && !unavailable(this._hass.states[entity]));
+    const fact = (term, value) => (value ? `<dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd>` : "");
+    return `<ha-card class="facts"><h2>${escapeHtml(t("panel_about"))}</h2><dl>
+      ${fact(t("panel_status"), live ? t("panel_available") : t("unavailable"))}
+      ${fact(t("panel_model"), device.model)}
+      ${fact(t("panel_firmware"), device.sw_version)}
+      </dl><div class="routes"><button class="route" data-device="${escapeHtml(boiler)}">
+        <ha-icon icon="mdi:water-boiler"></ha-icon><span class="what">${escapeHtml(t("panel_open_boiler"))}</span>
+        <ha-icon icon="mdi:chevron-right"></ha-icon></button></div></ha-card>`;
+  }
+
   /** A card, made once per unit, tab and entity, and kept while shown. */
   async _card(key, make) {
     if (!this._cards.has(key)) this._cards.set(key, make());
@@ -445,6 +466,10 @@ class Unfr0zenPanel extends HTMLElement {
         climate && (await this._card(id("climate", climate), () => this._builtIn({ type: "thermostat", entity: climate }))),
         lock && (await this._card(id("lock", lock), () => this._element("unfr0zen-lock-card", { entity: lock }))),
       ].filter(Boolean);
+    }
+    if (this._tab === "boiler") {
+      const climate = this._boilerEntities(boilerOf(this._hass, unit)).find((entity) => entity.startsWith("climate."));
+      return climate ? [await this._card(id("climate", climate), () => this._builtIn({ type: "thermostat", entity: climate }))] : [];
     }
     const entity = pick(this._tab);
     if (!entity) return [];
@@ -528,11 +553,11 @@ class Unfr0zenPanel extends HTMLElement {
     let slot = content.firstElementChild;
     if (!slot) {
       slot = document.createElement("div");
-      slot.className = { overview: "grid", themes: "fill" }[this._tab] ?? "single";
+      slot.className = { overview: "grid", boiler: "grid", themes: "fill" }[this._tab] ?? "single";
       content.append(slot);
     }
-    if (this._tab === "overview") {
-      const facts = this._factsHtml(unit);
+    if (this._tab === "overview" || this._tab === "boiler") {
+      const facts = this._tab === "overview" ? this._factsHtml(unit) : this._boilerFactsHtml(unit);
       if (facts !== this._factsShown) {
         this._factsShown = facts;
         slot.querySelector(".facts")?.remove();
