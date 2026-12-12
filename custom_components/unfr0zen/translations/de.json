@@ -89,6 +89,11 @@
         "name": "Zeit bis zum Ausschalten des Displays"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Thermischer Status"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperatursperre"

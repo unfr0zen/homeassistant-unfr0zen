@@ -89,6 +89,11 @@
         "name": "Tid innan skärmen släcks"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Termisk status"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperaturlås"

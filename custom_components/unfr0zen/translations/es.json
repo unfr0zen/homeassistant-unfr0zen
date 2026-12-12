@@ -89,6 +89,11 @@
         "name": "Tiempo de espera de la pantalla"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Estado térmico"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Bloqueo de temperatura"

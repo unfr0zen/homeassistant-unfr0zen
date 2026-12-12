@@ -89,6 +89,11 @@
         "name": "Time-out van het scherm"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Thermische status"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperatuurvergrendeling"

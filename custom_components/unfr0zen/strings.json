@@ -89,6 +89,11 @@
         "name": "Screen timeout"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Smart status"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperature lock"

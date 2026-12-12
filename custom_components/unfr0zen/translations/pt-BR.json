@@ -89,6 +89,11 @@
         "name": "Tempo para apagar a tela"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Estado térmico"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Bloqueio de temperatura"

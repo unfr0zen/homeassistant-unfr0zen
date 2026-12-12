@@ -89,6 +89,11 @@
         "name": "Czas wygaszania ekranu"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Stan cieplny"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Blokada temperatury"

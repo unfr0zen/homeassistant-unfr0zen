@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["playwright==1.65.0"]
 # ///
-"""Regenerate the README screenshots from a disposable Home Assistant instance."""
+"""Regenerate the documentation screenshots from a disposable Home Assistant instance."""
 
 import json
 from pathlib import Path
@@ -129,6 +129,131 @@ def capture(page: Page, api, compose, theme, output):
 
     def expect_white(target):
         expect(target).to_have_css("color", "rgb(255, 255, 255)")
+
+    with page.context.new_page() as preview:
+        preview.set_viewport_size({"width": 1400, "height": 960})
+        preview.clock.set_fixed_time("2026-11-22T18:00:00Z")
+        preview.goto("/unfr0zen")
+        panel = preview.locator("unfr0zen-panel")
+        expect(panel.locator(".room")).to_have_count(1)
+        panel.evaluate((ROOT / "scripts/screenshots/panel.js").read_text())
+        expect(panel.locator(".spark svg")).to_have_count(5)
+        brand = panel.locator(".brand")
+        version = json.loads((ROOT / "custom_components/unfr0zen/manifest.json").read_text())["version"]
+        expect(brand.locator(".wordmark")).to_have_text("unfr0zen")
+        expect(brand.locator(".wordmark")).to_have_accessible_name("unfr0zen")
+        expect(brand.locator("svg.zero path")).to_have_count(1)
+        expect(brand.locator("small")).to_have_text(f"v{version} · Climate control")
+        expect(brand.locator(".brand-icon")).to_have_css("width", "48px")
+        expect(brand.locator(".brand-icon img")).to_have_css("transform", "none")
+        brand.locator("img").evaluate("el => el.decode()")
+        expect(brand.locator(".zero")).to_have_css(
+            "color", "rgb(143, 220, 255)" if theme == "dark" else "rgb(8, 117, 167)"
+        )
+        shot(panel, "thermostats")
+        panel.locator('.room [data-tab="overview"]').first.click()
+        expect(panel.locator(".unit-picker")).to_be_visible()
+        panel.locator('header [data-tab="thermostats"]').click()
+        panel.locator('nav [data-tab="status"]').click()
+        expect(panel.locator('nav [data-tab="status"]')).to_have_attribute("aria-current", "page")
+        expect(panel.locator(".choices .badge")).to_have_count(5)
+        expect(panel.locator(".hero .spark svg")).to_be_visible()
+        compact = panel.locator(".overview > .stack:first-child .insights .smart")
+        expect(compact).to_be_visible()
+        assert compact.bounding_box()["width"] < panel.locator(".details").bounding_box()["width"]
+        assert len(compact.locator(".thermal").evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 2
+        preview.set_viewport_size({"width": 1400, "height": 1340})
+        shot(panel, "thermostat")
+        panel.locator("[data-lock]").click()
+        lock = panel.locator("unfr0zen-lock-card")
+        expect(lock.locator('dialog [data-mode="unlock"]')).to_be_visible()
+        preview.keyboard.press("Escape")
+        expect(lock).to_have_count(0)
+        preview.set_viewport_size({"width": 1400, "height": 1430})
+        panel.locator('[data-plan="heating"]').last.click()
+        heating = panel.locator('[data-calendar="heating"]')
+        water = panel.locator('[data-calendar="hot_water"]')
+        expect(heating.locator(".week-row")).to_have_count(7)
+        expect(water.locator(".week-row")).to_have_count(7)
+        for schedule in (heating, water):
+            peak = schedule.locator('.slot[style*="--strength:100%"]').first
+            expect(peak).to_be_visible()
+            if theme == "dark":
+                expect_white(peak)
+        assert water.bounding_box()["y"] > heating.bounding_box()["y"]
+        shot(panel, "week")
+        track = heating.locator('[data-week="0"] .track')
+        expect(track).to_have_css("touch-action", "pan-y")
+        slot = track.locator(".slot").nth(1)
+        track.evaluate("el => el.style.setProperty('--surface', 'transparent')")
+        for handle, delta in ((slot, 30), (slot.locator('[data-edge="end"]'), 15)):
+            box = handle.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            preview.mouse.move(x, y)
+            preview.mouse.down()
+            preview.mouse.move(x + delta * track.bounding_box()["width"] / 1440, y, steps=6)
+            hint = track.locator(".drag-preview")
+            expect_white(hint)
+            assert hint.evaluate(
+                "el => el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().top"
+            )
+            preview.mouse.up()
+            expect(hint).to_have_count(0)
+        expect(slot).to_have_attribute("title", re.compile("^07:00 \N{EN DASH} 09:15"))
+        expect(water.locator("[data-revert]")).to_have_count(0)
+        heating.locator("[data-revert]").click()
+        heating.locator('[data-week="0"]').click()
+        expect(panel.locator('dialog input[name="time"]').first).to_have_value("06:30")
+        preview.keyboard.press("Escape")
+        water.locator('[data-week="0"]').click()
+        expect(panel.locator('dialog input[name="on"]').first).to_have_value("06:00")
+        preview.keyboard.press("Escape")
+        panel.locator('nav [data-tab="analytics"]').click()
+        expect(panel.locator(".heat-row[data-day]")).to_have_count(8)
+        expect(panel.locator('[data-days="7"]')).to_have_attribute("aria-pressed", "true")
+        expect(panel.locator(".price-run")).to_contain_text("Heating by price")
+        expect(panel.locator(".price-run")).not_to_contain_text("Priced runtime")
+        expect(panel.locator(".price-bar i")).to_have_count(3)
+        expect(panel.locator(".smart")).to_be_visible()
+        expect(panel.locator(".sub-chart.fan")).to_be_visible()
+        expect(panel.locator(".chart.priced")).to_be_visible()
+        expect(panel.locator(".rhythm-legend")).to_be_visible()
+        preview.set_viewport_size({"width": 1400, "height": 1940})
+        shot(panel, "analytics")
+        preview.set_viewport_size({"width": 1400, "height": 900})
+        panel.locator("main").evaluate("el => el.scrollTop = el.scrollHeight")
+        preview.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        expect(panel.locator(".heat-row[data-day]")).to_have_count(8)
+        height = panel.locator("main").evaluate("el => el.scrollHeight")
+        panel.locator(".rhythm-days").evaluate("el => el.scrollTop = el.scrollHeight")
+        expect(panel.locator(".heat-row[data-day]")).to_have_count(11)
+        assert panel.locator("main").evaluate("el => el.scrollHeight") == height
+        assert panel.locator(".rhythm-days").evaluate("el => el.scrollTop > 0")
+        panel.locator('[data-view="comfort"]').click()
+        panel.locator(".heat-row[data-day]").nth(9).click()
+        panel.evaluate("el => { el._period.requested -= 301; el._render() }")
+        expect(panel.locator(".heat-row[data-day]")).to_have_count(11)
+        expect(panel.locator(".heat-row[aria-pressed=true]")).to_have_count(1)
+        expect(panel.locator(".chart.priced")).to_be_visible()
+        preview.set_viewport_size({"width": 1400, "height": 960})
+        panel.locator('nav [data-tab="boiler"]').click()
+        ring = panel.locator(".boiler .ring")
+        expect(ring).to_contain_text("34%")
+        assert "radial-gradient" in ring.evaluate("el => getComputedStyle(el, '::before').maskImage")
+        expect(panel.locator(".sub-chart.modulation")).to_be_visible()
+        expect(panel.locator(".chart")).to_contain_text("ΔT · Flow \N{MINUS SIGN} Return")
+        stats = panel.locator(".burner-stats")
+        expect(stats).to_contain_text("Complete cycles · 2")
+        expect(stats).to_contain_text("43.7%")
+        shot(panel, "boiler")
+        panel.locator('[data-hours="168"]').click()
+        expect(stats).to_contain_text("Data coverage · 4%")
+        preview.set_viewport_size({"width": 1400, "height": 760})
+        panel.locator('nav [data-tab="sensors"]').click()
+        expect(panel.locator('[data-hours="24"]')).to_have_attribute("aria-pressed", "true")
+        expect(panel.locator(".sensor .plot")).to_have_count(2)
+        expect(panel.locator(".sensor-head").first).to_contain_text("Last seen 2 minutes ago")
+        shot(panel, "sensors")
 
     for name, mode, instant, target in [
         ("heating", "heat", "2026-11-22T13:18:00Z", {"temperature": 19.5}),
@@ -264,6 +389,9 @@ def generate(browser: Browser, playwright, compose, url, output):
             page.wait_for_function("document.querySelector('home-assistant')?.hass?.connected")
             if theme == "light":
                 prepare(api, page, compose)
+            else:
+                publish(compose, "heating_times", heating_week("heat"))
+                expect(page.locator("unfr0zen-heating-card .title")).to_contain_text("Heating")
             page.evaluate(
                 """async entity => {
                 const hass = document.querySelector('home-assistant').hass;
@@ -303,9 +431,10 @@ def main():
                 generate(browser, playwright, compose, "http://" + address, output)
         finally:
             subprocess.run([*compose, "down", "--volumes"], check=True)
-        expected = set(re.findall(r"docs/images/([\w-]+\.png)", (ROOT / "README.md").read_text()))
+        docs = "".join(path.read_text() for path in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")))
+        expected = set(re.findall(r"images/([\w-]+\.png)", docs))
         if {p.name for p in output.glob("*.png")} != expected:
-            raise RuntimeError("Captured filenames differ from the screenshots referenced in README.md")
+            raise RuntimeError("Captured filenames differ from the screenshots referenced in the docs")
         for file in sorted(output.glob("*.png")):
             file.replace(IMAGES / file.name)
         print(f"Generated {len(expected)} screenshots in docs/images")

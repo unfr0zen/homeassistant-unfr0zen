@@ -1,0 +1,319 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const words = JSON.parse(await readFile(new URL("../custom_components/unfr0zen/frontend/locales/en.json", import.meta.url)));
+const elements = new Map();
+globalThis.HTMLElement = class {};
+globalThis.window = {};
+globalThis.document = { documentElement: { lang: "en" } };
+globalThis.customElements = { get: (name) => elements.get(name), define: (name, element) => elements.set(name, element) };
+globalThis.fetch = async () => ({ ok: true, json: async () => words });
+await import("../custom_components/unfr0zen/frontend/unfr0zen-panel.js");
+await Promise.all(["cards", "history", "week"].map((name) => import(`../custom_components/unfr0zen/frontend/unfr0zen-${name}.js?v=${name === "cards" ? "" : "&panel=6"}`)));
+const Panel = elements.get("unfr0zen-panel");
+
+function panel() {
+  const instance = Object.create(Panel.prototype);
+  instance._boilerHours = 6;
+  instance._hass = {
+    config: { components: ["history"], time_zone: "UTC", unit_system: { temperature: "°C" } },
+    devices: { boiler: {}, remote: {} },
+    states: {
+      "climate.nest": {
+        state: "heat",
+        attributes: { temperature: 20, min_temp: 9, max_temp: 32, target_temp_step: 0.5, supported_features: 411 },
+      },
+    },
+  };
+  instance._render = instance._remember = () => {};
+  instance._units = [
+    { key: "a", connections: [{ entities: { climate: "climate.nest", heating: "calendar.week" } }] },
+    { key: "b", connections: [{ entities: { climate: "climate.second" }, boiler_device_id: "boiler",
+      sensors: [{ device_id: "remote" }] }] },
+  ];
+  return instance;
+}
+
+test("capability tabs select a compatible unit and keep the selection across views", () => {
+  const p = panel();
+  p._go("analytics", "a");
+  p._go("boiler");
+  assert.equal(p._unit.key, "b");
+  p._go("sensors");
+  assert.equal(p._unit.key, "b");
+  p._go("analytics");
+  assert.equal(p._unit.key, "b");
+  p._go("schedules");
+  assert.equal(p._unit.key, "a");
+  p._go("thermostats");
+  assert.equal(p._unit, undefined);
+});
+
+test("one BLE sensor combines live readings across MQTT and Matter by serial", () => {
+  const p = panel(), hass = p._hass, unit = p._units[0];
+  unit.connections[0].sensors = [{ device_id: "remote", serial: "AB12", name: "Bedside" }];
+  unit.connections.push({ entities: {}, sensors: [{ device_id: "matter", serial: "ab12" }] });
+  hass.devices.matter = {};
+  hass.entities = {};
+  function reading(device_id, entity_id, device_class, state) {
+    hass.entities[entity_id] = { device_id, entity_id };
+    hass.states[entity_id] = { entity_id, state, attributes: { device_class } };
+  }
+  reading("remote", "sensor.temp", "temperature", "unavailable");
+  reading("remote", "sensor.rssi", "signal_strength", "-65");
+  reading("remote", "sensor.seen", "timestamp", "2026-11-22T18:00:00Z");
+  reading("matter", "sensor.measured", "temperature", "19.1");
+  reading("matter", "sensor.battery", "battery", "15");
+  const sensors = p._sensorData(unit);
+  assert.equal(sensors.length, 1);
+  const [sensor] = sensors;
+  assert.equal(sensor.name, "Bedside");
+  assert.equal(sensor.temperature.entity_id, "sensor.measured");
+  assert.equal(sensor.signal.state, "-65");
+  assert.equal(sensor.seen.entity_id, "sensor.seen");
+  assert.equal(sensor.low, true);
+});
+
+test("automatic pricing accepts one distinct grid tariff and respects a saved override", async () => {
+  const p = panel(), hass = p._hass;
+  hass.config.components.push("energy");
+  const grid = { type: "grid", entity_energy_price: "sensor.tariff" };
+  const energy_sources = [grid, { ...grid }];
+  hass.states["sensor.tariff"] = { state: "0.15" };
+  hass.states["sensor.other"] = { state: "0.24" };
+  const writes = [];
+  hass.callWS = async (msg) => {
+    if (msg.type === "energy/get_prefs") return { energy_sources };
+    if (msg.type === "frontend/set_user_data") writes.push(msg);
+  };
+  await p._preferences();
+  assert.equal(p._source("price").state, "0.15");
+  energy_sources.push({ ...grid, entity_energy_price: "sensor.other" });
+  await p._preferences();
+  assert.ok(!p._source("price"));
+  await p._saveSources({ elements: { price: { value: "sensor.other" }, outdoor: { value: "auto" } } });
+  assert.equal(p._source("price").state, "0.24");
+  assert.deepEqual(writes, [{ type: "frontend/set_user_data", key: "unfr0zen_history",
+    value: { price: "sensor.other", outdoor: "auto" } }]);
+});
+
+test("single-setpoint controls use the entity step and cannot change a range, disabled mode or exceed bounds", async () => {
+  const p = panel();
+  const id = "climate.nest";
+  const state = p._hass.states[id];
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  await p._adjust(id, 1);
+  for (const mode of ["off", "unknown", "unavailable"]) {
+    state.state = mode;
+    await p._adjust(id, -1);
+  }
+  state.state = "heat";
+  state.attributes.temperature = 32;
+  await p._adjust(id, 1);
+  state.attributes.temperature = 9;
+  await p._adjust(id, -1);
+  state.attributes.target_temp_low = 18;
+  await p._adjust(id, 1);
+  assert.deepEqual(calls, [["climate", "set_temperature", { temperature: 20.5 }, { entity_id: id }]]);
+});
+
+test("periods include today and start at local midnight even across daylight saving", () => {
+  const p = panel();
+  p._hass.config.time_zone = "America/New_York";
+  const end = Date.parse("2026-11-03T00:15:00Z") / 1000;
+  for (const [days, expected] of [
+    [1, "2026-11-02T05:00Z"], [2, "2026-11-01T04:00Z"], [7, "2026-10-27T04:00Z"], [30, "2026-10-04T04:00Z"],
+  ]) {
+    p._days = days;
+    assert.equal(p._analyticsRange(end).start, Date.parse(expected) / 1000);
+  }
+  p._dates = { start: end - 86400, end: end + 3600 };
+  assert.deepEqual(p._analyticsRange(end), { start: end - 86400, end });
+  p._window = { start: end - 2000, end: end - 500 };
+  assert.deepEqual(p._analyticsRange(end), p._window);
+});
+
+test("a delayed list response cannot replace the selected thermostat's analytics", async () => {
+  const p = panel();
+  const requests = [];
+  p._hass.callWS = (msg) => new Promise((resolve) => requests.push({ msg, resolve }));
+  const list = p._history(p._units, 6);
+  await p._history(p._units, 6);
+  const details = p._history([p._units[0]], 24);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0].msg.entity_ids, ["climate.nest", "climate.second"]);
+  assert.equal(requests[1].msg.significant_changes_only, false);
+  requests[1].resolve({ "climate.nest": [{ lu: 0, s: "heat", a: { current_temperature: 19, hvac_action: "idle" } }] });
+  await details;
+  requests[0].resolve({});
+  await list;
+  assert.equal(p._charts["climate.nest"].stats.average, 19);
+  assert.equal(p._charts["climate.second"], undefined);
+});
+
+test("a history refresh keeps earlier Daily rhythm days and their measurements after scrolling back", async () => {
+  const p = panel(), id = "climate.nest";
+  p._tab = "analytics";
+  p.shadowRoot = { querySelector: () => null };
+  const load = () => p._loadHistory([id], 168, { extra: { fan: "binary_sensor.fan" } });
+  let temp = 19;
+  p._hass.callWS = async () => ({
+    [id]: [{ lu: 0, s: "heat", a: { current_temperature: temp, hvac_action: "idle" } }],
+    "binary_sensor.fan": [{ lu: 0, s: "on" }],
+  });
+  await load();
+  const boundary = p._charts[id].start;
+  await p._older();
+  const start = p._charts[id].start;
+  p._period.exhausted = true;
+  p._period.requested -= 301;
+  temp = 21;
+  await load();
+  const data = p._charts[id];
+  assert.equal(data.start, start);
+  assert.equal(p._period.exhausted, true);
+  assert.deepEqual(data.series.map((r) => [r.start, r.end, r.temp]), [[start, boundary, 19], [boundary, data.end, 21]]);
+  assert.deepEqual(data.extra.fan.map((r) => r.start), [start, boundary]);
+});
+
+test("midnight rolls the default rhythm forward, keeping a selected earlier day until zoom resets", async (t) => {
+  let now = Date.parse("2026-12-12T23:59:00Z");
+  t.mock.method(Date, "now", () => now);
+  const p = panel(), id = "climate.nest";
+  const load = () => p._loadHistory([id], 168, { extra: {} });
+  p._hass.callWS = async () => ({
+    [id]: [{ lu: 0, s: "heat", a: { current_temperature: 19, hvac_action: "idle" } }],
+  });
+  await load();
+  const start = p._charts[id].start;
+  p._window = { start, end: start + 86400 };
+  now += 301000;
+  await load();
+  assert.equal(p._charts[id].start, start);
+  p._window = null;
+  now += 301000;
+  await load();
+  assert.equal(p._charts[id].start, start + 86400);
+});
+
+test("a state carried into history counts for coverage but cannot start a new heating cycle", async () => {
+  const p = panel(), id = "climate.nest";
+  p._hass.callWS = async ({ start_time }) => ({
+    [id]: [{ lu: Date.parse(start_time) / 1000, s: "heat", a: { current_temperature: 16, hvac_action: "heating" } }],
+  });
+  await p._loadHistory([id], 168, { extra: {} });
+  const data = p._charts[id];
+  assert.equal(data.series[0].start, data.start);
+  assert.ok(data.series[0].sample < data.start);
+});
+
+test("history is optional and a failed request can be retried", async () => {
+  const p = panel();
+  p._hass.config.components = [];
+  await p._history(p._units, 6);
+  assert.match(p._chart("climate.nest", 0, true), /History unavailable/);
+  p._hass.config.components = ["history"];
+  p._hass.callWS = async () => { throw new Error("offline"); };
+  await p._history(p._units, 24);
+  assert.equal(p._period.failed, true);
+  p._period.requested -= 301;
+  p._hass.callWS = async () => ({});
+  await p._history(p._units, 24);
+  assert.match(p._chart("climate.nest", 0, true), /No recorded history/);
+});
+
+test("an open draft cannot overwrite an externally edited week or a new active mode", async () => {
+  const p = panel();
+  const entity = "calendar.week";
+  const attrs = { mode: "heat", week: { mon: [{ time: "07:00", temp: 20 }] } };
+  p._draft = { attrs, entity, day: 0, rows: [], water: false, copies: [] };
+  p._readDay = () => {};
+  p._hass.states[entity] = { state: "on", attributes: { ...attrs, mode: "cool" } };
+  await assert.rejects(p._saveDay(), /active schedule changed/);
+  p._hass.states[entity].attributes = { ...attrs, week: { mon: [] } };
+  await assert.rejects(p._saveDay(), /active schedule changed/);
+  const calls = [];
+  p._hass.callService = (...args) => calls.push(args);
+  p._hass.states[entity].attributes = attrs;
+  await p._saveDay();
+  assert.deepEqual(calls, [["unfr0zen", "set_schedule", { days: { mon: [] } }, { entity_id: entity }]]);
+});
+
+test("OpenTherm dashboard maps renamed sensors, requests only the chart data and surfaces active faults", async () => {
+  const p = panel(), hass = p._hass;
+  const registry = {};
+  hass.entities = {};
+  hass.formatEntityState = (s) => s.state + " " + s.attributes.unit_of_measurement;
+  function add(entity_id, key, state, unit, diagnostic = false) {
+    hass.entities[entity_id] = { entity_id, name: key, device_id: "boiler", entity_category: diagnostic ? "diagnostic" : null };
+    registry[entity_id] = { entity_id, unique_id: "nestlocal_room_opentherm_" + key };
+    hass.states[entity_id] = { state, entity_id, attributes: { unit_of_measurement: unit } };
+  }
+  add("sensor.renamed", "flow_temperature", "50.23", "°C");
+  add("sensor.back", "return_temperature", "44.79", "°C");
+  add("sensor.requested", "requested_flow_temperature", "50", "°C");
+  add("binary_sensor.burner", "flame", "on");
+  add("sensor.mod", "modulation", "0", "%");
+  add("sensor.water", "hot_water_temperature", "44.59", "°C");
+  add("number.limit", "live_supply_limit", "55", "°C");
+  add("sensor.controller", "controller_boiler_temperature", "0", "°C");
+  add("sensor.counter", "burner_starts", "12454", null, true);
+  add("binary_sensor.service", "service_required", "off", null, true);
+  hass.states["binary_sensor.service"].attributes.device_class = "problem";
+  const calls = [];
+  hass.callWS = async (request) => {
+    calls.push(request);
+    return request.type === "config/entity_registry/get_entries" ? registry : {};
+  };
+  await p._boilerEntities("boiler");
+  const dashboard = () => p._boilerHtml(p._units[1]);
+  const html = dashboard();
+  assert.match(html, /Burner on/);
+  assert.match(html, /0%/);
+  assert.match(html, /5.4 °C/);
+  assert.match(html, /44.59 °C/);
+  assert.match(html, /data-more="number.limit"/);
+  assert.doesNotMatch(html, /controller|12454|service_required|data-step|diagnostic/i);
+  assert.ok(!calls[0].entity_ids.includes("sensor.counter"));
+  assert.deepEqual(calls[1].entity_ids, ["sensor.renamed", "sensor.back", "sensor.requested", "binary_sensor.burner", "sensor.mod"]);
+  hass.states["binary_sensor.service"].state = "on";
+  assert.match(dashboard(), /service_required/);
+  assert.equal(calls.length, 2);
+  for (const id of calls[0].entity_ids) hass.states[id].state = "unavailable";
+  assert.doesNotMatch(dashboard(), /Burner off|ΔT|0%|data-more="number.limit"/);
+  assert.match(dashboard(), /Unavailable/);
+});
+
+test("heating and cooling each get a price card with only the bands that ran", () => {
+  const p = panel(), start = 0, end = 7200;
+  const stats = { heating: 3600, cooling: 3600, starts: { heating: 1, cooling: 1 } };
+  const series = [{ start, end: 3600, action: "heating" }, { start: 3600, end, action: "cooling" }];
+  const price = { series: [
+    { start, end: 1800, temp: 1, band: "low" }, { start: 1800, end: 3600, temp: null, band: null },
+    { start: 3600, end: 4500, temp: 1, band: "low" }, { start: 4500, end, temp: 3, band: "high" },
+  ] };
+  const html = p._summary({ stats, start, end, series, price });
+  assert.match(html, /Heating by price[\s\S]*100% cheap/);
+  assert.match(html, /Cooling by price[\s\S]*25% cheap[\s\S]*75% expensive/);
+  assert.doesNotMatch(html, /0% normal|class="normal"|class="normal" style/);
+  for (const row of price.series) row.band = null;
+  assert.doesNotMatch(p._summary({ stats, start, end, series, price }), /price-run/);
+});
+
+test("only the tariff request loads the preceding week and a failed price request leaves climate history intact", async () => {
+  const p = panel(), id = "climate.nest", price = "sensor.tariff";
+  const requests = [];
+  p._requestHistory = async (ids, start, end) => {
+    requests.push({ ids, start, end });
+    if (ids.includes(price)) throw new Error("missing tariff");
+    return { [id]: [{ s: "heat" }] };
+  };
+  const period = { ids: [id, price], extra: { price } };
+  const result = await p._periodHistory(period, 1e6, 2e6);
+  assert.deepEqual(requests[0], { ids: [id], start: 1e6, end: 2e6 });
+  assert.deepEqual(requests[1].ids, [price]);
+  assert.ok(requests[1].start <= 1e6 - 7 * 86400);
+  assert.deepEqual(result, { [id]: [{ s: "heat" }], [price]: [] });
+});

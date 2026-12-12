@@ -89,6 +89,11 @@
         "name": "Tempo di spegnimento dello schermo"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Stato termico"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Blocco temperatura"

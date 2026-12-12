@@ -89,6 +89,11 @@
         "name": "Čas do zhasnutí displeje"
       }
     },
+    "sensor": {
+      "smart_status": {
+        "name": "Tepelný stav"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Zámek teploty"
