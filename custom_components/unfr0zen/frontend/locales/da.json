@@ -176,5 +176,10 @@
   "panel_menu": "Menu",
   "panel_rename": "Omdøb",
   "panel_name": "Navn",
-  "panel_themes": "Temaer"
+  "panel_themes": "Temaer",
+  "panel_boiler": "Kedel",
+  "panel_opentherm_boiler": "OpenTherm-kedel",
+  "panel_open_boiler": "Åbn kedlens enhed",
+  "panel_status": "Status",
+  "panel_model": "Model"
 }

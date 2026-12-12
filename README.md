@@ -104,10 +104,13 @@ Expand the thermostat’s name and connection to see its area, serial number (wh
 temperature. For the Nest picked:
 
 - the icons beside its name are its connections, the preferred one highlighted; each opens that connection's device;
+  with an OpenTherm boiler, a boiler icon opens the boiler's device;
 - the pencil renames it, as its device in Home Assistant (administrators);
 - **Overview** shows its area, serial number, firmware and connections, Home Assistant's thermostat card and the lock;
 - **Heating** and **Hot water** show the schedule cards; **Themes** shows the installed themes beside the marketplace,
-  on firmware with themes.
+  on firmware with themes;
+- **Boiler** shows an OpenTherm boiler's status, model and firmware, and its domestic hot water thermostat card where the
+  boiler has one.
 
 ## Using the calendars
 

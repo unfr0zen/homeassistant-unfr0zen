@@ -176,5 +176,10 @@
   "panel_menu": "Menu",
   "panel_rename": "Rinomina",
   "panel_name": "Nome",
-  "panel_themes": "Temi"
+  "panel_themes": "Temi",
+  "panel_boiler": "Caldaia",
+  "panel_opentherm_boiler": "Caldaia OpenTherm",
+  "panel_open_boiler": "Apri il dispositivo della caldaia",
+  "panel_status": "Stato",
+  "panel_model": "Modello"
 }

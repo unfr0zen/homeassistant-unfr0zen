@@ -11,7 +11,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 import voluptuous as vol
 
 from .const import CONF_TRANSPORT, DOMAIN, FRONTEND_URL, MATTER, NESTLOCAL, Z2M, ZHA
-from .device import default_name, thermostat_device, unit_name
+from .device import boiler_device, default_name, thermostat_device, unit_name
 from .link import entity_prefix, make_links, stored
 from .merge import rank, source_climate
 
@@ -73,12 +73,14 @@ def _unit(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
         device = devices.async_get_device_by_identifier((DOMAIN, item.entry_id), entry.entry_id)
         if device:
             own.append(device)
+        boiler = boiler_device(hass, item.data, device)
         routes.append(
             {
                 "transport": item.data[CONF_TRANSPORT],
                 "protocol": PROTOCOL[item.data[CONF_TRANSPORT]],
                 # The device page of the integration the unit is reached through.
                 "device_id": source.id if source else device.id if device else None,
+                "boiler_device_id": boiler.id if boiler else None,
                 "entities": {key: value for key, value in found.items() if value},
             }
         )

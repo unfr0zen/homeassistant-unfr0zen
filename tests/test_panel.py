@@ -221,3 +221,19 @@ async def test_renaming_the_entry_renames_its_devices(hass, mqtt_mock):
     hass.config_entries.async_update_entry(entry, title="Landing")
     await hass.async_block_till_done()
     assert dr.async_get(hass).async_get(device.id).name == "Landing · Zigbee"
+
+
+async def test_each_connection_names_the_boiler_its_integration_lists(hass):
+    mqtt_owner = MockConfigEntry(domain="mqtt")
+    mqtt_owner.add_to_hass(hass)
+    boiler = dr.async_get(hass).async_get_or_create(
+        config_entry_id=mqtt_owner.entry_id, identifiers={("mqtt", f"nestlocal_{SERIAL.lower()}_boiler")}
+    )
+    matter = matter_device(hass)
+    old_entry(hass, MQTT, f"nestlocal:nestlocal/{SERIAL}")
+    old_entry(hass, {"transport": "matter", "device_id": matter.id}, "matter:abc")
+    await async_merge(hass)
+
+    (unit,) = thermostats(hass)
+
+    assert [c["boiler_device_id"] for c in unit["connections"]] == [boiler.id, None]

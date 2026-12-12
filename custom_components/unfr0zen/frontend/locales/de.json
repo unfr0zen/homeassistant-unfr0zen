@@ -176,5 +176,10 @@
   "panel_menu": "Menü",
   "panel_rename": "Umbenennen",
   "panel_name": "Name",
-  "panel_themes": "Designs"
+  "panel_themes": "Designs",
+  "panel_boiler": "Heizkessel",
+  "panel_opentherm_boiler": "OpenTherm-Heizkessel",
+  "panel_open_boiler": "Gerät des Heizkessels öffnen",
+  "panel_status": "Status",
+  "panel_model": "Modell"
 }

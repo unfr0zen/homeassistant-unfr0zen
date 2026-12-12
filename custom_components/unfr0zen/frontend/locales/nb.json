@@ -176,5 +176,10 @@
   "panel_menu": "Meny",
   "panel_rename": "Gi nytt navn",
   "panel_name": "Navn",
-  "panel_themes": "Temaer"
+  "panel_themes": "Temaer",
+  "panel_boiler": "Kjel",
+  "panel_opentherm_boiler": "OpenTherm-kjel",
+  "panel_open_boiler": "Åpne kjelens enhet",
+  "panel_status": "Status",
+  "panel_model": "Modell"
 }

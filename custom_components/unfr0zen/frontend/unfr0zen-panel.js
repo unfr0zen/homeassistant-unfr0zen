@@ -46,6 +46,7 @@ const TABS = [
   { id: "heating", label: () => t("heating"), entity: "heating" },
   { id: "hot_water", label: () => t("hot_water"), entity: "hot_water" },
   { id: "themes", label: () => t("panel_themes"), entity: "themes" },
+  { id: "boiler", label: () => t("panel_boiler"), boiler: true },
 ];
 
 const STYLES = `
@@ -167,6 +168,13 @@ function best(hass, unit, key) {
     ?? having[0] ?? null;
 }
 
+/** A unit's OpenTherm boiler device, as its preferred connection's integration lists it. */
+function boilerOf(hass, unit) {
+  const used = best(hass, unit);
+  const id = used?.boiler_device_id ?? unit.connections.find((connection) => connection.boiler_device_id)?.boiler_device_id;
+  return id && hass.devices?.[id] ? id : null;
+}
+
 /** A unit's entity for a feature, over its preferred connection for it. */
 function entityOf(hass, unit, key) {
   return best(hass, unit, key)?.entities[key];
@@ -272,6 +280,7 @@ class Unfr0zenPanel extends HTMLElement {
   /** The tabs a unit has: a schedule or themes only where a transport gives them. */
   _tabs(unit) {
     return TABS.filter((tab) => !tab.entity || entityOf(this._hass, unit, tab.entity))
+      .filter((tab) => !tab.boiler || boilerOf(this._hass, unit))
       .filter((tab) => tab.id !== "themes" || this._themed(unit));
   }
 
@@ -302,7 +311,11 @@ class Unfr0zenPanel extends HTMLElement {
 
   _links(unit) {
     const used = best(this._hass, unit);
-    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c, c === used)).join("")}</span>`;
+    const boiler = boilerOf(this._hass, unit);
+    const label = t("panel_open_boiler");
+    const boilerLink = boiler ? `<button class="link up" data-device="${escapeHtml(boiler)}" title="${escapeHtml(label)}"
+      aria-label="${escapeHtml(label)}"><ha-icon icon="mdi:water-boiler"></ha-icon></button>` : "";
+    return `<span class="links">${unit.connections.map((c) => this._protocolLink(c, c === used)).join("")}${boilerLink}</span>`;
   }
 
   /** A unit's room temperature, from its climate entity over the connection it runs on. */
@@ -391,12 +404,36 @@ class Unfr0zenPanel extends HTMLElement {
         <ha-icon icon="${protocol.icon}"></ha-icon><span class="what">${protocol.name}</span>
         <span class="state">${escapeHtml(state)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
     }).join("");
+    const boiler = boilerOf(this._hass, unit);
+    const boilerRoute = boiler ? `<h3>${escapeHtml(t("panel_boiler"))}</h3>
+      <button class="route" data-device="${escapeHtml(boiler)}" title="${escapeHtml(t("panel_open_boiler"))}">
+        <ha-icon icon="mdi:water-boiler"></ha-icon><span class="what">${escapeHtml(t("panel_opentherm_boiler"))}</span>
+        <ha-icon icon="mdi:chevron-right"></ha-icon></button>` : "";
     return `<ha-card class="facts"><h2>${escapeHtml(t("panel_about"))}</h2><dl>
       ${fact(t("panel_area"), escapeHtml(unit.area ?? ""))}
       ${fact(t("panel_serial"), escapeHtml(unit.serial ?? ""))}
       ${fact(t("panel_firmware"), unit.firmware ? `${escapeHtml(unit.firmware)}${updating
         ? `<button class="update" data-more="${escapeHtml(update)}">${escapeHtml(t("panel_update_available"))}</button>` : ""}` : "")}
-      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}</div></ha-card>`;
+      </dl><div class="routes"><h3>${escapeHtml(t("panel_connections"))}</h3>${routes}${boilerRoute}</div></ha-card>`;
+  }
+
+  /** The ids of the boiler device's entities. */
+  _boilerEntities(boiler) {
+    return Object.values(this._hass.entities ?? {}).filter((entry) => entry.device_id === boiler).map((entry) => entry.entity_id);
+  }
+
+  _boilerFactsHtml(unit) {
+    const boiler = boilerOf(this._hass, unit);
+    const device = this._hass.devices[boiler];
+    const live = this._boilerEntities(boiler).some((entity) => this._hass.states[entity] && !unavailable(this._hass.states[entity]));
+    const fact = (term, value) => (value ? `<dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd>` : "");
+    return `<ha-card class="facts"><h2>${escapeHtml(t("panel_about"))}</h2><dl>
+      ${fact(t("panel_status"), live ? t("panel_available") : t("unavailable"))}
+      ${fact(t("panel_model"), device.model)}
+      ${fact(t("panel_firmware"), device.sw_version)}
+      </dl><div class="routes"><button class="route" data-device="${escapeHtml(boiler)}">
+        <ha-icon icon="mdi:water-boiler"></ha-icon><span class="what">${escapeHtml(t("panel_open_boiler"))}</span>
+        <ha-icon icon="mdi:chevron-right"></ha-icon></button></div></ha-card>`;
   }
 
   /** A card, made once per unit, tab and entity, and kept while shown. */
@@ -429,6 +466,10 @@ class Unfr0zenPanel extends HTMLElement {
         climate && (await this._card(id("climate", climate), () => this._builtIn({ type: "thermostat", entity: climate }))),
         lock && (await this._card(id("lock", lock), () => this._element("unfr0zen-lock-card", { entity: lock }))),
       ].filter(Boolean);
+    }
+    if (this._tab === "boiler") {
+      const climate = this._boilerEntities(boilerOf(this._hass, unit)).find((entity) => entity.startsWith("climate."));
+      return climate ? [await this._card(id("climate", climate), () => this._builtIn({ type: "thermostat", entity: climate }))] : [];
     }
     const entity = pick(this._tab);
     if (!entity) return [];
@@ -512,11 +553,11 @@ class Unfr0zenPanel extends HTMLElement {
     let slot = content.firstElementChild;
     if (!slot) {
       slot = document.createElement("div");
-      slot.className = { overview: "grid", themes: "fill" }[this._tab] ?? "single";
+      slot.className = { overview: "grid", boiler: "grid", themes: "fill" }[this._tab] ?? "single";
       content.append(slot);
     }
-    if (this._tab === "overview") {
-      const facts = this._factsHtml(unit);
+    if (this._tab === "overview" || this._tab === "boiler") {
+      const facts = this._tab === "overview" ? this._factsHtml(unit) : this._boilerFactsHtml(unit);
       if (facts !== this._factsShown) {
         this._factsShown = facts;
         slot.querySelector(".facts")?.remove();
