@@ -5,6 +5,7 @@
 //   type: custom:unfr0zen-heating-card     entity: calendar.<nest>_heating_schedule
 //   type: custom:unfr0zen-hot-water-card   entity: calendar.<nest>_hot_water_schedule
 //   type: custom:unfr0zen-lock-card        entity: lock.<nest>_temperature_lock
+//   type: custom:unfr0zen-themes-card      entity: select.<nest>_home_screen_theme
 //
 // The calendars' attributes carry the week ("week", by day); a save calls the
 // integration's set_schedule / set_hot_water_schedule with the days changed.
@@ -16,7 +17,7 @@
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY = 24 * 60;
 const WEEK = 7 * DAY;
-const DOCS = "https://github.com/unfr0zen/homeassistant-unfr0zen";
+const DOCS = "https://github.com/unfr0zen/homeassistant-unfr0zen/blob/main/docs/cards.md";
 /** A drag's times fall on this grid, and keep slots at least this long, in minutes. */
 const SNAP = 15;
 /** The boost lengths the unit's screen offers, in minutes: a Matter boost, which takes any up to the longest, offers these. */
@@ -1915,6 +1916,8 @@ const LOCK_STYLES = `
   }
   .toggle:hover { background: var(--u0-control); }
   .toggle:disabled { opacity: .4; cursor: default; }
+  dialog .toggle { gap: 8px; background: var(--u0-control); font: inherit; font-weight: 500; }
+  dialog .toggle::after { content: attr(aria-label); }
   .warning { color: var(--error-color, #db4437); padding: 8px; }
   dialog {
     border: 0; padding: 0; background: var(--u0-surface); color: var(--u0-text); border-radius: 28px;
@@ -1996,9 +1999,18 @@ const LOCK_STYLES = `
   button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 3px; }
 `;
 
-/** The Nest's temperature lock as a lock tile: locking asks for the PIN to
- * set, then the range (or one temperature) the setpoint is kept in; unlocking
- * asks for four digits, which the Nest doesn't check over its transports. */
+/** The sidebar provides its own summary and opens just the lock dialog. */
+export function openLockDialog(host, hass, config) {
+  const card = document.createElement("unfr0zen-lock-card");
+  card.setConfig(config);
+  card.hass = hass;
+  card.shadowRoot.querySelector("ha-card").style.display = "none";
+  card.shadowRoot.querySelector("dialog").addEventListener("close", () => card.remove(), { once: true });
+  host.append(card);
+  card._start();
+}
+
+/** The Nest's temperature lock, with a PIN and either a range or one temperature. */
 class Unfr0zenLockCard extends HTMLElement {
   constructor() {
     super();
@@ -2095,7 +2107,7 @@ class Unfr0zenLockCard extends HTMLElement {
       : t("locked_range", { low: degrees(low), high: degrees(high) });
   }
 
-  _tileHtml(state) {
+  _tileHtml(state, busy = false) {
     const locked = state.state === "locked";
     const kind = unavailable(state) ? "unknown" : locked ? "locked" : "unlocked";
     const name = this._config.name || state.attributes.friendly_name || this._config.entity;
@@ -2107,7 +2119,7 @@ class Unfr0zenLockCard extends HTMLElement {
       </div>
       <div class="buttons">
         <button class="toggle" data-action="start" data-mode="${action}" aria-label="${t(action)}" title="${t(action)}"
-          ${unavailable(state) ? "disabled" : ""}><ha-icon icon="${locked ? "mdi:lock-open" : "mdi:lock"}"></ha-icon></button>
+          ${unavailable(state) || busy ? "disabled" : ""}><ha-icon icon="${locked ? "mdi:lock-open" : "mdi:lock"}"></ha-icon></button>
       </div>`;
   }
 
@@ -2119,7 +2131,7 @@ class Unfr0zenLockCard extends HTMLElement {
     const low = typeof a.temperature_low === "number" ? a.temperature_low : 20;
     const high = typeof a.temperature_high === "number" ? a.temperature_high : low;
     // Over Matter the Nest's own PIN stands: locking asks for none.
-    const step = a.pin_settable === false ? "range" : "pin";
+    const step = this._state.state === "locked" ? "unlock" : a.pin_settable === false ? "range" : "pin";
     this._flow = {
       step, code: "", show: false, error: null, busy: false,
       kind: low === high ? "temperature" : "range",
@@ -2141,8 +2153,8 @@ class Unfr0zenLockCard extends HTMLElement {
     const f = this._flow;
     const dialog = this.shadowRoot?.querySelector("dialog");
     if (!f || !dialog) return;
-    const title = t("lock");
-    const body = f.step === "pin" ? this._padHtml(f) : this._rangeHtml(f);
+    const title = t(f.step === "unlock" ? "unlock" : "lock");
+    const body = f.step === "unlock" ? this._tileHtml(this._state, f.busy) : f.step === "pin" ? this._padHtml(f) : this._rangeHtml(f);
     dialog.innerHTML = `
       <div class="panel" role="document">
         <div class="panel-head">
@@ -2385,10 +2397,20 @@ class Unfr0zenLockCard extends HTMLElement {
 
   /** Unlocks at once: the Nest's PIN isn't known here, so none is asked for. */
   async _unlock() {
+    const f = this._flow;
+    if (f?.busy) return;
+    if (f) {
+      f.busy = true;
+      this._renderFlow();
+    }
     try {
       await this._hass.callService("lock", "unlock", {}, { entity_id: this._config.entity });
-    } catch {
-      // Home Assistant shows the failure itself.
+      if (f) this._close();
+    } catch (err) {
+      if (!f) return;
+      f.busy = false;
+      f.error = err?.message ?? String(err);
+      this._renderFlow();
     }
   }
 

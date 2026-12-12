@@ -384,8 +384,13 @@ async def test_expanded_thermostat_row_uses_live_registry_data(hass, mqtt_mock, 
     result = (await client.receive_json())["result"]
     assert {e["entity_id"] for e in result if e["device_id"] == device["id"]} == {
         "button.upstairs_nest_thermostat_mqtt_wake_screen",
+        "sensor.upstairs_nest_thermostat_mqtt_cooling_rate",
+        "sensor.upstairs_nest_thermostat_mqtt_heating_rate",
+        "sensor.upstairs_nest_thermostat_mqtt_idle_drift",
+        "sensor.upstairs_nest_thermostat_mqtt_rise_after_heating",
         "update.upstairs_nest_thermostat_mqtt_unfr0zen",
     }
+    assert hass.states.get("sensor.upstairs_nest_thermostat_mqtt_heating_rate").state == "unavailable"
     assert {e["entity_id"] for e in result if e["device_id"] == source.id} == {
         "calendar.upstairs_hall_nest_heating_schedule",
         "calendar.upstairs_hall_nest_hot_water_schedule",

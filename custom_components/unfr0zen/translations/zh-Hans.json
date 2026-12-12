@@ -89,6 +89,20 @@
         "name": "屏幕超时时间"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "升温速度"
+      },
+      "cooling_rate": {
+        "name": "降温速度"
+      },
+      "idle_drift": {
+        "name": "空闲温度变化"
+      },
+      "rise_after_heating": {
+        "name": "余热升温"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "温度锁"

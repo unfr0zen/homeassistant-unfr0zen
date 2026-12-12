@@ -137,6 +137,23 @@ test("the range keeps the low at or below the high, on the step and within the l
   assert.equal(instance._flow.low, 4.5);
 });
 
+test("opening a locked thermostat from Status waits for explicit unlock and permits retry", async () => {
+  const { instance, calls, dialog, press } = card("locked");
+  instance._start();
+  assert.ok(dialog.open);
+  assert.equal(instance._flow.step, "unlock");
+  assert.deepEqual(calls, []);
+  const unlock = instance._hass.callService;
+  instance._hass.callService = async () => { throw new Error("Unavailable"); };
+  await press("start", { mode: "unlock" });
+  assert.ok(dialog.open);
+  assert.equal(instance._flow.error, "Unavailable");
+  instance._hass.callService = unlock;
+  await press("start", { mode: "unlock" });
+  assert.deepEqual(calls, [["lock", "unlock", {}, { entity_id: "lock.nest" }]]);
+  assert.equal(dialog.open, false);
+});
+
 test("unlocking asks for no PIN", async () => {
   const { calls, press, dialog } = card("locked");
   press("start", { mode: "unlock" });

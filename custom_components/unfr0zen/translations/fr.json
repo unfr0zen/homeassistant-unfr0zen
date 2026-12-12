@@ -89,6 +89,20 @@
         "name": "Délai de mise en veille de l’écran"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Vitesse de chauffe"
+      },
+      "cooling_rate": {
+        "name": "Vitesse de refroidissement"
+      },
+      "idle_drift": {
+        "name": "Variation au repos"
+      },
+      "rise_after_heating": {
+        "name": "Hausse après chauffage"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Verrouillage de température"

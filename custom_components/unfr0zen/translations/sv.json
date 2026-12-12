@@ -89,6 +89,20 @@
         "name": "Tid innan skärmen släcks"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Uppvärmningshastighet"
+      },
+      "cooling_rate": {
+        "name": "Kylhastighet"
+      },
+      "idle_drift": {
+        "name": "Ändring i vila"
+      },
+      "rise_after_heating": {
+        "name": "Eftervärme"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperaturlås"

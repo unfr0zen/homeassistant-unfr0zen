@@ -5,6 +5,7 @@
     "frontend",
     "matter",
     "mqtt",
+    "recorder",
     "zha"
   ],
   "codeowners": [],

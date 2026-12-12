@@ -89,6 +89,20 @@
         "name": "Tempo para apagar a tela"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Taxa de aquecimento"
+      },
+      "cooling_rate": {
+        "name": "Taxa de resfriamento"
+      },
+      "idle_drift": {
+        "name": "Variação em repouso"
+      },
+      "rise_after_heating": {
+        "name": "Aumento após aquecer"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Bloqueio de temperatura"

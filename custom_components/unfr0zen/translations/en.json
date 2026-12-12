@@ -89,6 +89,20 @@
         "name": "Screen timeout"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Heating rate"
+      },
+      "cooling_rate": {
+        "name": "Cooling rate"
+      },
+      "idle_drift": {
+        "name": "Idle drift"
+      },
+      "rise_after_heating": {
+        "name": "Rise after heating"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperature lock"

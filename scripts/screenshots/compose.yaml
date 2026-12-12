@@ -34,6 +34,7 @@ configs:
         elevation: 0
         unit_system: metric
       frontend:
+      recorder:
       calendar:
       lovelace:
         mode: yaml

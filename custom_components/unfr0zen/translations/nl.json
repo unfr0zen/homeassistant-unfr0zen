@@ -89,6 +89,20 @@
         "name": "Time-out van het scherm"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Opwarmsnelheid"
+      },
+      "cooling_rate": {
+        "name": "Afkoelsnelheid"
+      },
+      "idle_drift": {
+        "name": "Verloop in rust"
+      },
+      "rise_after_heating": {
+        "name": "Nawarmte"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Temperatuurvergrendeling"

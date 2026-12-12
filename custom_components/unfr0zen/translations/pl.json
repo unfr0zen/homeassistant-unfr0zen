@@ -89,6 +89,20 @@
         "name": "Czas wygaszania ekranu"
       }
     },
+    "sensor": {
+      "heating_rate": {
+        "name": "Tempo grzania"
+      },
+      "cooling_rate": {
+        "name": "Tempo chłodzenia"
+      },
+      "idle_drift": {
+        "name": "Zmiana w spoczynku"
+      },
+      "rise_after_heating": {
+        "name": "Wzrost po grzaniu"
+      }
+    },
     "lock": {
       "temperature_lock": {
         "name": "Blokada temperatury"
