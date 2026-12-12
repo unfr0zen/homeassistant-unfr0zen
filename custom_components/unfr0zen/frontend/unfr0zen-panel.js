@@ -57,6 +57,8 @@ const label = (key) => escapeHtml(t(key));
 
 const STYLES = `
   :host {
+    container-type: inline-size;
+    --panel-width: 1380px;
     --accent: var(--primary-color, #03a9f4);
     --text: var(--primary-text-color);
     --muted: var(--secondary-text-color);
@@ -94,13 +96,15 @@ const STYLES = `
   .brand.dark .zero { color: #8fdcff; }
   .orb { background: color-mix(in srgb, var(--tone, var(--accent)) 12%, transparent);
     color: color-mix(in srgb, var(--tone, var(--accent)) 80%, var(--text)); --mdc-icon-size: 22px; }
-  nav { flex: none; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 0 18px;
+  nav, .wrap { --gutter: 24px; }
+  nav { flex: none; overflow-x: auto; scrollbar-width: none; gap: 2px; scroll-padding-inline: var(--gutter);
+    padding-inline: calc(var(--gutter) + max(0px, (100% - var(--panel-width)) / 2));
     background: var(--surface); border-bottom: 1px solid var(--line); }
   nav button { padding: 0 15px; height: 48px; white-space: nowrap; flex: none; font-weight: 500;
     border-bottom: 3px solid transparent; color: var(--muted); }
   nav button.active { color: var(--ink); border-color: var(--accent); }
   main { flex: 1; overflow: auto; container-type: inline-size; }
-  .wrap { max-width: 1380px; margin: 0 auto; padding: 24px; }
+  .wrap { max-width: var(--panel-width); margin: 0 auto; padding: var(--gutter); }
   .summary { flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
   .badge { gap: 7px; padding: 7px 12px; font-size: 13px; border-radius: 22px;
     border: 1px solid var(--line); background: var(--surface); --mdc-icon-size: 17px; }
@@ -472,7 +476,7 @@ const STYLES = `
   }
   @container (max-width: 800px) {
     .overview { grid-template-columns: 1fr; }
-    .wrap { padding: 14px; }
+    nav, .wrap { --gutter: 14px; }
     .choices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .choices button { flex: none; }
     .temp-chart { height: 190px; }
@@ -480,7 +484,7 @@ const STYLES = `
   }
   @container (max-width: 560px) {
     .stack, .grid, .overview, .summary-grid { gap: 12px; }
-    .wrap { padding: 12px; }
+    nav, .wrap { --gutter: 12px; }
     .badge { font-size: 12px; padding: 6px 9px; }
     .axis span:nth-child(even) { display: none; }
     .legend { gap: 8px; font-size: 11px; }
@@ -517,7 +521,6 @@ const STYLES = `
   }
   @media (max-width: 800px) {
     .toolbar { padding: 0 10px; }
-    nav { padding: 0 6px; }
     nav button { padding: 0 10px; font-size: 13px; }
     nav ha-icon { display: none; }
   }

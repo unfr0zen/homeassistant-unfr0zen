@@ -138,6 +138,13 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".room")).to_have_count(1)
         panel.evaluate((ROOT / "scripts/screenshots/panel.js").read_text())
         expect(panel.locator(".spark svg")).to_have_count(5)
+        for width in (2000, 1024, 390, 1400):
+            preview.set_viewport_size({"width": width, "height": 960})
+            first_tab = panel.locator("nav button").first.bounding_box()
+            first_card = panel.locator(".room").first.bounding_box()
+            assert abs(first_tab["x"] - first_card["x"]) < 1, (width, first_tab["x"], first_card["x"])
+            if width == 390:
+                assert panel.locator("nav").evaluate("el => el.scrollWidth > el.clientWidth")
         brand = panel.locator(".brand")
         version = json.loads((ROOT / "custom_components/unfr0zen/manifest.json").read_text())["version"]
         expect(brand.locator(".wordmark")).to_have_text("unfr0zen")
