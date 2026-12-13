@@ -224,6 +224,25 @@ test("history is optional and a failed request can be retried", async () => {
   assert.match(p._chart("climate.nest", 0, true), /No recorded history/);
 });
 
+test("a thermostat list cut off by a dropped connection names the cause and loads once Home Assistant reconnects", async () => {
+  const p = panel(), hass = p._hass;
+  p._units = undefined;
+  hass.entities = {};
+  let online = false;
+  hass.callWS = async () => {
+    if (!online) throw { type: "result", success: false, error: { code: 3, message: "Connection lost" } };
+    return { thermostats: [{ key: "a", connections: [] }] };
+  };
+  p.hass = { ...hass, connected: false };
+  await new Promise(setImmediate);
+  assert.equal(p._error, "Connection lost");
+  online = true;
+  p.hass = { ...hass, connected: true };
+  await new Promise(setImmediate);
+  assert.equal(p._error, null);
+  assert.deepEqual(p._units.map((unit) => unit.key), ["a"]);
+});
+
 test("an open draft cannot overwrite an externally edited week or a new active mode", async () => {
   const p = panel();
   const entity = "calendar.week";

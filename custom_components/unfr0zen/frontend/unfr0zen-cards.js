@@ -245,6 +245,11 @@ function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+/** The text of a rejected call. A dropped websocket rejects with the whole result message, its text under `error`. */
+function errorText(err) {
+  return err?.message ?? err?.error?.message ?? String(err);
+}
+
 // Whether Home Assistant shows temperatures in Fahrenheit; the schedules
 // are in Celsius whatever it shows.
 let fahrenheit = false;
@@ -1116,7 +1121,7 @@ class ScheduleCard extends HTMLElement {
         // The English message below.
       }
     }
-    return err?.message ?? String(err);
+    return errorText(err);
   }
 }
 
@@ -2409,7 +2414,7 @@ class Unfr0zenLockCard extends HTMLElement {
     } catch (err) {
       if (!f) return;
       f.busy = false;
-      f.error = err?.message ?? String(err);
+      f.error = errorText(err);
       this._renderFlow();
     }
   }
@@ -2426,7 +2431,7 @@ class Unfr0zenLockCard extends HTMLElement {
       this._close();
     } catch (err) {
       f.busy = false;
-      f.error = err?.message ?? String(err);
+      f.error = errorText(err);
       this._renderFlow();
     }
   }
@@ -2681,7 +2686,7 @@ class Unfr0zenThemesCard extends HTMLElement {
 
   /** The error a rejected call carries: its text, and its key when the integration gave one. */
   static _problem(err) {
-    return { text: err?.message ?? String(err), key: err?.translation_key, placeholders: err?.translation_placeholders };
+    return { text: errorText(err), key: err?.translation_key, placeholders: err?.translation_placeholders };
   }
 
   /** A theme progress report's error. */
@@ -3097,4 +3102,4 @@ if (typeof document !== "undefined" && document.querySelectorAll) {
 }
 
 // What the sidebar panel shares with the cards, imported from this same URL.
-export { escapeHtml, language, t, unavailable, useLanguage };
+export { errorText, escapeHtml, language, t, unavailable, useLanguage };

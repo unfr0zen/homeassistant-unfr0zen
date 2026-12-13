@@ -21,6 +21,7 @@ const modulesLoaded = Promise.all(["cards", "history", "week"].map((name) =>
     console.error("unfr0zen: panel modules did not load", err);
   },
 );
+const errorText = (err) => cards.errorText(err);
 const escapeHtml = (text) => cards.escapeHtml(text);
 const t = (key, values) => cards.t(key, values);
 const unavailable = (state) => cards.unavailable(state);
@@ -620,9 +621,10 @@ class Unfr0zenPanel extends HTMLElement {
         this._render();
       }
     });
-    // A registry change can add, remove, rename or move a unit and its entities.
+    // A registry change can add, remove, rename or move a unit and its entities. A reconnect keeps
+    // unchanged registries, so a list the dropped connection cut off loads again once it is back.
     if (first) this._preferences();
-    if (first || hass.entities !== this._entities || hass.devices !== this._devices) {
+    if (first || this._offline && hass.connected || hass.entities !== this._entities || hass.devices !== this._devices) {
       this._entities = hass.entities;
       this._devices = hass.devices;
       this._load();
@@ -793,8 +795,11 @@ class Unfr0zenPanel extends HTMLElement {
       this._units = (await this._hass.callWS({ type: "unfr0zen/thermostats" })).thermostats;
       await this._discover();
       this._error = null;
+      this._offline = false;
     } catch (err) {
-      this._error = err?.message ?? String(err);
+      this._error = errorText(err);
+      // home-assistant-js-websocket's ERR_CONNECTION_LOST: the socket closed, as when a hidden tab is suspended.
+      this._offline = err?.error?.code === 3;
     } finally {
       this._fetching = false;
     }
@@ -1551,7 +1556,7 @@ class Unfr0zenPanel extends HTMLElement {
       try {
         await this._hass.callWS({ type: "unfr0zen/rename", entry_id: unit.entry_id, name });
       } catch (err) {
-        this._error = err?.message ?? String(err);
+        this._error = errorText(err);
       }
       await this._load();
     }
@@ -1712,7 +1717,7 @@ class Unfr0zenPanel extends HTMLElement {
         if (key) boiler.ids[key] = entry.entity_id;
       }
     } catch (err) {
-      boiler.error = err.message ?? String(err);
+      boiler.error = errorText(err);
     }
     boiler.ready = true;
     this._render();
@@ -1980,7 +1985,7 @@ class Unfr0zenPanel extends HTMLElement {
     try {
       await this._hass.callService(id.split(".")[0], action, payload, { entity_id: id });
     } catch (err) {
-      this._failure = { id, message: err?.message ?? String(err) };
+      this._failure = { id, message: errorText(err) };
     } finally {
       this._pending = null;
       this._render();
@@ -2163,7 +2168,7 @@ class Unfr0zenPanel extends HTMLElement {
     try {
       await this._writeWeek(draft.entity, draft.attrs, draft.week, draft.water);
     } catch (error) {
-      draft.error = error.message ?? String(error);
+      draft.error = errorText(error);
     } finally {
       this._saving = false;
       this._render();
@@ -2294,7 +2299,7 @@ class Unfr0zenPanel extends HTMLElement {
       else if (kind === "schedule") await this._saveDay();
       form.closest("dialog").close();
     } catch (error) {
-      form.querySelector(".error").textContent = error.message ?? String(error);
+      form.querySelector(".error").textContent = errorText(error);
     } finally {
       this._saving = false;
       if (kind === "schedule") this._render();
@@ -2361,7 +2366,7 @@ class Unfr0zenPanel extends HTMLElement {
       }
       this._error = null;
     } catch (error) {
-      this._error = error.message ?? String(error);
+      this._error = errorText(error);
     } finally {
       button.disabled = false;
       this._render();
@@ -2487,7 +2492,7 @@ class Unfr0zenPanel extends HTMLElement {
         if (browsing) shop.catalog = result;
       }
     } catch (err) {
-      shop.error = err.message ?? String(err);
+      shop.error = errorText(err);
     } finally {
       shop[flag] = false;
       this._render();
