@@ -418,7 +418,6 @@ const STYLES = `
   .smart b { font-weight: 500; }
   .thermal { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px),1fr)); gap: 10px; }
   .thermal strong { font-size: 21px; }
-  .unit-picker { width: fit-content; max-width: 80%; }
   option { background: var(--surface); color: var(--text); }
   .switch { width: 44px; height: 24px; flex: none; border-radius: 20px; border: 1px solid var(--muted); padding: 2px; }
   .switch::before { content: ""; display: block; width: 18px; height: 18px; background: var(--muted); border-radius: 50%; }
@@ -595,7 +594,8 @@ class Unfr0zenPanel extends HTMLElement {
     const query = new URLSearchParams(location.search);
     this._picked = query.get("thermostat");
     const tab = query.get("tab");
-    this._tab = ["heating", "hot_water"].includes(tab) ? "schedules" : tab ?? (this._picked ? "overview" : "thermostats");
+    this._tab = ["heating", "hot_water"].includes(tab) ? "schedules" : tab === "overview" ? "status"
+      : tab ?? (this._picked ? "status" : "thermostats");
     this._hours = 24;
     this._boilerHours = 6;
     this._days = 7;
@@ -651,7 +651,6 @@ class Unfr0zenPanel extends HTMLElement {
         else if (action === "smart") root.querySelector(".smart")?.scrollIntoView({ block: "start" });
         else if (action) this._download(action);
       }
-      if (event.target.matches(".unit-picker")) this._go("overview", event.target.value);
       if (event.target.name === "from") event.target.form.elements.to.min = event.target.value;
     });
     root.addEventListener("wheel", (event) => this._wheel(event), { passive: false });
@@ -1005,7 +1004,7 @@ class Unfr0zenPanel extends HTMLElement {
     const chart = this._chart(climate, index, true);
     return `<article class="box room ${kind}">
       <div class="row">
-        <button class="row what" ${open("overview")}>
+        <button class="row what" ${open("status")}>
           <span class="orb">${icon(online ? MODE_ICONS[state.state] ?? "mdi:thermostat" : "mdi:cloud-off-outline")}</span>
           <span class="clip"><span class="title clip">${escapeHtml(unit.name)}</span><small>${escapeHtml(unit.area ?? unit.serial)}</small></span>
         </button>
@@ -1019,7 +1018,7 @@ class Unfr0zenPanel extends HTMLElement {
       </div>
       <button class="spark" ${open(climate ? "analytics" : "status")} aria-label="${label("panel_history")}">${chart}</button>
       <div class="actions">
-        ${button("overview", "mdi:tune-variant", "panel_controls")}
+        ${button("status", "mdi:tune-variant", "panel_controls")}
         ${this._supports(unit, "schedules") ? button("schedules", "mdi:calendar-clock-outline", "schedule") : ""}
         ${climate ? button("analytics", "mdi:chart-line", "panel_analytics") : ""}
       </div></article>`;
@@ -1529,7 +1528,7 @@ class Unfr0zenPanel extends HTMLElement {
     };
     const pace = (word, rate, glyph) => rate > 0 ? `<div class="row between"><span>${icon(glyph)}
       ${label(word)} 1 ${degrees}</span><b>≈ ${this._duration(3600 / rate)}</b></div>` : "";
-    const compact = this._tab === "status" || this._tab === "overview";
+    const compact = this._tab === "status";
     return `<section class="box smart">
       <div class="row"><h2>${label("panel_smart")}</h2><small>${this._duration(end - start)}</small>
         ${compact ? `<button class="icon-button info" data-tab="analytics" aria-label="${label("panel_analytics")}">${icon("mdi:chart-line")}</button>` : ""}</div>
@@ -2535,27 +2534,21 @@ class Unfr0zenPanel extends HTMLElement {
     }
     const units = this._units ?? [];
     const tabs = TABS.filter(([tab]) => units.some((u) => this._supports(u, tab)));
-    if (units.length && this._tab !== "overview" && !tabs.some(([tab]) => tab === this._tab)) this._tab = "thermostats";
+    if (units.length && !tabs.some(([tab]) => tab === this._tab)) this._tab = "thermostats";
     if (units.length && this._tab !== "thermostats" && (!this._unit || !this._supports(this._unit, this._tab))) {
       this._picked = units.find((u) => this._supports(u, this._tab))?.key;
     }
     const unit = this._tab === "thermostats" ? null : this._unit;
     const tab = this._tab;
-    const focused = tab === "overview" && unit;
     const menu = this._narrow ? `<button class="icon-button" data-menu aria-label="${label("panel_menu")}">${icon("mdi:menu")}</button>` : "";
-    const back = `<button class="icon-button" data-tab="thermostats" aria-label="${label("back")}">${icon("mdi:arrow-left")}</button>`;
-    this._update(".toolbar", focused
-      ? `${back}<div class="what"><select class="unit-picker" aria-label="${label("panel_thermostats")}">
-          ${units.map((u) => `<option value="${escapeHtml(u.key)}" ${u === unit ? "selected" : ""}>${escapeHtml(u.name)}</option>`).join("")}</select></div>
-          ${this._supports(unit, "analytics") ? `<button class="icon-button" data-tab="analytics" aria-label="${label("panel_analytics")}">${icon("mdi:chart-line")}</button>` : ""}`
-      : `${menu}<span class="brand${this._hass.themes?.darkMode ? " dark" : ""}">
+    this._update(".toolbar", `${menu}<span class="brand${this._hass.themes?.darkMode ? " dark" : ""}">
           <span class="brand-icon"><img src="${LOGO}" alt=""></span>
           <span><span class="wordmark" role="img" aria-label="unfr0zen">unfr<svg class="zero" viewBox="0 -12 625 724" aria-hidden="true"><desc>0</desc><path
             fill-rule="evenodd" d="M40 350C40 131 151 -11 313 -11S585 131 585 350 474 711 313 711 40 569 40 350Z
               M156 350C156 200 218 95 313 95Q358 95 391 121L190 523Q156 456 156 350Z
               M469 350C469 500 407 605 312 605Q267 605 234 579L435 177Q469 244 469 350Z"/></svg>zen</span>
             <small>${RELEASE ? "v" + escapeHtml(RELEASE) + " · " : ""}${label("panel_climate")}</small></span></span>`);
-    this._update("nav", focused ? "" : tabs.map(([key, glyph]) =>
+    this._update("nav", tabs.map(([key, glyph]) =>
       `<button class="row ${key === tab ? "active" : ""}" data-tab="${key}" aria-current="${key === tab ? "page" : "false"}">
         ${icon(glyph)}${label("panel_" + key)}</button>`).join(""));
     if (!units.length) {
@@ -2575,7 +2568,7 @@ class Unfr0zenPanel extends HTMLElement {
       this._visible = null;
       this._dates = this._window = this._anchor = this._renaming = null;
       main._html = null;
-      const body = focused || tab === "status"
+      const body = tab === "status"
         ? `<div class="overview"><div class="stack"><div class="climate"></div><div class="controls"></div><div class="lock"></div><div class="insights"></div></div>
             <div class="details stack"></div></div>`
         : `<div class="details"></div>`;
@@ -2596,10 +2589,8 @@ class Unfr0zenPanel extends HTMLElement {
     }
     const sensors = tab === "sensors" ? this._sensorData(unit) : [];
     if (tab === "sensors") this._loadHistory(sensors.map((s) => s.temperature?.entity_id).filter(Boolean), this._hours, { sensors: true });
-    if (!focused) {
-      this._update(".heading", this._headHtml(unit));
-      if (changed) root.querySelector(".choices [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
-    }
+    this._update(".heading", this._headHtml(unit));
+    if (changed) root.querySelector(".choices [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
     if (this._renaming && root.querySelector(".rename")) return;
     switch (tab) {
       case "analytics": {
@@ -2613,8 +2604,7 @@ class Unfr0zenPanel extends HTMLElement {
       case "boiler": return this._update(".details", this._boilerHtml(unit));
       case "schedules": return this._schedule(unit, changed);
       case "themes": return this._themePage(unit);
-      case "status":
-      case "overview": {
+      case "status": {
         this._history([unit], 6);
         this._update(".climate", this._hero(unit, entityOf(this._hass, unit, "climate")));
         this._update(".controls", this._modes(unit));

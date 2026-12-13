@@ -158,9 +158,9 @@ def capture(page: Page, api, compose, theme, output):
             "color", "rgb(143, 220, 255)" if theme == "dark" else "rgb(8, 117, 167)"
         )
         shot(panel, "thermostats")
-        panel.locator('.room [data-tab="overview"]').first.click()
-        expect(panel.locator(".unit-picker")).to_be_visible()
-        panel.locator('header [data-tab="thermostats"]').click()
+        panel.locator(".room button.what").first.click()
+        expect(panel.locator('nav [data-tab="status"]')).to_have_attribute("aria-current", "page")
+        panel.locator('nav [data-tab="thermostats"]').click()
         panel.locator('nav [data-tab="status"]').click()
         expect(panel.locator('nav [data-tab="status"]')).to_have_attribute("aria-current", "page")
         expect(panel.locator(".choices .badge")).to_have_count(5)
