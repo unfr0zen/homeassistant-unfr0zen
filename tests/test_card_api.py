@@ -191,6 +191,30 @@ async def test_related_entities_not_found_are_null(hass, mqtt_mock):
     }
 
 
+async def test_the_thermostat_is_the_climate_not_the_hot_water_setpoint_beside_it(hass):
+    # nestlocal lists the boiler's hot water as a climate on the unit's device too. A change
+    # to the thermostat's registry entry moves it behind that one in the device's entities.
+    mqtt_entry = MockConfigEntry(domain="mqtt")
+    mqtt_entry.add_to_hass(hass)
+    nest = dr.async_get(hass).async_get_or_create(
+        config_entry_id=mqtt_entry.entry_id, identifiers={("mqtt", "nestlocal_02aa01ac")}, name="Nest Thermostat"
+    )
+    entities = er.async_get(hass)
+    for key in ("thermostat", "dhw"):
+        entities.async_get_or_create(
+            "climate",
+            "mqtt",
+            f"nestlocal_02aa01ac_{key}",
+            config_entry=mqtt_entry,
+            device_id=nest.id,
+            suggested_object_id=f"nestlocal_02aa01ac_{key}",
+        )
+    thermostat = "climate.nestlocal_02aa01ac_thermostat"
+    assert _related(hass, nest)["climate"] == thermostat
+    entities.async_update_entity(thermostat, capabilities={"hvac_modes": ["off", "heat"]})
+    assert _related(hass, nest)["climate"] == thermostat
+
+
 # A converter's boost: remaining minutes, or a legacy switch or select.
 @pytest.mark.parametrize("boost", ["switch", "select", "number"])
 async def test_zigbee2mqtt_found_by_its_suffixed_ids_and_its_limits(hass, mqtt_mock, boost):

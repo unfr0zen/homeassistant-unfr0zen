@@ -156,7 +156,10 @@ def _related(hass: HomeAssistant, device: dr.DeviceEntry) -> dict[str, str | Non
 
     entries = er.async_entries_for_device(er.async_get(hass), device.id)
     return {
-        "climate": next((e.entity_id for e in entries if e.domain == "climate"), None),
+        # Not nestlocal's hot water setpoint, a climate on the unit's device too.
+        "climate": next(
+            (e.entity_id for e in entries if e.domain == "climate" and not e.unique_id.endswith("_dhw")), None
+        ),
         "hot_water_switch": keyed("switch", "hot_water_schedule") or labelled("switch", "Hot water schedule"),
         # nestlocal's hot_water_active, Zigbee2MQTT's hot_water.
         "hot_water_active": keyed("binary_sensor", "hot_water_active", "hot_water"),
