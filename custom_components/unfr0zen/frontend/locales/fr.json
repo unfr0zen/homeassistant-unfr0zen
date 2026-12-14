@@ -275,5 +275,16 @@
   "panel_sensors": "Capteurs",
   "panel_temperature_sensor": "Capteur de température",
   "panel_temperature_sensor_hint": "Le thermostat régule selon sa mesure",
-  "panel_open_sensor": "Ouvrir l’appareil du capteur"
+  "panel_open_sensor": "Ouvrir l’appareil du capteur",
+  "panel_settings": "Paramètres",
+  "panel_screen_brightness": "Luminosité de l’écran",
+  "panel_brightness_hint": "Suit la lumière de la pièce",
+  "panel_screen_timeout": "Mise en veille de l’écran",
+  "panel_screen_timeout_hint": "Reste allumé après le dernier contact",
+  "panel_screen_always_on": "Écran toujours allumé",
+  "panel_screen_always_on_hint": "Reste allumé au lieu de se mettre en veille",
+  "panel_heat_band": "Bande de chauffage",
+  "panel_heat_band_hint": "Baisse tolérée avant la reprise du chauffage",
+  "panel_cool_band": "Bande de refroidissement",
+  "panel_cool_band_hint": "Hausse tolérée avant la reprise du refroidissement"
 }

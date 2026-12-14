@@ -25,6 +25,17 @@ THEMES = [
     {"id": "minimal", "label": "Minimal", "source": "local"},
 ]
 THEME_STATE = {"theme": "Stock", "themes": THEMES}
+# The screen settings and maintenance bands the example thermostat reports.
+SETTINGS = {
+    "screen_brightness": 66,
+    "screen_brightness_auto": True,
+    "screen_timeout": 30,
+    "screen_always_on": False,
+    "heat_band": 0.39,
+    "heat_band_auto": True,
+    "cool_band": 0.28,
+    "cool_band_auto": False,
+}
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -87,7 +98,7 @@ def prepare(api, page, compose):
     if result["type"] != "create_entry":
         raise RuntimeError(f"MQTT setup failed: {result.get('errors')}")
     publish(compose, "availability", "online")
-    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE})
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE, **SETTINGS})
     publish(
         compose, "theme_install/inventory", {"protocol": 1, "chunk_size": 16384, "active": "stock", "themes": THEMES}
     )
@@ -166,11 +177,12 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".choices .badge")).to_have_count(5)
         expect(panel.locator(".hero .spark svg")).to_be_visible()
         expect(panel.locator(".sensor-picker option")).to_have_count(3)
+        expect(panel.locator(".settings .route")).to_have_count(5)
         compact = panel.locator(".overview > .stack:first-child .insights .smart")
         expect(compact).to_be_visible()
         assert compact.bounding_box()["width"] < panel.locator(".details").bounding_box()["width"]
         assert len(compact.locator(".thermal").evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 2
-        preview.set_viewport_size({"width": 1400, "height": 1340})
+        preview.set_viewport_size({"width": 1400, "height": 1660})
         shot(panel, "thermostat")
         panel.locator("[data-lock]").click()
         lock = panel.locator("unfr0zen-lock-card")
@@ -373,7 +385,7 @@ def capture_lock(page: Page, api: APIRequestContext, compose, theme, output):
     expect(host.locator(".state")).to_have_text("Locked · 19°–22°")  # noqa: RUF001
     shot(host.locator("ha-card"), "lock-card")
     # Locking from unlocked: the PIN to set, then the range.
-    publish(compose, "state", {"schedules": True, "temperature_lock": False, **LOCK, **THEME_STATE})
+    publish(compose, "state", {"schedules": True, "temperature_lock": False, **LOCK, **THEME_STATE, **SETTINGS})
     expect(host.locator(".state")).to_have_text("Unlocked")
     host.locator('[data-action="start"]').click()
     panel = host.locator("dialog[open] .panel")
@@ -387,7 +399,7 @@ def capture_lock(page: Page, api: APIRequestContext, compose, theme, output):
     panel.locator('[data-kind="temperature"]').click()
     shot(panel, "lock-temperature")
     page.keyboard.press("Escape")
-    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE})
+    publish(compose, "state", {"schedules": True, "temperature_lock": True, **LOCK, **THEME_STATE, **SETTINGS})
 
 
 def generate(browser: Browser, playwright, compose, url, output):

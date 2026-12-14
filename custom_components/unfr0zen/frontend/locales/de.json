@@ -275,5 +275,16 @@
   "panel_sensors": "Sensoren",
   "panel_temperature_sensor": "Temperatursensor",
   "panel_temperature_sensor_hint": "Das Thermostat regelt nach seinem Messwert",
-  "panel_open_sensor": "Gerät des Sensors öffnen"
+  "panel_open_sensor": "Gerät des Sensors öffnen",
+  "panel_settings": "Einstellungen",
+  "panel_screen_brightness": "Displayhelligkeit",
+  "panel_brightness_hint": "Folgt dem Licht im Raum",
+  "panel_screen_timeout": "Display-Ausschaltzeit",
+  "panel_screen_timeout_hint": "Leuchtet nach der letzten Berührung",
+  "panel_screen_always_on": "Display immer eingeschaltet",
+  "panel_screen_always_on_hint": "Leuchtet, statt sich auszuschalten",
+  "panel_heat_band": "Schaltdifferenz Heizen",
+  "panel_heat_band_hint": "Erlaubter Abfall, bevor wieder geheizt wird",
+  "panel_cool_band": "Schaltdifferenz Kühlen",
+  "panel_cool_band_hint": "Erlaubter Anstieg, bevor wieder gekühlt wird"
 }

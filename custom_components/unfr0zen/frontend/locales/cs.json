@@ -275,5 +275,16 @@
   "panel_sensors": "Čidla",
   "panel_temperature_sensor": "Teplotní čidlo",
   "panel_temperature_sensor_hint": "Termostat reguluje podle jeho měření",
-  "panel_open_sensor": "Otevřít zařízení čidla"
+  "panel_open_sensor": "Otevřít zařízení čidla",
+  "panel_settings": "Nastavení",
+  "panel_screen_brightness": "Jas displeje",
+  "panel_brightness_hint": "Řídí se světlem v místnosti",
+  "panel_screen_timeout": "Čas do zhasnutí displeje",
+  "panel_screen_timeout_hint": "Svítí po posledním dotyku",
+  "panel_screen_always_on": "Trvale zapnutý displej",
+  "panel_screen_always_on_hint": "Svítí, místo aby zhasl",
+  "panel_heat_band": "Pásmo vytápění",
+  "panel_heat_band_hint": "Povolený pokles, než se znovu začne topit",
+  "panel_cool_band": "Pásmo chlazení",
+  "panel_cool_band_hint": "Povolený nárůst, než se znovu začne chladit"
 }

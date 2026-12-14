@@ -29,6 +29,14 @@ SUFFIXES = {
     "themes": ("select", "-theme"),
     "lock": ("lock", "-temperature_lock"),
     "update": ("update", "-firmware_update"),
+    "screen_brightness": ("number", "-screen_brightness"),
+    "screen_brightness_auto": ("switch", "-screen_brightness_auto"),
+    "screen_timeout": ("number", "-screen_timeout"),
+    "screen_always_on": ("switch", "-screen_always_on"),
+    "heat_band": ("number", "-heat_band"),
+    "heat_band_auto": ("switch", "-heat_band_auto"),
+    "cool_band": ("number", "-cool_band"),
+    "cool_band_auto": ("switch", "-cool_band_auto"),
 }
 
 

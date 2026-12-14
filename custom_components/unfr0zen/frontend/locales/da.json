@@ -275,5 +275,16 @@
   "panel_sensors": "Sensorer",
   "panel_temperature_sensor": "Temperaturføler",
   "panel_temperature_sensor_hint": "Termostaten regulerer efter dens måling",
-  "panel_open_sensor": "Åbn sensorens enhed"
+  "panel_open_sensor": "Åbn sensorens enhed",
+  "panel_settings": "Indstillinger",
+  "panel_screen_brightness": "Skærmens lysstyrke",
+  "panel_brightness_hint": "Følger lyset i rummet",
+  "panel_screen_timeout": "Tid før skærmen slukker",
+  "panel_screen_timeout_hint": "Lyser efter sidste berøring",
+  "panel_screen_always_on": "Skærm altid tændt",
+  "panel_screen_always_on_hint": "Lyser i stedet for at slukke",
+  "panel_heat_band": "Opvarmningsbånd",
+  "panel_heat_band_hint": "Tilladt fald, før opvarmningen starter igen",
+  "panel_cool_band": "Kølebånd",
+  "panel_cool_band_hint": "Tilladt stigning, før kølingen starter igen"
 }

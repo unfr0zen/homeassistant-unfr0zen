@@ -275,5 +275,16 @@
   "panel_sensors": "Sensors",
   "panel_temperature_sensor": "Temperature sensor",
   "panel_temperature_sensor_hint": "The thermostat regulates from its reading",
-  "panel_open_sensor": "Open the sensor's device"
+  "panel_open_sensor": "Open the sensor's device",
+  "panel_settings": "Settings",
+  "panel_screen_brightness": "Screen brightness",
+  "panel_brightness_hint": "Follows the room's light",
+  "panel_screen_timeout": "Screen timeout",
+  "panel_screen_timeout_hint": "Stays lit after the last touch",
+  "panel_screen_always_on": "Screen always on",
+  "panel_screen_always_on_hint": "Stays lit instead of timing out",
+  "panel_heat_band": "Heating band",
+  "panel_heat_band_hint": "Drop before heating resumes",
+  "panel_cool_band": "Cooling band",
+  "panel_cool_band_hint": "Rise before cooling resumes"
 }

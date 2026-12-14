@@ -32,7 +32,9 @@ Open **Status** to see the thermostat’s area, serial number (when available), 
 ## Controls and schedules
 
 In **Thermostats**, tap a target to open Home Assistant's climate dialog or **Controls** to manage the
-temperature, schedule and PIN lock. **Status** also shows the thermostat's connections and paired sensors.
+temperature, schedule and PIN lock. **Status** also shows the thermostat's connections and paired sensors, and its
+**Settings**: screen brightness or **Automatic**, timeout and always-on, and each maintenance band, **Automatic** or a
+preset shown in Home Assistant's temperature unit. Each appears once the thermostat reports it.
 
 In **Schedules**, pick a thermostat to see its active heating, cooling or heat/cool week. Hot water appears
 below it when available. Click a day to edit or copy it. Drag a block to move it or drag its edges to
@@ -41,7 +43,7 @@ resize it. Select **Save** to send the changes.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/thermostat-dark.png">
-    <img src="images/thermostat-light.png" alt="Thermostat controls with today's schedule, connections and paired sensors" width="440">
+    <img src="images/thermostat-light.png" alt="Thermostat controls and settings with today's schedule, connections and paired sensors" width="440">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/week-dark.png">

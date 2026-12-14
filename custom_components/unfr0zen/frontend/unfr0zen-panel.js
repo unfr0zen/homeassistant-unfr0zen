@@ -43,6 +43,11 @@ const MODE_ICONS = {
   off: "mdi:power",
 };
 
+// The screen timeouts offered, seconds, and the maintenance bands, °C: those
+// the thermostat learns, and Google's 1 °F and 1.5 °F.
+const TIMEOUTS = [10, 15, 30, 45, 60, 120, 300, 600];
+const BANDS = [0.17, 0.28, 0.39, 0.5, 0.56, 0.83];
+
 const TABS = [
   ["thermostats", "mdi:thermostat"],
   ["analytics", "mdi:chart-line"],
@@ -320,6 +325,12 @@ const STYLES = `
   .picker:hover { background: var(--soft); }
   .picker:focus-within { outline: 2px solid var(--accent); }
   .picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .route input[type=range] { appearance: none; display: block; height: 6px; margin: 12px 0 6px; padding: 0; border: 0;
+    border-radius: 3px; background: var(--idle); cursor: pointer; }
+  .route input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); }
+  .route input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent); }
+  .route input[type=range]:disabled { cursor: default; opacity: .38; }
+  .auto-switch { flex: none; gap: 8px; padding: 4px 6px; margin-inline-end: -6px; border-radius: 8px; }
   .divider { border-top: 1px solid var(--line); margin: 6px 0; }
   .list h2 { margin-bottom: 6px; }
   .timeline { position: relative; margin: 10px 0 2px; height: 9px; border-radius: 6px; background: var(--idle); }
@@ -656,6 +667,7 @@ class Unfr0zenPanel extends HTMLElement {
         else if (action) this._download(action);
       }
       if (event.target.matches(".sensor-picker")) this._command(event.target.dataset.entity, "select_option", { option: event.target.value });
+      if (event.target.matches(".setting")) this._choose(event.target);
       if (event.target.name === "from") event.target.form.elements.to.min = event.target.value;
     });
     root.addEventListener("wheel", (event) => this._wheel(event), { passive: false });
@@ -664,6 +676,10 @@ class Unfr0zenPanel extends HTMLElement {
       if (event.target.matches(".search")) {
         this._shop.query = event.target.value;
         this._themePage(this._unit);
+      }
+      // The brightness shown follows the slider while it moves; the change sets it.
+      if (event.target.matches("input[type=range].setting")) {
+        event.target.previousElementSibling.textContent = this._number(+event.target.value) + "%";
       }
     });
     root.addEventListener("pointerdown", (event) => this._startBlock(event));
@@ -1953,7 +1969,8 @@ class Unfr0zenPanel extends HTMLElement {
     };
     const price = this._source("price");
     const source = known(price) ? this._rate(+price.state) + " " + (price.attributes.unit_of_measurement ?? "") : "";
-    const error = this._failure?.id?.startsWith("switch.") ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";
+    const own = ["schedule_enabled", "preconditioning_enabled", "radiant_control_enabled", "hold"].map((key) => entityOf(this._hass, unit, key));
+    const error = this._failure && own.includes(this._failure.id) ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";
     return option("away_temperature_low", "mdi:leaf", t("panel_eco_heat"))
       + option("away_temperature_high", "mdi:leaf", t("panel_eco_cool"))
       + option("schedule_enabled", "mdi:calendar-clock", t("schedule"), t("panel_follow"))
@@ -1982,6 +1999,83 @@ class Unfr0zenPanel extends HTMLElement {
           <small>${escapeHtml(plan.detail)}</small>${timeline}</div>${icon("mdi:chevron-right")}</button>`;
     }).join("");
     return this._section("panel_plan", rows + this._scheduleOptions(unit));
+  }
+
+  /** The thermostat's screen settings and maintenance bands: a row for each it reports. */
+  _settings(unit) {
+    const hass = this._hass;
+    const keys = ["screen_brightness", "screen_brightness_auto", "screen_timeout", "screen_always_on",
+      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto"];
+    const ids = Object.fromEntries(keys.map((key) => [key, entityOf(hass, unit, key)]));
+    const state = (key) => unavailable(hass.states[ids[key]]) ? null : hass.states[ids[key]];
+    const disabled = this._pending ? "disabled" : "";
+    const picker = (glyph, tone, name, hint, attrs, choices, current, shown) => {
+      if (!choices.some(([value]) => value === current)) choices.push([current, shown]);
+      return `<label class="route picker">
+        <span class="orb" style="--tone:var(--${tone})">${icon(glyph)}</span>
+        <span class="what">${label(name)}<small>${label(hint)}</small></span>
+        <span class="state">${escapeHtml(shown)}</span>
+        <select class="setting" ${attrs} aria-label="${label(name)}" ${disabled}>${choices.map(([value, text]) =>
+          `<option value="${escapeHtml(value)}" ${value === current ? "selected" : ""}>${escapeHtml(text)}</option>`).join("")}</select>
+        ${icon("mdi:unfold-more-horizontal")}</label>`;
+    };
+
+    const level = state("screen_brightness"), automatic = state("screen_brightness_auto");
+    const auto = automatic?.state === "on";
+    const range = level?.attributes ?? {};
+    const brightness = !level && !automatic ? "" : `<div class="route">
+      <span class="orb" style="--tone:var(--accent)">${icon("mdi:brightness-6")}</span>
+      <span class="what">${label("panel_screen_brightness")}<small>${auto ? label("panel_brightness_hint")
+        : known(level) ? this._number(+level.state) + "%" : "—"}</small>
+        ${level && !auto ? `<input type="range" class="setting" data-entity="${escapeHtml(ids.screen_brightness)}"
+          min="${Number(range.min ?? 0)}" max="${Number(range.max ?? 100)}" step="${Number(range.step ?? 1)}"
+          value="${known(level) ? +level.state : ""}" aria-label="${label("panel_screen_brightness")}" ${disabled}>` : ""}</span>
+      ${automatic ? `<button class="row auto-switch" role="switch" aria-checked="${auto}"
+        data-toggle="${escapeHtml(ids.screen_brightness_auto)}" ${known(automatic) && !this._pending ? "" : "disabled"}>
+        <small>${label("panel_auto")}</small><span class="switch"></span></button>` : ""}</div>`;
+
+    const timeout = state("screen_timeout");
+    const duration = (s) => {
+      const minutes = s >= 60 && s % 60 === 0;
+      return new Intl.NumberFormat(this._language, { style: "unit", unit: minutes ? "minute" : "second", unitDisplay: "short" })
+        .format(minutes ? s / 60 : s);
+    };
+    const seconds = known(timeout) ? String(+timeout.state) : "";
+    const always = state("screen_always_on");
+
+    // A band is a difference of temperatures: °F is 1.8 times °C, with no offset.
+    const degrees = (c) => this._degrees === "°F" ? this._number(c * 1.8) + " °F"
+      : c.toLocaleString(this._language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " °C";
+    const band = (key, glyph, tone, name, hint) => {
+      const number = state(key), own = state(key + "_auto");
+      if (!number) return "";
+      const value = known(number) ? (+number.state).toFixed(2) : "";
+      const shown = value ? degrees(+value) : "—";
+      const choices = BANDS.map((c) => [c.toFixed(2), degrees(c)]);
+      if (own) choices.unshift(["auto", t("panel_auto")]);
+      const owned = own?.state === "on";
+      const attrs = `data-entity="${escapeHtml(ids[key])}" ${own ? `data-auto="${escapeHtml(ids[key + "_auto"])}"` : ""}`;
+      return picker(glyph, tone, name, hint, attrs, choices, owned ? "auto" : value,
+        owned ? [t("panel_auto"), value && shown].filter(Boolean).join(" · ") : shown);
+    };
+
+    const rows = brightness
+      + (timeout ? picker("mdi:timer-outline", "accent", "panel_screen_timeout", "panel_screen_timeout_hint",
+        `data-entity="${escapeHtml(ids.screen_timeout)}"`, TIMEOUTS.map((s) => [String(s), duration(s)]),
+        seconds, seconds ? duration(+seconds) : "—") : "")
+      + (always ? this._toggle(ids.screen_always_on, "mdi:monitor-shimmer", t("panel_screen_always_on"),
+        t("panel_screen_always_on_hint"), always.state === "on", known(always)) : "")
+      + band("heat_band", "mdi:fire", "heat", "panel_heat_band", "panel_heat_band_hint")
+      + band("cool_band", "mdi:snowflake", "cool", "panel_cool_band", "panel_cool_band_hint");
+    const error = this._failure && Object.values(ids).includes(this._failure.id)
+      ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";
+    return this._section("panel_settings", rows && rows + error);
+  }
+
+  /** A setting's select or slider: Automatic turns its auto switch on; a value goes to its number, °C for a band. */
+  _choose({ dataset, value }) {
+    if (value === "auto") return this._command(dataset.auto, "turn_on", {});
+    if (value) return this._command(dataset.entity, "set_value", { value: Number(value) });
   }
 
 
@@ -2524,11 +2618,15 @@ class Unfr0zenPanel extends HTMLElement {
   _update(selector, html) {
     const slot = this.shadowRoot.querySelector(selector);
     if (!slot || slot._html === html) return;
+    const controls = () => [...slot.querySelectorAll("button,select,input[type=range]")];
     const focused = this.shadowRoot.activeElement;
-    const focus = focused && slot.contains(focused) ? [...slot.querySelectorAll("button,select")].indexOf(focused) : -1;
+    // A control disabled while it writes takes the focus back once it can, unless it went elsewhere.
+    const focus = focused ? (slot.contains(focused) ? controls().indexOf(focused) : -1) : slot._focus ?? -1;
     slot.innerHTML = html;
     slot._html = html;
-    if (focus >= 0) slot.querySelectorAll("button,select")[focus]?.focus({ preventScroll: true });
+    const control = controls()[focus];
+    control?.focus({ preventScroll: true });
+    slot._focus = control?.disabled ? focus : undefined;
   }
 
   _render() {
@@ -2591,7 +2689,7 @@ class Unfr0zenPanel extends HTMLElement {
       this._dates = this._window = this._anchor = this._renaming = null;
       main._html = null;
       const body = tab === "status"
-        ? `<div class="overview"><div class="stack"><div class="climate"></div><div class="controls"></div><div class="lock"></div><div class="insights"></div></div>
+        ? `<div class="overview"><div class="stack"><div class="climate"></div><div class="controls"></div><div class="lock"></div><div class="settings"></div><div class="insights"></div></div>
             <div class="details stack"></div></div>`
         : `<div class="details"></div>`;
       main.innerHTML = `<div class="wrap"><div class="heading"></div><div class="notice" role="alert"></div>${body}</div>`;
@@ -2631,6 +2729,7 @@ class Unfr0zenPanel extends HTMLElement {
         this._update(".climate", this._hero(unit, entityOf(this._hass, unit, "climate")));
         this._update(".controls", this._modes(unit));
         this._update(".lock", this._lock(unit));
+        this._update(".settings", this._settings(unit));
         const data = this._charts[entityOf(this._hass, unit, "climate")];
         if (data && !data.smart) data.smart = this._smart(unit, data.series, data.start, data.end);
         this._update(".insights", data?.smart ?? "");
