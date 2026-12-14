@@ -90,6 +90,28 @@ test("the plot breaks at unavailable states and handles a constant temperature",
   assert.ok(graph.min < 20 && graph.max > 20);
 });
 
+test("a setpoint held too briefly to see keeps the one before it, until the chart zooms in on it", () => {
+  // Off, then Heat·Cool for a second on the way back to Heat, as when the ring passes through the modes.
+  const state = (offset, s, a) => ({ lu: start + offset, s, a: { current_temperature: 21, ...a } });
+  const rows = [
+    state(0, "heat", { temperature: 19.5 }), state(7200, "off", {}),
+    state(7203, "heat_cool", { target_temp_low: 20, target_temp_high: 24 }), state(7204, "heat", { temperature: 19.5 }),
+  ];
+  const day = plot(intervals(rows, start, start + 86400), start, start + 86400);
+  assert.match(day.target, /^M0 ([\d.]+)(H[\d.]+V\1)*H1000$/);
+  assert.doesNotMatch(day.range, /V(?!0H)[\d.-]+H/);
+  assert.equal(day.max, 22);
+  const zoom = plot(intervals(rows, start + 7190, start + 7220), start + 7190, start + 7220);
+  assert.match(zoom.target, /M433\.3 16\.7H466\.7/);
+});
+
+test("a setpoint change shows when it happened, whatever the readings between", () => {
+  // A reading every five minutes on a week's chart, where a row is narrower than the brief limit.
+  const rows = Array.from({ length: 288 }, (_, i) => row(i * 300, 20 + (i % 2) / 10, "idle", i < 144 ? 20 : 22));
+  const week = plot(intervals(rows, start, start + 7 * 86400), start, start + 7 * 86400);
+  assert.match(week.target, /^M0 75(H[\d.]+V75)*H71\.4V25H/);
+});
+
 test("the daily heatmap separates dates and records heating starts and comfort", () => {
   const series = intervals([row(0, 19, "idle"), row(3600, 21, "heating")], start, start + 7200);
   const stats = analyse(series, "America/Denver", "°C");

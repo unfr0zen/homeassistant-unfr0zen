@@ -376,7 +376,26 @@ export function coverage(bucket) {
 }
 
 // Paths share a 1000 × 100 viewBox. Keep gaps in the trace when the device goes offline.
+// A setpoint held for under 0.2% of the chart, such as a mode the ring passes through, would draw
+// its band and target as a spike at one instant: it shows the setpoint before it instead.
+function steady(series, start, end) {
+  const brief = (end - start) / 500;
+  const same = (a, b) => a.low === b.low && a.high === b.high && a.mode === b.mode;
+  const rows = series.slice();
+  let held = null;
+  for (let i = 0; i < rows.length;) {
+    let j = i;
+    while (j + 1 < rows.length && same(rows[j + 1], rows[i])) j++;
+    if (held && rows[j].end - rows[i].start < brief) {
+      for (let k = i; k <= j; k++) rows[k] = { ...rows[k], low: held.low, high: held.high, mode: held.mode };
+    } else held = rows[i];
+    i = j + 1;
+  }
+  return rows;
+}
+
 export function plot(series, start, end) {
+  series = steady(series, start, end);
   let min = Infinity, max = -Infinity, dry = 100, damp = 0;
   for (const { temp, returnTemp, low, high, humidity } of series) {
     if (humidity != null) {
