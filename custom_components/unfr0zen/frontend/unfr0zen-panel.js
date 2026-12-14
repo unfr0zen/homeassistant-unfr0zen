@@ -47,6 +47,9 @@ const MODE_ICONS = {
 // the thermostat learns, and Google's 1 °F and 1.5 °F.
 const TIMEOUTS = [10, 15, 30, 45, 60, 120, 300, 600];
 const BANDS = [0.17, 0.28, 0.39, 0.5, 0.56, 0.83];
+// How long a setting shows the value asked for while its entity has yet to report it.
+const ASKED_FOR = 10000;
+const sameState = (a, b) => a === b || (a != null && a !== "" && Number(a) === Number(b));
 
 const TABS = [
   ["thermostats", "mdi:thermostat"],
@@ -615,6 +618,7 @@ class Unfr0zenPanel extends HTMLElement {
     this._boilerHours = 6;
     this._days = 7;
     this._pendingWeeks = new Map();
+    this._asked = new Map();
     this._plan = query.get("plan") ?? tab;
     // Set on the element before it was defined, these hide the setters below.
     for (const name of ["hass", "narrow"]) {
@@ -716,6 +720,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   disconnectedCallback() {
     clearInterval(this._timer);
+    clearTimeout(this._askedTimer);
   }
 
   // Pairing is a per-user display preference. The grid import price is usable
@@ -2007,7 +2012,7 @@ class Unfr0zenPanel extends HTMLElement {
     const keys = ["screen_brightness", "screen_brightness_auto", "screen_timeout", "screen_always_on",
       "heat_band", "heat_band_auto", "cool_band", "cool_band_auto"];
     const ids = Object.fromEntries(keys.map((key) => [key, entityOf(hass, unit, key)]));
-    const state = (key) => unavailable(hass.states[ids[key]]) ? null : hass.states[ids[key]];
+    const state = (key) => unavailable(hass.states[ids[key]]) ? null : this._shown(ids[key]);
     const disabled = this._pending ? "disabled" : "";
     const picker = (glyph, tone, name, hint, attrs, choices, current, shown) => {
       if (!choices.some(([value]) => value === current)) choices.push([current, shown]);
@@ -2075,7 +2080,16 @@ class Unfr0zenPanel extends HTMLElement {
   /** A setting's select or slider: Automatic turns its auto switch on; a value goes to its number, °C for a band. */
   _choose({ dataset, value }) {
     if (value === "auto") return this._command(dataset.auto, "turn_on", {});
-    if (value) return this._command(dataset.entity, "set_value", { value: Number(value) });
+    if (value) return this._command(dataset.entity, "set_value", { value: Number(value) }, dataset.auto ? { [dataset.auto]: "off" } : {});
+  }
+
+  /** An entity's state, showing the value last asked of it until it reports that or ASKED_FOR passes. */
+  _shown(id) {
+    const state = this._hass.states[id], asked = this._asked.get(id);
+    if (!asked || !state) return state;
+    if (Date.now() < asked.until && !sameState(state.state, asked.state)) return { ...state, state: asked.state };
+    this._asked.delete(id);
+    return state;
   }
 
 
@@ -2092,15 +2106,26 @@ class Unfr0zenPanel extends HTMLElement {
     if (temperature != null) return this._command(id, "set_temperature", { temperature });
   }
 
-  async _command(id, action, payload) {
+  /** Calls `action` on `id`; a value it sets, and those in `also`, show at once (_shown). */
+  async _command(id, action, payload, also = {}) {
     if (this._pending) return;
     this._pending = id;
     this._failure = null;
+    const value = action === "set_value" ? String(payload.value) : { turn_on: "on", turn_off: "off" }[action];
+    const asked = value == null ? also : { [id]: value, ...also };
+    const until = Date.now() + ASKED_FOR;
+    for (const [entity, state] of Object.entries(asked)) this._asked.set(entity, { state, until });
+    if (Object.keys(asked).length && this.isConnected) {
+      // Every value asked for until then has run out by this render.
+      clearTimeout(this._askedTimer);
+      this._askedTimer = setTimeout(() => this._render(), ASKED_FOR);
+    }
     this._render();
     try {
       await this._hass.callService(id.split(".")[0], action, payload, { entity_id: id });
     } catch (err) {
       this._failure = { id, message: errorText(err) };
+      for (const entity of Object.keys(asked)) this._asked.delete(entity);
     } finally {
       this._pending = null;
       this._render();

@@ -16,6 +16,7 @@ const Panel = elements.get("unfr0zen-panel");
 function panel() {
   const instance = Object.create(Panel.prototype);
   instance._boilerHours = 6;
+  instance._asked = new Map();
   instance._hass = {
     config: { components: ["history"], time_zone: "UTC", unit_system: { temperature: "°C" } },
     devices: { boiler: {}, remote: {} },
@@ -461,6 +462,58 @@ test("the brightness switch, slider and timeout set their own entities", async (
     ["number", "set_value", { value: 55 }, { entity_id: SETTINGS.screen_brightness }],
     ["number", "set_value", { value: 120 }, { entity_id: SETTINGS.screen_timeout }],
   ]);
+});
+
+test("a setting shows the value asked for until its entity reports it, or for ten seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const p = panel();
+  p._language = "en";
+  const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_always_on: "off",
+    heat_band: 0.39, heat_band_auto: "on" });
+  p._hass.callService = async () => {};
+  await p._choose({ dataset: { entity: SETTINGS.screen_brightness }, value: "55" });
+  await p._choose({ dataset: { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto }, value: "0.28" });
+  const always = { disabled: false, dataset: { toggle: SETTINGS.screen_always_on }, getAttribute: () => "false" };
+  await p._click({ target: { closest: () => always } });
+  let html = p._settings(unit);
+  assert.match(html, /Screen brightness<small>55%<\/small>[^>]*value="55"/s, "the slider stays where it was let go");
+  assert.match(html, /aria-checked="true" data-toggle="switch\.hall_screen_always_on"/);
+  assert.deepEqual(options(html, SETTINGS.heat_band)[2], "0.28=0.28 °C*", "off Automatic, at the preset picked");
+  // Reported as asked: the entity's own state from then on.
+  p._hass.states[SETTINGS.screen_brightness] = { ...p._hass.states[SETTINGS.screen_brightness], state: "55.0" };
+  assert.equal(p._asked.has(SETTINGS.screen_brightness), true);
+  assert.match(p._settings(unit), /Screen brightness<small>55%<\/small>/);
+  assert.equal(p._asked.has(SETTINGS.screen_brightness), false);
+  // Never reported: the entity's state once ten seconds have passed.
+  t.mock.timers.tick(10000);
+  html = p._settings(unit);
+  assert.match(html, /aria-checked="false" data-toggle="switch\.hall_screen_always_on"/);
+  assert.match(html, /<span class="state">Automatic · 0\.39 °C<\/span>/);
+});
+
+test("the panel draws again once a value asked for runs out", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const p = panel();
+  reporting(p, { screen_timeout: 30 });
+  p._hass.callService = async () => {};
+  let renders = 0;
+  p._render = () => renders++;
+  Object.defineProperty(p, "isConnected", { value: true });
+  await p._choose({ dataset: { entity: SETTINGS.screen_timeout }, value: "120" });
+  const drawn = renders;
+  t.mock.timers.tick(9999);
+  assert.equal(renders, drawn);
+  t.mock.timers.tick(1);
+  assert.equal(renders, drawn + 1);
+  p.disconnectedCallback();
+});
+
+test("a write that fails shows the entity's own state at once", async () => {
+  const p = panel();
+  const unit = reporting(p, { screen_timeout: 30 });
+  p._hass.callService = async () => { throw new Error("Display setting unavailable"); };
+  await p._choose({ dataset: { entity: SETTINGS.screen_timeout }, value: "120" });
+  assert.deepEqual(options(p._settings(unit), SETTINGS.screen_timeout).filter((o) => o.endsWith("*")), ["30=30 sec*"]);
 });
 
 test("a write in progress disables the settings and its failure shows in the settings card alone", () => {
