@@ -27,12 +27,14 @@ entities move to the Nest's entry keeping their ids, and only the emptied entrie
 panel renames the entry and its devices. The panel shows each Nest over its preferred transport: the first that
 reaches it in this order, MQTT, Matter, Zigbee2MQTT, ZHA.
 
-Open **Status** to see the thermostat’s area, serial number (when available), firmware and connections. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Device controls work independently of the calendars.
+Open **Status** to see the thermostat’s area, serial number (when available), firmware and connections. The thermostat’s unfr0zen device links to its transport device. Its device page shows the reported firmware version, a **Wake screen** button, and read-only unfr0zen update status. Display settings appear when the thermostat exposes them. Direct MQTT supports the installed home screen themes, always-on, brightness, automatic brightness, and timeout. Zigbee supports the four screen settings. Compatible firmware also advertises its installed themes over Zigbee and Matter. Firmware that supports them adds the heating and cooling bands, how far the room may drift from the setpoint before heating or cooling runs again (0.17–0.83 °C), each with a switch for the thermostat’s own band, over every transport; over Matter a band picks its nearest preset. A band is in °C; to see it in °F (0.3–1.5 °F), pick °F as its unit in the entity’s settings. Device controls work independently of the calendars.
 
 ## Controls and schedules
 
 In **Thermostats**, tap a target to open Home Assistant's climate dialog or **Controls** to manage the
-temperature, schedule and PIN lock. **Status** also shows the thermostat's connections and paired sensors.
+temperature, schedule and PIN lock. **Status** also shows the thermostat's connections and paired sensors, and its
+**Settings**: screen brightness or **Automatic**, timeout and always-on, and each maintenance band, **Automatic** or a
+preset shown in Home Assistant's temperature unit. Each appears once the thermostat reports it.
 
 In **Schedules**, pick a thermostat to see its active heating, cooling or heat/cool week. Hot water appears
 below it when available. Click a day to edit or copy it. Drag a block to move it or drag its edges to
@@ -41,7 +43,7 @@ resize it. Select **Save** to send the changes.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/thermostat-dark.png">
-    <img src="images/thermostat-light.png" alt="Thermostat controls with today's schedule, connections and paired sensors" width="440">
+    <img src="images/thermostat-light.png" alt="Thermostat controls and settings with today's schedule, connections and paired sensors" width="440">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/week-dark.png">

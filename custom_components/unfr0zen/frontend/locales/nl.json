@@ -275,5 +275,16 @@
   "panel_sensors": "Sensoren",
   "panel_temperature_sensor": "Temperatuursensor",
   "panel_temperature_sensor_hint": "De thermostaat regelt op basis van zijn meting",
-  "panel_open_sensor": "Het apparaat van de sensor openen"
+  "panel_open_sensor": "Het apparaat van de sensor openen",
+  "panel_settings": "Instellingen",
+  "panel_screen_brightness": "Schermhelderheid",
+  "panel_brightness_hint": "Volgt het licht in de kamer",
+  "panel_screen_timeout": "Time-out van het scherm",
+  "panel_screen_timeout_hint": "Blijft aan na de laatste aanraking",
+  "panel_screen_always_on": "Scherm altijd aan",
+  "panel_screen_always_on_hint": "Blijft aan in plaats van uit te gaan",
+  "panel_heat_band": "Verwarmingsband",
+  "panel_heat_band_hint": "Toegestane daling voordat de verwarming weer aangaat",
+  "panel_cool_band": "Koelband",
+  "panel_cool_band_hint": "Toegestane stijging voordat de koeling weer aangaat"
 }

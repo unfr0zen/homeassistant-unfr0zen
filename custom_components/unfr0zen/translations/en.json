@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Screen brightness auto"
+      },
+      "heat_band_auto": {
+        "name": "Heating band auto"
+      },
+      "cool_band_auto": {
+        "name": "Cooling band auto"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Screen timeout"
+      },
+      "heat_band": {
+        "name": "Heating band"
+      },
+      "cool_band": {
+        "name": "Cooling band"
       }
     },
     "sensor": {

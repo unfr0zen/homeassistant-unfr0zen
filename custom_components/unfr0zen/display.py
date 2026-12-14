@@ -1,4 +1,4 @@
-"""Display settings advertised by the thermostat."""
+"""Display and maintenance band settings advertised by the thermostat."""
 
 from collections.abc import Callable
 import json
@@ -8,7 +8,7 @@ from typing import Any
 
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE, EntityCategory
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -26,6 +26,10 @@ ZHA_OUTPUTS = {
     "screen_always_on": (41, 16),
     "screen_brightness": (42, 13),
     "screen_brightness_auto": (43, 16),
+    "heat_band": (60, 13),
+    "heat_band_auto": (61, 16),
+    "cool_band": (62, 13),
+    "cool_band_auto": (63, 16),
 }
 DOMAINS = {
     "theme": "select",
@@ -33,19 +37,37 @@ DOMAINS = {
     "screen_brightness": "number",
     "screen_brightness_auto": "switch",
     "screen_timeout": "number",
+    "heat_band": "number",
+    "heat_band_auto": "switch",
+    "cool_band": "number",
+    "cool_band_auto": "switch",
+}
+# The maintenance bands: how far the room may drift from the setpoint, °C.
+BANDS = ("heat_band", "cool_band")
+# The names ZHA and Matter give these controls; others are their key's words.
+LABELS = {
+    "theme": "home screen theme",
+    "heat_band": "heating band",
+    "heat_band_auto": "heating band auto",
+    "cool_band": "cooling band",
+    "cool_band_auto": "cooling band auto",
 }
 # Matter has no writable number: nestlocal offers these as presets in a
-# Mode Select, labelled "30 s", "2 min" or "40%", or "Custom" for any other value.
-MATTER_PRESETS = ("screen_timeout", "screen_brightness")
-PRESET = re.compile(r"(\d+) ?(s|min|%)")
+# Mode Select, labelled "30 s", "2 min", "40%" or "0.39 °C", or "Custom" for
+# any other value. A band's select also has Auto, its auto switch on Matter.
+MATTER_PRESETS = ("screen_timeout", "screen_brightness", *BANDS)
+MATTER_AUTO = {"heat_band_auto": "heat_band", "cool_band_auto": "cool_band"}
+PRESET = re.compile(r"(\d+(?:\.\d+)?) ?(s|min|%|°C)")
+# The band a side takes off Auto on Matter while none is known: nestlocal's own default.
+DEFAULT_BAND = 0.39
 
 
-def preset_value(label: str) -> int | None:
-    """A preset's seconds or percentage; None for Custom."""
+def preset_value(label: str) -> float | None:
+    """A preset's seconds, percentage or °C; None for Auto or Custom."""
     match = PRESET.fullmatch(label.strip())
     if not match:
         return None
-    return int(match[1]) * (60 if match[2] == "min" else 1)
+    return float(match[1]) * (60 if match[2] == "min" else 1)
 
 
 class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
@@ -59,9 +81,19 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self._reported: dict[str, Any] = {}
         self._theme_inventory: dict[str, Any] = {}
         self._theme_error: str | None = None
+        # The preset each band's Matter select last showed, for leaving Auto.
+        self._last_band: dict[str, float] = {}
 
     def _source_domain(self, key: str) -> str:
-        return "select" if self.transport == MATTER and key in MATTER_PRESETS else DOMAINS[key]
+        if self.transport == MATTER and (key in MATTER_PRESETS or key in MATTER_AUTO):
+            return "select"
+        return DOMAINS[key]
+
+    def _label(self, key: str) -> str:
+        """The name of the transport's control for `key`."""
+        if self.transport == MATTER:
+            key = MATTER_AUTO.get(key, key)
+        return LABELS.get(key, key.replace("_", " "))
 
     async def async_start(self) -> None:
         if self.transport in (NESTLOCAL, Z2M):
@@ -153,7 +185,14 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                     continue
                 values[key] = state.state
                 if self._source_domain(key) != DOMAINS[key]:
-                    values[key] = preset_value(state.state)
+                    # A preset's value; a band's auto switch is its select at
+                    # Auto, unknown while the select is.
+                    if key in MATTER_AUTO:
+                        values[key] = None if state.state == STATE_UNKNOWN else state.state == "Auto"
+                    else:
+                        values[key] = preset_value(state.state)
+                    if key in BANDS and values[key] is not None:
+                        self._last_band[key] = values[key]
                 if key == "theme":
                     values["themes"] = state.attributes.get("options", [])
             self._reported = values
@@ -171,7 +210,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                 for key in DOMAINS:
                     if entity.domain != self._source_domain(key):
                         continue
-                    label = "home screen theme" if key == "theme" else key.replace("_", " ")
+                    label = self._label(key)
                     name = (entity.original_name or "").casefold()
                     matches = name == label or name.endswith(f"({label})")
                     if self.transport == ZHA and key in ZHA_OUTPUTS:
@@ -184,7 +223,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
             if unsubscribe:
                 unsubscribe()
             self.sources = sources
-            unsubscribe = async_track_state_change_event(self.hass, list(sources.values()), read) if sources else None
+            # A Matter band's select is the source of its auto switch too.
+            unsubscribe = async_track_state_change_event(self.hass, set(sources.values()), read) if sources else None
             read()
 
         self.entry.async_on_unload(lambda: unsubscribe() if unsubscribe else None)
@@ -192,7 +232,7 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self.entry.async_on_unload(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, bind))
         bind()
 
-    async def async_write(self, key: str, value: str | int | bool, context: Context | None) -> None:
+    async def async_write(self, key: str, value: str | float | bool, context: Context | None) -> None:
         if not self.online or key not in self.data:
             raise HomeAssistantError("Display setting unavailable")
         if self.transport in (NESTLOCAL, Z2M):
@@ -205,8 +245,14 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
             return
         target = {"entity_id": self.sources[key]}
         domain = self._source_domain(key)
-        if domain != DOMAINS[key]:
-            # The preset nearest the value asked for.
+        if key in MATTER_AUTO and domain != DOMAINS[key]:
+            if not value and self.data[key] is False:
+                # Off Auto already, at a preset or Custom: that band stays.
+                return
+            # Auto, or off it the preset nearest the band last shown.
+            value = "Auto" if value else self._last_band.get(MATTER_AUTO[key], DEFAULT_BAND)
+        if domain != DOMAINS[key] and value != "Auto":
+            # The preset nearest the value asked for; never Custom.
             state = self.hass.states.get(self.sources[key])
             presets = {
                 preset_value(option): option
@@ -215,11 +261,18 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
             }
             if not presets:
                 raise HomeAssistantError("Display setting unavailable")
-            value = presets[min(presets, key=lambda preset: abs(preset - int(value)))]
+            value = presets[min(presets, key=lambda preset: abs(preset - float(value)))]
         if domain == "switch":
             service = "turn_on" if value else "turn_off"
         elif domain == "number":
             service = "set_value"
+            # ZHA keeps an output's limits in single precision, 0.83 a hair
+            # over its 0.8299999833: a value at a limit goes as the limit.
+            state = self.hass.states.get(self.sources[key])
+            for limit in ("min", "max"):
+                bound = state.attributes.get(limit) if state else None
+                if isinstance(bound, int | float) and abs(value - bound) < 1e-6:
+                    value = bound
             target["value"] = value
         else:
             service = "select_option"

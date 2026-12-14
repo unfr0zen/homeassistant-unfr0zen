@@ -275,5 +275,16 @@
   "panel_sensors": "Sensorer",
   "panel_temperature_sensor": "Temperaturgivare",
   "panel_temperature_sensor_hint": "Termostaten reglerar efter dess mätvärde",
-  "panel_open_sensor": "Öppna sensorns enhet"
+  "panel_open_sensor": "Öppna sensorns enhet",
+  "panel_settings": "Inställningar",
+  "panel_screen_brightness": "Skärmens ljusstyrka",
+  "panel_brightness_hint": "Följer ljuset i rummet",
+  "panel_screen_timeout": "Tid innan skärmen släcks",
+  "panel_screen_timeout_hint": "Lyser efter senaste beröringen",
+  "panel_screen_always_on": "Skärmen alltid på",
+  "panel_screen_always_on_hint": "Lyser i stället för att släckas",
+  "panel_heat_band": "Uppvärmningsband",
+  "panel_heat_band_hint": "Tillåten sänkning innan värmen startar igen",
+  "panel_cool_band": "Kylband",
+  "panel_cool_band_hint": "Tillåten höjning innan kylan startar igen"
 }

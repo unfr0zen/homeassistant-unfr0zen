@@ -275,5 +275,16 @@
   "panel_sensors": "传感器",
   "panel_temperature_sensor": "温度传感器",
   "panel_temperature_sensor_hint": "恒温器依据它的读数调节温度",
-  "panel_open_sensor": "打开传感器设备"
+  "panel_open_sensor": "打开传感器设备",
+  "panel_settings": "设置",
+  "panel_screen_brightness": "屏幕亮度",
+  "panel_brightness_hint": "随房间光线调节",
+  "panel_screen_timeout": "屏幕超时时间",
+  "panel_screen_timeout_hint": "最后一次触摸后保持亮屏的时间",
+  "panel_screen_always_on": "屏幕常亮",
+  "panel_screen_always_on_hint": "保持亮屏，不自动熄灭",
+  "panel_heat_band": "制热回差",
+  "panel_heat_band_hint": "重新制热前允许的降温幅度",
+  "panel_cool_band": "制冷回差",
+  "panel_cool_band_hint": "重新制冷前允许的升温幅度"
 }

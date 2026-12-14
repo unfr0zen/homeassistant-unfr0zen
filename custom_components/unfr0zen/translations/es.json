@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Brillo automático de la pantalla"
+      },
+      "heat_band_auto": {
+        "name": "Banda de calefacción automática"
+      },
+      "cool_band_auto": {
+        "name": "Banda de refrigeración automática"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Tiempo de espera de la pantalla"
+      },
+      "heat_band": {
+        "name": "Banda de calefacción"
+      },
+      "cool_band": {
+        "name": "Banda de refrigeración"
       }
     },
     "sensor": {

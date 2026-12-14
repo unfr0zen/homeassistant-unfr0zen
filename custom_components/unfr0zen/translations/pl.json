@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Automatyczna jasność ekranu"
+      },
+      "heat_band_auto": {
+        "name": "Automatyczne pasmo grzania"
+      },
+      "cool_band_auto": {
+        "name": "Automatyczne pasmo chłodzenia"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Czas wygaszania ekranu"
+      },
+      "heat_band": {
+        "name": "Pasmo grzania"
+      },
+      "cool_band": {
+        "name": "Pasmo chłodzenia"
       }
     },
     "sensor": {

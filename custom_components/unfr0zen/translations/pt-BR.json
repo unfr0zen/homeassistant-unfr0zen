@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Brilho automático da tela"
+      },
+      "heat_band_auto": {
+        "name": "Faixa de aquecimento automática"
+      },
+      "cool_band_auto": {
+        "name": "Faixa de resfriamento automática"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Tempo para apagar a tela"
+      },
+      "heat_band": {
+        "name": "Faixa de aquecimento"
+      },
+      "cool_band": {
+        "name": "Faixa de resfriamento"
       }
     },
     "sensor": {

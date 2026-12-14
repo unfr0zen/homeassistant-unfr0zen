@@ -275,5 +275,16 @@
   "panel_sensors": "Sensori",
   "panel_temperature_sensor": "Sensore di temperatura",
   "panel_temperature_sensor_hint": "Il termostato regola in base alla sua lettura",
-  "panel_open_sensor": "Apri il dispositivo del sensore"
+  "panel_open_sensor": "Apri il dispositivo del sensore",
+  "panel_settings": "Impostazioni",
+  "panel_screen_brightness": "Luminosità dello schermo",
+  "panel_brightness_hint": "Segue la luce della stanza",
+  "panel_screen_timeout": "Spegnimento dello schermo",
+  "panel_screen_timeout_hint": "Resta acceso dopo l’ultimo tocco",
+  "panel_screen_always_on": "Schermo sempre acceso",
+  "panel_screen_always_on_hint": "Resta acceso invece di spegnersi",
+  "panel_heat_band": "Banda di riscaldamento",
+  "panel_heat_band_hint": "Calo ammesso prima che il riscaldamento riparta",
+  "panel_cool_band": "Banda di raffreddamento",
+  "panel_cool_band_hint": "Aumento ammesso prima che il raffreddamento riparta"
 }

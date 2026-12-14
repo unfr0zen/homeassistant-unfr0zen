@@ -16,6 +16,7 @@ const Panel = elements.get("unfr0zen-panel");
 function panel() {
   const instance = Object.create(Panel.prototype);
   instance._boilerHours = 6;
+  instance._asked = new Map();
   instance._hass = {
     config: { components: ["history"], time_zone: "UTC", unit_system: { temperature: "°C" } },
     devices: { boiler: {}, remote: {} },
@@ -366,4 +367,200 @@ test("the temperature sensor picker shows only with a choice to make", () => {
   const html = p._sensorPicker(unit);
   assert.match(html, /<select class="sensor-picker" data-entity="select\.hall_paired_sensor"/);
   assert.match(html, /<option >Thermostat<\/option><option selected>Bedside &#38; desk<\/option>/);
+});
+
+const SETTINGS = {
+  screen_brightness: "number.hall_screen_brightness", screen_brightness_auto: "switch.hall_screen_brightness_auto",
+  screen_timeout: "number.hall_screen_timeout", screen_always_on: "switch.hall_screen_always_on",
+  heat_band: "number.hall_heating_band", heat_band_auto: "switch.hall_heating_band_auto",
+  cool_band: "number.hall_cooling_band", cool_band_auto: "switch.hall_cooling_band_auto",
+};
+
+/** The first unit, reporting each setting in `reported` (key: state) over its entity. */
+function reporting(p, reported) {
+  const unit = p._units[0];
+  for (const [key, state] of Object.entries(reported)) {
+    const entity_id = SETTINGS[key];
+    unit.connections[0].entities[key] = entity_id;
+    p._hass.states[entity_id] = { entity_id, state: String(state), attributes: key === "screen_brightness" ? { min: 0, max: 100, step: 1 } : {} };
+  }
+  return unit;
+}
+
+/** The options of the select for `entity`: "value=text", a "*" after the selected one. */
+function options(html, entity) {
+  const select = html.split(`data-entity="${entity}"`)[1].split("</select>")[0];
+  return [...select.matchAll(/<option value="([^"]*)" (selected)?>([^<]*)<\/option>/g)]
+    .map(([, value, selected, text]) => `${value}=${text}${selected ? "*" : ""}`);
+}
+
+test("the settings card is absent for a thermostat that reports none of its settings", () => {
+  const p = panel(), unit = p._units[0];
+  assert.equal(p._settings(unit), "");
+  reporting(p, { screen_timeout: "unavailable", heat_band: "unavailable", heat_band_auto: "unavailable" });
+  assert.equal(p._settings(unit), "");
+});
+
+test("the settings card has a row for each setting the thermostat reports", () => {
+  const p = panel();
+  p._language = "en";
+  const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "on", screen_timeout: 90, heat_band: "unknown", heat_band_auto: "on" });
+  const html = p._settings(unit);
+  assert.match(html, /<h2>Settings<\/h2>/);
+  assert.match(html, /Screen brightness<small>Follows the room&#39;s light<\/small>/);
+  assert.match(html, /aria-checked="true"\s+data-toggle="switch\.hall_screen_brightness_auto"/);
+  assert.doesNotMatch(html, /type="range"/, "no slider while the brightness is automatic");
+  assert.deepEqual(options(html, SETTINGS.screen_timeout), ["10=10 sec", "15=15 sec", "30=30 sec", "45=45 sec",
+    "60=1 min", "120=2 min", "300=5 min", "600=10 min", "90=90 sec*"]);
+  assert.match(html, /Heating band<small>Drop before heating resumes<\/small><\/span>\s*<span class="state">Automatic<\/span>/);
+  assert.doesNotMatch(html, /Cooling band|Screen always on/);
+});
+
+test("a band's Automatic turns its switch on and a preset sets the band in °C, whatever the display's scale", async () => {
+  const p = panel();
+  const unit = reporting(p, { heat_band: 0.28, heat_band_auto: "off", cool_band: 0.45, cool_band_auto: "on" });
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  let html = p._settings(unit);
+  assert.match(html, /data-entity="number\.hall_heating_band" data-scale="1" data-auto="switch\.hall_heating_band_auto"/);
+  assert.deepEqual(options(html, SETTINGS.heat_band), ["auto=Automatic", "0.17=0.17 °C", "0.28=0.28 °C*", "0.39=0.39 °C",
+    "0.50=0.50 °C", "0.56=0.56 °C", "0.83=0.83 °C"]);
+  assert.match(html, /<span class="state">Automatic · 0\.45 °C<\/span>/, "the band in force while automatic");
+  p._hass.config.unit_system.temperature = "°F";
+  html = p._settings(unit);
+  assert.deepEqual(options(html, SETTINGS.heat_band), ["auto=Automatic", "0.17=0.3 °F", "0.28=0.5 °F*", "0.39=0.7 °F",
+    "0.50=0.9 °F", "0.56=1 °F", "0.83=1.5 °F"]);
+  const heat = { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto };
+  await p._choose({ dataset: heat, value: "auto" });
+  await p._choose({ dataset: heat, value: "0.50" });
+  assert.deepEqual(calls, [
+    ["switch", "turn_on", {}, { entity_id: SETTINGS.heat_band_auto }],
+    ["number", "set_value", { value: 0.5 }, { entity_id: SETTINGS.heat_band }],
+  ]);
+  // A band whose entity shows °F, picked for it: read and set in °F, to the hundredth.
+  p._hass.states[SETTINGS.heat_band] = { state: "0.5", attributes: { unit_of_measurement: "°F" } };
+  assert.equal(options(p._settings(unit), SETTINGS.heat_band)[2], "0.28=0.5 °F*");
+  assert.match(p._settings(unit), /data-entity="number\.hall_heating_band" data-scale="1\.8"/);
+  calls.length = 0;
+  for (const value of ["0.17", "0.28", "0.83"]) {
+    await p._choose({ dataset: { ...heat, scale: "1.8" }, value });
+  }
+  assert.deepEqual(calls.map(([, , { value }]) => value), [0.31, 0.5, 1.49]);
+  // A band no preset has is offered as it is, and a side without its switch has no Automatic.
+  reporting(p, { cool_band: 0.45, cool_band_auto: "unavailable" });
+  p._hass.config.unit_system.temperature = "°C";
+  assert.deepEqual(options(p._settings(unit), SETTINGS.cool_band).slice(-2), ["0.83=0.83 °C", "0.45=0.45 °C*"]);
+  assert.ok(!options(p._settings(unit), SETTINGS.cool_band).some((option) => option.startsWith("auto=")));
+});
+
+test("the brightness switch, slider and timeout set their own entities", async () => {
+  const p = panel();
+  const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_timeout: 30, screen_always_on: "on" });
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  const html = p._settings(unit);
+  assert.match(html, /Screen brightness<small>40%<\/small>\s*<input type="range" class="setting" data-entity="number\.hall_screen_brightness"[^>]*value="40"/);
+  assert.match(html, /aria-checked="false"\s+data-toggle="switch\.hall_screen_brightness_auto"/);
+  assert.match(html, /aria-checked="true" data-toggle="switch\.hall_screen_always_on"/);
+  const toggle = { disabled: false, dataset: { toggle: SETTINGS.screen_brightness_auto }, getAttribute: () => "false" };
+  await p._click({ target: { closest: () => toggle } });
+  await p._choose({ dataset: { entity: SETTINGS.screen_brightness }, value: "55" });
+  await p._choose({ dataset: { entity: SETTINGS.screen_timeout }, value: "120" });
+  assert.deepEqual(calls, [
+    ["switch", "turn_on", {}, { entity_id: SETTINGS.screen_brightness_auto }],
+    ["number", "set_value", { value: 55 }, { entity_id: SETTINGS.screen_brightness }],
+    ["number", "set_value", { value: 120 }, { entity_id: SETTINGS.screen_timeout }],
+  ]);
+});
+
+test("a setting shows the value asked for until its entity reports it, or for ten seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const p = panel();
+  p._language = "en";
+  const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_always_on: "off",
+    heat_band: 0.39, heat_band_auto: "on" });
+  p._hass.callService = async () => {};
+  await p._choose({ dataset: { entity: SETTINGS.screen_brightness }, value: "55" });
+  await p._choose({ dataset: { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto }, value: "0.28" });
+  const always = { disabled: false, dataset: { toggle: SETTINGS.screen_always_on }, getAttribute: () => "false" };
+  await p._click({ target: { closest: () => always } });
+  let html = p._settings(unit);
+  assert.match(html, /Screen brightness<small>55%<\/small>[^>]*value="55"/s, "the slider stays where it was let go");
+  assert.match(html, /aria-checked="true" data-toggle="switch\.hall_screen_always_on"/);
+  assert.deepEqual(options(html, SETTINGS.heat_band)[2], "0.28=0.28 °C*", "off Automatic, at the preset picked");
+  // Reported as asked: the entity's own state from then on.
+  p._hass.states[SETTINGS.screen_brightness] = { ...p._hass.states[SETTINGS.screen_brightness], state: "55.0" };
+  assert.equal(p._asked.has(SETTINGS.screen_brightness), true);
+  assert.match(p._settings(unit), /Screen brightness<small>55%<\/small>/);
+  assert.equal(p._asked.has(SETTINGS.screen_brightness), false);
+  // Never reported: the entity's state once ten seconds have passed.
+  t.mock.timers.tick(10000);
+  html = p._settings(unit);
+  assert.match(html, /aria-checked="false" data-toggle="switch\.hall_screen_always_on"/);
+  assert.match(html, /<span class="state">Automatic · 0\.39 °C<\/span>/);
+});
+
+test("the panel draws again once a value asked for runs out", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const p = panel();
+  reporting(p, { screen_timeout: 30 });
+  p._hass.callService = async () => {};
+  let renders = 0;
+  p._render = () => renders++;
+  Object.defineProperty(p, "isConnected", { value: true });
+  await p._choose({ dataset: { entity: SETTINGS.screen_timeout }, value: "120" });
+  const drawn = renders;
+  t.mock.timers.tick(9999);
+  assert.equal(renders, drawn);
+  t.mock.timers.tick(1);
+  assert.equal(renders, drawn + 1);
+  p.disconnectedCallback();
+});
+
+test("a write that fails shows the entity's own state at once", async () => {
+  const p = panel();
+  const unit = reporting(p, { screen_timeout: 30 });
+  p._hass.callService = async () => { throw new Error("Display setting unavailable"); };
+  await p._choose({ dataset: { entity: SETTINGS.screen_timeout }, value: "120" });
+  assert.deepEqual(options(p._settings(unit), SETTINGS.screen_timeout).filter((o) => o.endsWith("*")), ["30=30 sec*"]);
+});
+
+test("a write in progress disables the settings and its failure shows in the settings card alone", () => {
+  const p = panel();
+  const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_timeout: 30, screen_always_on: "on",
+    heat_band: 0.39, heat_band_auto: "on" });
+  p._pending = SETTINGS.screen_timeout;
+  const controls = p._settings(unit).match(/<(select|input|button)\b[^>]*>/g);
+  assert.equal(controls.length, 5);
+  assert.ok(controls.every((tag) => /\sdisabled\b/.test(tag)), controls);
+  p._pending = null;
+  p._failure = { id: SETTINGS.screen_always_on, message: "Display setting unavailable" };
+  assert.match(p._settings(unit), /<p class="error" role="alert">Display setting unavailable<\/p>/);
+  assert.doesNotMatch(p._scheduleOptions(unit), /role="alert"/);
+});
+
+test("a control a write disabled takes the focus back once enabled, unless it went elsewhere", () => {
+  const p = panel();
+  /** A slot of controls drawn from `html`: each tag's disabled attribute, and which has the focus. */
+  const slot = { _html: "", contains: (element) => slot.controls.includes(element), controls: [] };
+  Object.defineProperty(slot, "innerHTML", { set(html) {
+    if (slot.controls.includes(root.activeElement)) root.activeElement = null;
+    slot.controls = [...html.matchAll(/<(button|select|input)\b([^>]*)>/g)].map(([, , attrs]) => ({
+      disabled: /\bdisabled\b/.test(attrs), focus() { if (!this.disabled) root.activeElement = this; },
+    }));
+  } });
+  slot.querySelectorAll = () => slot.controls;
+  const root = { activeElement: null, querySelector: () => slot };
+  Object.defineProperty(p, "shadowRoot", { value: root });
+  const draw = (disabled) => p._update(".settings", `<button></button><input type="range" ${disabled ? "disabled" : ""}>`);
+  draw(false);
+  root.activeElement = slot.controls[1];
+  draw(true);
+  assert.equal(root.activeElement, null, "a disabled slider cannot take it");
+  draw(false);
+  assert.equal(root.activeElement, slot.controls[1], "the slider, enabled again");
+  draw(true);
+  root.activeElement = { elsewhere: true };
+  draw(false);
+  assert.deepEqual(root.activeElement, { elsewhere: true });
 });

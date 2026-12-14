@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Automatische schermhelderheid"
+      },
+      "heat_band_auto": {
+        "name": "Automatische verwarmingsband"
+      },
+      "cool_band_auto": {
+        "name": "Automatische koelband"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Time-out van het scherm"
+      },
+      "heat_band": {
+        "name": "Verwarmingsband"
+      },
+      "cool_band": {
+        "name": "Koelband"
       }
     },
     "sensor": {

@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "自动亮度"
+      },
+      "heat_band_auto": {
+        "name": "自动制热回差"
+      },
+      "cool_band_auto": {
+        "name": "自动制冷回差"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "屏幕超时时间"
+      },
+      "heat_band": {
+        "name": "制热回差"
+      },
+      "cool_band": {
+        "name": "制冷回差"
       }
     },
     "sensor": {

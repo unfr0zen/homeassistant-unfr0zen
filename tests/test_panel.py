@@ -17,16 +17,29 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.unfr0zen.const import DOMAIN
-from custom_components.unfr0zen.link import links, per_link
+from custom_components.unfr0zen.link import entity_prefix, links, per_link
 from custom_components.unfr0zen.merge import async_merge, preferred
 from custom_components.unfr0zen.panel import thermostats
 
 from .conftest import only, week
+from .test_calendar_mqtt import BASE
+from .test_hot_water_mqtt import setup as setup_mqtt
 from .test_hot_water_z2m import DEVICE, devices, setup as setup_z2m
 
 SERIAL = "09AA01AC25160NMZ"
 MQTT = {"transport": "nestlocal", "base": f"nestlocal/{SERIAL}"}
 Z2M = {"transport": "zigbee2mqtt", "base": "zigbee2mqtt", "friendly_name": "nest", "ieee": "0x1"}
+# The screen settings and maintenance bands, by their key in the panel and the firmware's state.
+SETTINGS = {
+    "screen_brightness": "number",
+    "screen_brightness_auto": "switch",
+    "screen_timeout": "number",
+    "screen_always_on": "switch",
+    "heat_band": "number",
+    "heat_band_auto": "switch",
+    "cool_band": "number",
+    "cool_band_auto": "switch",
+}
 
 
 def old_entry(hass, data, unique_id, serial=None, title="Nest Thermostat"):
@@ -267,3 +280,31 @@ async def test_each_connection_lists_the_sensors_its_integration_links_to_the_un
         "Hall Temperature Sensor",
         "Office Temperature Sensor",
     ]
+
+
+async def test_the_panel_lists_each_setting_once_the_unit_reports_it(hass, mqtt_mock):
+    entry = await setup_mqtt(hass, {"heating_times": week()})
+    (unit,) = thermostats(hass)
+    assert not set(SETTINGS) & set(unit["connections"][0]["entities"]), "firmware that reports none has none"
+
+    reported = {
+        "screen_brightness": 40,
+        "screen_brightness_auto": False,
+        "screen_timeout": 30,
+        "screen_always_on": False,
+        "heat_band": 0.39,
+        "heat_band_auto": True,
+        "cool_band": 0.28,
+        "cool_band_auto": False,
+    }
+    async_fire_mqtt_message(hass, f"{BASE}/state", json.dumps(reported))
+    await hass.async_block_till_done()
+
+    (unit,) = thermostats(hass)
+    registry = er.async_get(hass)
+    prefix = entity_prefix(only(entry))
+    expected = {
+        key: registry.async_get_entity_id(domain, DOMAIN, f"{prefix}-{key}") for key, domain in SETTINGS.items()
+    }
+    assert all(expected.values())
+    assert {key: unit["connections"][0]["entities"].get(key) for key in SETTINGS} == expected

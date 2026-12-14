@@ -275,5 +275,16 @@
   "panel_sensors": "Czujniki",
   "panel_temperature_sensor": "Czujnik temperatury",
   "panel_temperature_sensor_hint": "Termostat reguluje według jego odczytu",
-  "panel_open_sensor": "Otwórz urządzenie czujnika"
+  "panel_open_sensor": "Otwórz urządzenie czujnika",
+  "panel_settings": "Ustawienia",
+  "panel_screen_brightness": "Jasność ekranu",
+  "panel_brightness_hint": "Dopasowuje się do światła w pokoju",
+  "panel_screen_timeout": "Czas wygaszania ekranu",
+  "panel_screen_timeout_hint": "Świeci po ostatnim dotknięciu",
+  "panel_screen_always_on": "Ekran zawsze włączony",
+  "panel_screen_always_on_hint": "Świeci zamiast się wygaszać",
+  "panel_heat_band": "Pasmo grzania",
+  "panel_heat_band_hint": "Dopuszczalny spadek przed wznowieniem grzania",
+  "panel_cool_band": "Pasmo chłodzenia",
+  "panel_cool_band_hint": "Dopuszczalny wzrost przed wznowieniem chłodzenia"
 }

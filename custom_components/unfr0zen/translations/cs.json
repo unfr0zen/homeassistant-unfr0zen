@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Automatický jas displeje"
+      },
+      "heat_band_auto": {
+        "name": "Automatické pásmo vytápění"
+      },
+      "cool_band_auto": {
+        "name": "Automatické pásmo chlazení"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Čas do zhasnutí displeje"
+      },
+      "heat_band": {
+        "name": "Pásmo vytápění"
+      },
+      "cool_band": {
+        "name": "Pásmo chlazení"
       }
     },
     "sensor": {

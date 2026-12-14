@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Luminosità automatica"
+      },
+      "heat_band_auto": {
+        "name": "Banda di riscaldamento automatica"
+      },
+      "cool_band_auto": {
+        "name": "Banda di raffreddamento automatica"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Tempo di spegnimento dello schermo"
+      },
+      "heat_band": {
+        "name": "Banda di riscaldamento"
+      },
+      "cool_band": {
+        "name": "Banda di raffreddamento"
       }
     },
     "sensor": {
