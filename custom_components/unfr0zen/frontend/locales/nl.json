@@ -273,5 +273,7 @@
   "panel_status": "Status",
   "panel_model": "Model",
   "panel_sensors": "Sensoren",
+  "panel_temperature_sensor": "Temperatuursensor",
+  "panel_temperature_sensor_hint": "De thermostaat regelt op basis van zijn meting",
   "panel_open_sensor": "Het apparaat van de sensor openen"
 }

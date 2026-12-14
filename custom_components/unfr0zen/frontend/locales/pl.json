@@ -273,5 +273,7 @@
   "panel_status": "Stan",
   "panel_model": "Model",
   "panel_sensors": "Czujniki",
+  "panel_temperature_sensor": "Czujnik temperatury",
+  "panel_temperature_sensor_hint": "Termostat reguluje według jego odczytu",
   "panel_open_sensor": "Otwórz urządzenie czujnika"
 }

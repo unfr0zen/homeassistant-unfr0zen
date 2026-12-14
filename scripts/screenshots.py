@@ -165,6 +165,7 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator('nav [data-tab="status"]')).to_have_attribute("aria-current", "page")
         expect(panel.locator(".choices .badge")).to_have_count(5)
         expect(panel.locator(".hero .spark svg")).to_be_visible()
+        expect(panel.locator(".sensor-picker option")).to_have_count(3)
         compact = panel.locator(".overview > .stack:first-child .insights .smart")
         expect(compact).to_be_visible()
         assert compact.bounding_box()["width"] < panel.locator(".details").bounding_box()["width"]

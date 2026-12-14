@@ -273,5 +273,7 @@
   "panel_status": "Stav",
   "panel_model": "Model",
   "panel_sensors": "Čidla",
+  "panel_temperature_sensor": "Teplotní čidlo",
+  "panel_temperature_sensor_hint": "Termostat reguluje podle jeho měření",
   "panel_open_sensor": "Otevřít zařízení čidla"
 }

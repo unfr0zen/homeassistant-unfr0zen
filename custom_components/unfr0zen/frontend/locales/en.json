@@ -273,5 +273,7 @@
   "panel_status": "Status",
   "panel_model": "Model",
   "panel_sensors": "Sensors",
+  "panel_temperature_sensor": "Temperature sensor",
+  "panel_temperature_sensor_hint": "The thermostat regulates from its reading",
   "panel_open_sensor": "Open the sensor's device"
 }

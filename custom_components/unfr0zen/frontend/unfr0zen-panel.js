@@ -316,6 +316,10 @@ const STYLES = `
   .route .state { color: var(--muted); max-width: 45%; font-size: 13px; overflow-wrap: anywhere; }
   .route .what { overflow-wrap: anywhere; }
   .route > ha-icon:last-child { color: var(--muted); --mdc-icon-size: 17px; }
+  .picker { position: relative; cursor: pointer; }
+  .picker:hover { background: var(--soft); }
+  .picker:focus-within { outline: 2px solid var(--accent); }
+  .picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
   .divider { border-top: 1px solid var(--line); margin: 6px 0; }
   .list h2 { margin-bottom: 6px; }
   .timeline { position: relative; margin: 10px 0 2px; height: 9px; border-radius: 6px; background: var(--idle); }
@@ -651,6 +655,7 @@ class Unfr0zenPanel extends HTMLElement {
         else if (action === "smart") root.querySelector(".smart")?.scrollIntoView({ block: "start" });
         else if (action) this._download(action);
       }
+      if (event.target.matches(".sensor-picker")) this._command(event.target.dataset.entity, "select_option", { option: event.target.value });
       if (event.target.name === "from") event.target.form.elements.to.min = event.target.value;
     });
     root.addEventListener("wheel", (event) => this._wheel(event), { passive: false });
@@ -718,7 +723,7 @@ class Unfr0zenPanel extends HTMLElement {
     const devices = new Set(links.map((c) => c.device_id).filter(Boolean));
     const boilers = new Set(links.map((c) => c.boiler_device_id).filter(Boolean));
     const ids = Object.values(hass.entities ?? {}).filter((e) =>
-      devices.has(e.device_id) && (/^(switch|number|binary_sensor)\./.test(e.entity_id) ||
+      devices.has(e.device_id) && (/^(switch|number|binary_sensor|select)\./.test(e.entity_id) ||
         ["timestamp", "temperature", "humidity"].includes(hass.states[e.entity_id]?.attributes.device_class))
       || boilers.has(e.device_id) && e.entity_id.startsWith("sensor.") && !e.entity_category);
     const entries = ids.length ? await hass.callWS({
@@ -729,6 +734,7 @@ class Unfr0zenPanel extends HTMLElement {
       time_to_target: "Time to temperature", current_temperature: "Temperature", current_humidity: "Humidity",
       schedule_enabled: "Schedule", preconditioning_enabled: "Early-On", radiant_control_enabled: "True Radiant",
       hold: "Timed hold", away_temperature_low: "Eco heat temperature", away_temperature_high: "Eco cool temperature",
+      paired_sensor: "Temperature sensor",
     };
     const outdoors = [];
     for (const entry of Object.values(entries)) {
@@ -741,7 +747,7 @@ class Unfr0zenPanel extends HTMLElement {
       for (const [key, name] of Object.entries(controls)) {
         const unique = entry.unique_id?.replace(/_zigbee2mqtt$/, "");
         if (!unique?.endsWith("_" + key) && entry.original_name !== name && !entry.original_name?.endsWith("(" + name + ")")) continue;
-        const domain = ["fan_running", "preconditioning_active"].includes(key) ? "binary_sensor." : key.startsWith("away_") ? "number." : key === "time_to_target" || key.startsWith("current_") ? "sensor." : "switch.";
+        const domain = ["fan_running", "preconditioning_active"].includes(key) ? "binary_sensor." : key.startsWith("away_") ? "number." : key === "time_to_target" || key.startsWith("current_") ? "sensor." : key === "paired_sensor" ? "select." : "switch.";
         if (!entry.entity_id.startsWith(domain)) continue;
         for (const link of links) if (link.device_id === entry.device_id) link.entities[key] = entry.entity_id;
       }
@@ -1646,6 +1652,22 @@ class Unfr0zenPanel extends HTMLElement {
     const bars = signal?.state >= -65 ? 3 : signal?.state >= -80 ? 2 : 1;
     return `<div class="row telemetry">${metric(signal, "mdi:signal-cellular-" + bars, "panel_signal", "ink")}
       ${metric(battery, power, "panel_battery", low ? "danger" : "good")}</div>`;
+  }
+
+  /** The sensor the unit regulates from, its own or a paired one: only with a choice to make. */
+  _sensorPicker(unit) {
+    const id = entityOf(this._hass, unit, "paired_sensor");
+    const state = this._hass.states[id];
+    const options = state?.attributes.options ?? [];
+    if (!known(state) || options.length < 2) return "";
+    return `<label class="route picker">
+      <span class="orb" style="--tone:var(--accent)">${icon("mdi:thermometer-check")}</span>
+      <span class="what">${label("panel_temperature_sensor")}<small>${label("panel_temperature_sensor_hint")}</small></span>
+      <span class="state">${escapeHtml(state.state)}</span>
+      <select class="sensor-picker" data-entity="${escapeHtml(id)}" aria-label="${label("panel_temperature_sensor")}" ${this._pending ? "disabled" : ""}>${
+        options.map((option) => `<option ${option === state.state ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>
+      ${icon("mdi:unfold-more-horizontal")}</label>
+      ${this._failure?.id === id ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : ""}`;
   }
 
   _sensorRows(unit) {
@@ -2612,7 +2634,7 @@ class Unfr0zenPanel extends HTMLElement {
         const data = this._charts[entityOf(this._hass, unit, "climate")];
         if (data && !data.smart) data.smart = this._smart(unit, data.series, data.start, data.end);
         this._update(".insights", data?.smart ?? "");
-        this._update(".details", this._plans(unit) + this._deviceRows(unit) + this._section("panel_sensors", this._sensorRows(unit)));
+        this._update(".details", this._plans(unit) + this._deviceRows(unit) + this._section("panel_sensors", this._sensorPicker(unit) + this._sensorRows(unit)));
       }
     }
   }

@@ -273,5 +273,7 @@
   "panel_status": "État",
   "panel_model": "Modèle",
   "panel_sensors": "Capteurs",
+  "panel_temperature_sensor": "Capteur de température",
+  "panel_temperature_sensor_hint": "Le thermostat régule selon sa mesure",
   "panel_open_sensor": "Ouvrir l’appareil du capteur"
 }

@@ -273,5 +273,7 @@
   "panel_status": "Status",
   "panel_model": "Model",
   "panel_sensors": "Sensorer",
+  "panel_temperature_sensor": "Temperaturføler",
+  "panel_temperature_sensor_hint": "Termostaten regulerer efter dens måling",
   "panel_open_sensor": "Åbn sensorens enhed"
 }

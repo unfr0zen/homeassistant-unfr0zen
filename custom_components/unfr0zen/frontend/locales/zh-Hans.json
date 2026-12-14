@@ -273,5 +273,7 @@
   "panel_status": "状态",
   "panel_model": "型号",
   "panel_sensors": "传感器",
+  "panel_temperature_sensor": "温度传感器",
+  "panel_temperature_sensor_hint": "恒温器依据它的读数调节温度",
   "panel_open_sensor": "打开传感器设备"
 }

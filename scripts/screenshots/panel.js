@@ -23,6 +23,8 @@ async (host) => {
   reading("climate.room_0", "schedule_enabled", "Schedule", null, "on", null, "switch");
   reading("climate.room_0", "preconditioning_enabled", "Early-On", null, "on", null, "switch");
   reading("climate.room_0", "hold", "Timed hold", null, "off", null, "switch");
+  reading("climate.room_0", "paired_sensor", "Temperature sensor", null, "Backplate", null, "select");
+  states["select.paired_sensor"].attributes.options = ["Bedside [18B4300000000001]", "Desk [18B4300000000002]", "Backplate"];
   reading("climate.room_0", "fan_running", "Fan", "running", "off");
   reading("climate.room_0", "away_temperature_low", "Eco heat temperature", "temperature", 17, "°C", "number");
   for (let i = -1440; i <= 0; i++) {

@@ -336,3 +336,34 @@ test("only the tariff request loads the preceding week and a failed price reques
   assert.ok(requests[1].start <= 1e6 - 7 * 86400);
   assert.deepEqual(result, { [id]: [{ s: "heat" }], [price]: [] });
 });
+
+test("the temperature sensor selector is found by its nestlocal id and its Matter label", async () => {
+  const p = panel(), hass = p._hass;
+  p._units = [{ key: "a", connections: [{ device_id: "mqtt", entities: {} }, { device_id: "matter", entities: {} }] }];
+  const entries = {
+    "select.hall_paired_sensor": { device_id: "mqtt", unique_id: "nestlocal_09aa01ac_paired_sensor", original_name: "Temperature sensor" },
+    "select.hall_temperature_sensor": { device_id: "matter", unique_id: "X-1-MatterNodeDevice-9-MatterModeSelect-80-3", original_name: "Temperature sensor" },
+    "select.hall_fan_timer": { device_id: "mqtt", unique_id: "nestlocal_09aa01ac_fan_timer_duration", original_name: "Fan timer" },
+  };
+  hass.entities = Object.fromEntries(Object.entries(entries).map(([entity_id, e]) => [entity_id, { entity_id, device_id: e.device_id }]));
+  hass.callWS = async ({ entity_ids }) => Object.fromEntries(entity_ids.map((id) => [id, { entity_id: id, ...entries[id] }]));
+  await p._discover();
+  assert.deepEqual(p._units[0].connections.map((c) => c.entities), [
+    { paired_sensor: "select.hall_paired_sensor" }, { paired_sensor: "select.hall_temperature_sensor" },
+  ]);
+});
+
+test("the temperature sensor picker shows only with a choice to make", () => {
+  const p = panel(), hass = p._hass, unit = p._units[0];
+  unit.connections[0].entities.paired_sensor = "select.hall_paired_sensor";
+  assert.equal(p._sensorPicker(unit), "");
+  const options = ["Thermostat", "Bedside & desk"];
+  hass.states["select.hall_paired_sensor"] = { state: "Thermostat", attributes: { options: options.slice(0, 1) } };
+  assert.equal(p._sensorPicker(unit), "");
+  hass.states["select.hall_paired_sensor"] = { state: "unavailable", attributes: { options } };
+  assert.equal(p._sensorPicker(unit), "");
+  hass.states["select.hall_paired_sensor"] = { state: "Bedside & desk", attributes: { options } };
+  const html = p._sensorPicker(unit);
+  assert.match(html, /<select class="sensor-picker" data-entity="select\.hall_paired_sensor"/);
+  assert.match(html, /<option >Thermostat<\/option><option selected>Bedside &#38; desk<\/option>/);
+});
