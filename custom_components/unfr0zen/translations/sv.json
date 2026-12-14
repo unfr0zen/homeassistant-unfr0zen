@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Automatisk ljusstyrka"
+      },
+      "heat_band_auto": {
+        "name": "Automatiskt uppvärmningsband"
+      },
+      "cool_band_auto": {
+        "name": "Automatiskt kylband"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Tid innan skärmen släcks"
+      },
+      "heat_band": {
+        "name": "Uppvärmningsband"
+      },
+      "cool_band": {
+        "name": "Kylband"
       }
     },
     "sensor": {

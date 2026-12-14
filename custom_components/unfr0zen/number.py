@@ -1,14 +1,14 @@
-"""Thermostat display brightness and timeout."""
+"""Thermostat display brightness and timeout, and maintenance bands."""
 
 from homeassistant.components.number import NumberEntity
-from homeassistant.const import PERCENTAGE, Platform, UnitOfTime
+from homeassistant.const import PERCENTAGE, Platform, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScheduleConfigEntry
 from .boiler import BoilerSetpoint, setup_boiler
-from .display import DisplayEntity, add_display_entities
+from .display import BANDS, DisplayEntity, add_display_entities
 from .link import per_link
 
 
@@ -25,6 +25,11 @@ class DisplayNumber(DisplayEntity, NumberEntity):
         if key == "screen_timeout":
             self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = 10, 600, 5
             self._attr_native_unit_of_measurement = UnitOfTime.SECONDS
+        elif key in BANDS:
+            # A difference of temperatures: no temperature device class, so
+            # Home Assistant never converts it as one.
+            self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = 0.17, 0.83, 0.01
+            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
         else:
             self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = 0, 100, 1
             self._attr_native_unit_of_measurement = PERCENTAGE
@@ -37,6 +42,10 @@ class DisplayNumber(DisplayEntity, NumberEntity):
             return None
 
     async def async_set_native_value(self, value: float) -> None:
+        if self.key in BANDS:
+            # To the hundredth, as the thermostat keeps it.
+            await self.coordinator.async_write(self.key, round(value, 2), self._context)
+            return
         if not float(value).is_integer():
             raise ServiceValidationError("The thermostat requires a whole number")
         await self.coordinator.async_write(self.key, int(value), self._context)

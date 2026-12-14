@@ -79,6 +79,12 @@
       },
       "screen_brightness_auto": {
         "name": "Automatische Displayhelligkeit"
+      },
+      "heat_band_auto": {
+        "name": "Automatische Schaltdifferenz Heizen"
+      },
+      "cool_band_auto": {
+        "name": "Automatische Schaltdifferenz Kühlen"
       }
     },
     "number": {
@@ -87,6 +93,12 @@
       },
       "screen_timeout": {
         "name": "Zeit bis zum Ausschalten des Displays"
+      },
+      "heat_band": {
+        "name": "Schaltdifferenz Heizen"
+      },
+      "cool_band": {
+        "name": "Schaltdifferenz Kühlen"
       }
     },
     "sensor": {

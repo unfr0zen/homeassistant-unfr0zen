@@ -1,4 +1,4 @@
-"""Thermostat display switches."""
+"""Thermostat display and maintenance band switches."""
 
 from typing import Any
 
