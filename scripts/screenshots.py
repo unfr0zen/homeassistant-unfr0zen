@@ -33,7 +33,7 @@ SETTINGS = {
     "screen_always_on": False,
     "heat_band": 0.39,
     "heat_band_auto": True,
-    "cool_band": 0.28,
+    "cool_band": 0.3,
     "cool_band_auto": False,
 }
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
