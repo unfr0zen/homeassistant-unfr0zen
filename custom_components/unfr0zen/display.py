@@ -53,20 +53,22 @@ LABELS = {
     "cool_band_auto": "cooling band auto",
 }
 # Matter has no writable number: nestlocal offers these as presets in a
-# Mode Select, labelled "30 s", "2 min", "40%" or "0.39 °C", or "Custom" for
+# Mode Select, labelled "30 s", "2 min", "40%", "0.4 °C" or "1 °F", or "Custom" for
 # any other value. A band's select also has Auto, its auto switch on Matter.
 MATTER_PRESETS = ("screen_timeout", "screen_brightness", *BANDS)
 MATTER_AUTO = {"heat_band_auto": "heat_band", "cool_band_auto": "cool_band"}
-PRESET = re.compile(r"(\d+(?:\.\d+)?) ?(s|min|%|°C)")
+PRESET = re.compile(r"(\d+(?:\.\d+)?) ?(s|min|%|°C|°F)")
 # The band a side takes off Auto on Matter while none is known: nestlocal's own default.
 DEFAULT_BAND = 0.39
 
 
 def preset_value(label: str) -> float | None:
-    """A preset's seconds, percentage or °C; None for Auto or Custom."""
+    """A preset's seconds, percentage or °C (a band in °F to the hundredth of a °C); None for Auto or Custom."""
     match = PRESET.fullmatch(label.strip())
     if not match:
         return None
+    if match[2] == "°F":
+        return round(float(match[1]) / 1.8, 2)
     return float(match[1]) * (60 if match[2] == "min" else 1)
 
 

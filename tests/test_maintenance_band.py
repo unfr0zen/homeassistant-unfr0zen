@@ -26,7 +26,9 @@ def single(value):
 
 
 KEYS = {"heat_band": "number", "heat_band_auto": "switch", "cool_band": "number", "cool_band_auto": "switch"}
-OPTIONS = ["Auto", "0.17 °C", "0.28 °C", "0.39 °C", "0.50 °C", "0.56 °C", "0.83 °C", "Custom"]
+OPTIONS = ["Auto", "0.2 °C", "0.3 °C", "0.4 °C", "0.5 °C", "0.8 °C", "Custom"]
+# The same unit showing °F.
+OPTIONS_F = ["Auto", "0.3 °F", "0.5 °F", "0.7 °F", "1 °F", "1.5 °F", "Custom"]
 
 
 def bands(hass, entry):
@@ -243,7 +245,7 @@ async def test_matter_band_presets_stand_for_the_band_and_its_auto(hass, caplog)
         ).entity_id
         for endpoint, name in [(61, "Heating band"), (62, "Mode (Cooling band)")]
     )
-    hass.states.async_set(heat, "0.28 °C", {"options": OPTIONS})
+    hass.states.async_set(heat, "0.3 °C", {"options": OPTIONS})
     hass.states.async_set(cool, "Auto", {"options": OPTIONS})
     await hass.async_block_till_done()
     found = bands(hass, entry)
@@ -252,7 +254,7 @@ async def test_matter_band_presets_stand_for_the_band_and_its_auto(hass, caplog)
     def state(key):
         return hass.states.get(found[key]).state
 
-    assert (float(state("heat_band")), state("heat_band_auto")) == (0.28, "off")
+    assert (float(state("heat_band")), state("heat_band_auto")) == (0.3, "off")
     assert (state("cool_band"), state("cool_band_auto")) == ("unknown", "on")
     assert hass.states.get(found["heat_band"]).attributes["unit_of_measurement"] == "°C"
     # Custom: a band set elsewhere, no preset's.
@@ -277,17 +279,23 @@ async def test_matter_band_presets_stand_for_the_band_and_its_auto(hass, caplog)
     await hass.async_block_till_done()
     await call("switch", "turn_off", "heat_band_auto")
     assert received == [
-        ("select_option", {"entity_id": heat, "option": "0.28 °C"}),
-        ("select_option", {"entity_id": cool, "option": "0.83 °C"}),
+        ("select_option", {"entity_id": heat, "option": "0.3 °C"}),
+        ("select_option", {"entity_id": cool, "option": "0.8 °C"}),
         ("select_option", {"entity_id": heat, "option": "Auto"}),
-        ("select_option", {"entity_id": cool, "option": "0.39 °C"}),
-        ("select_option", {"entity_id": heat, "option": "0.28 °C"}),
+        ("select_option", {"entity_id": cool, "option": "0.4 °C"}),
+        ("select_option", {"entity_id": heat, "option": "0.3 °C"}),
     ]
     # Unknown: its auto switch too, which turned off still leaves Auto.
     hass.states.async_set(cool, "unknown", {"options": OPTIONS})
     await hass.async_block_till_done()
     assert (state("cool_band"), state("cool_band_auto")) == ("unknown", "unknown")
     await call("switch", "turn_off", "cool_band_auto")
-    assert received[-1] == ("select_option", {"entity_id": cool, "option": "0.39 °C"})
+    assert received[-1] == ("select_option", {"entity_id": cool, "option": "0.4 °C"})
+    # A unit showing °F labels its presets in °F: read and picked in °C.
+    hass.states.async_set(heat, "1 °F", {"options": OPTIONS_F})
+    await hass.async_block_till_done()
+    assert float(state("heat_band")) == 0.56
+    await call("number", "set_value", "heat_band", value=0.3)
+    assert received[-1] == ("select_option", {"entity_id": heat, "option": "0.5 °F"})
     assert problems(caplog) == []
     assert await hass.config_entries.async_unload(entry.entry_id)

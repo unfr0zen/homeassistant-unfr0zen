@@ -418,18 +418,19 @@ test("the settings card has a row for each setting the thermostat reports", () =
 
 test("a band's Automatic turns its switch on and a preset sets the band in °C, whatever the display's scale", async () => {
   const p = panel();
-  const unit = reporting(p, { heat_band: 0.28, heat_band_auto: "off", cool_band: 0.45, cool_band_auto: "on" });
+  const unit = reporting(p, { heat_band: 0.3, heat_band_auto: "off", cool_band: 0.39, cool_band_auto: "on" });
   const calls = [];
   p._hass.callService = async (...args) => calls.push(args);
   let html = p._settings(unit);
   assert.match(html, /data-entity="number\.hall_heating_band" data-scale="1" data-auto="switch\.hall_heating_band_auto"/);
-  assert.deepEqual(options(html, SETTINGS.heat_band), ["auto=Automatic", "0.17=0.17 °C", "0.28=0.28 °C*", "0.39=0.39 °C",
-    "0.50=0.50 °C", "0.56=0.56 °C", "0.83=0.83 °C"]);
-  assert.match(html, /<span class="state">Automatic · 0\.45 °C<\/span>/, "the band in force while automatic");
+  assert.deepEqual(options(html, SETTINGS.heat_band), ["auto=Automatic", "0.20=0.2 °C", "0.30=0.3 °C*", "0.40=0.4 °C",
+    "0.50=0.5 °C", "0.80=0.8 °C"]);
+  assert.match(html, /<span class="state">Automatic · 0\.4 °C<\/span>/, "the band in force while automatic, to the tenth");
   p._hass.config.unit_system.temperature = "°F";
+  reporting(p, { heat_band: 0.28 });
   html = p._settings(unit);
   assert.deepEqual(options(html, SETTINGS.heat_band), ["auto=Automatic", "0.17=0.3 °F", "0.28=0.5 °F*", "0.39=0.7 °F",
-    "0.50=0.9 °F", "0.56=1 °F", "0.83=1.5 °F"]);
+    "0.56=1 °F", "0.83=1.5 °F"]);
   const heat = { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto };
   await p._choose({ dataset: heat, value: "auto" });
   await p._choose({ dataset: heat, value: "0.50" });
@@ -449,7 +450,7 @@ test("a band's Automatic turns its switch on and a preset sets the band in °C, 
   // A band no preset has is offered as it is, and a side without its switch has no Automatic.
   reporting(p, { cool_band: 0.45, cool_band_auto: "unavailable" });
   p._hass.config.unit_system.temperature = "°C";
-  assert.deepEqual(options(p._settings(unit), SETTINGS.cool_band).slice(-2), ["0.83=0.83 °C", "0.45=0.45 °C*"]);
+  assert.deepEqual(options(p._settings(unit), SETTINGS.cool_band).slice(-2), ["0.80=0.8 °C", "0.45=0.45 °C*"]);
   assert.ok(!options(p._settings(unit), SETTINGS.cool_band).some((option) => option.startsWith("auto=")));
 });
 
@@ -481,13 +482,13 @@ test("a setting shows the value asked for until its entity reports it, or for te
     heat_band: 0.39, heat_band_auto: "on" });
   p._hass.callService = async () => {};
   await p._choose({ dataset: { entity: SETTINGS.screen_brightness }, value: "55" });
-  await p._choose({ dataset: { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto }, value: "0.28" });
+  await p._choose({ dataset: { entity: SETTINGS.heat_band, auto: SETTINGS.heat_band_auto }, value: "0.30" });
   const always = { disabled: false, dataset: { toggle: SETTINGS.screen_always_on }, getAttribute: () => "false" };
   await p._click({ target: { closest: () => always } });
   let html = p._settings(unit);
   assert.match(html, /Screen brightness<small>55%<\/small>[^>]*value="55"/s, "the slider stays where it was let go");
   assert.match(html, /aria-checked="true" data-toggle="switch\.hall_screen_always_on"/);
-  assert.deepEqual(options(html, SETTINGS.heat_band)[2], "0.28=0.28 °C*", "off Automatic, at the preset picked");
+  assert.deepEqual(options(html, SETTINGS.heat_band)[2], "0.30=0.3 °C*", "off Automatic, at the preset picked");
   // Reported as asked: the entity's own state from then on.
   p._hass.states[SETTINGS.screen_brightness] = { ...p._hass.states[SETTINGS.screen_brightness], state: "55.0" };
   assert.equal(p._asked.has(SETTINGS.screen_brightness), true);
@@ -497,7 +498,7 @@ test("a setting shows the value asked for until its entity reports it, or for te
   t.mock.timers.tick(10000);
   html = p._settings(unit);
   assert.match(html, /aria-checked="false" data-toggle="switch\.hall_screen_always_on"/);
-  assert.match(html, /<span class="state">Automatic · 0\.39 °C<\/span>/);
+  assert.match(html, /<span class="state">Automatic · 0\.4 °C<\/span>/);
 });
 
 test("the panel draws again once a value asked for runs out", async (t) => {

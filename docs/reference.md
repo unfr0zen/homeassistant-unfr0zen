@@ -34,7 +34,8 @@ Open **Status** to see the thermostat’s area, serial number (when available), 
 In **Thermostats**, tap a target to open Home Assistant's climate dialog or **Controls** to manage the
 temperature, schedule and PIN lock. **Status** also shows the thermostat's connections and paired sensors, and its
 **Settings**: screen brightness or **Automatic**, timeout and always-on, and each maintenance band, **Automatic** or a
-preset shown in Home Assistant's temperature unit. Each appears once the thermostat reports it.
+preset in Home Assistant's temperature unit, the 4th generation thermostat's own: 0.2, 0.3, 0.4, 0.5 or 0.8 °C,
+or 0.3, 0.5, 0.7, 1 or 1.5 °F. Each appears once the thermostat reports it.
 
 In **Schedules**, pick a thermostat to see its active heating, cooling or heat/cool week. Hot water appears
 below it when available. Click a day to edit or copy it. Drag a block to move it or drag its edges to

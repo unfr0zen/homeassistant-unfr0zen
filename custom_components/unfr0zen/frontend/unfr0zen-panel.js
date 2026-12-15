@@ -43,10 +43,11 @@ const MODE_ICONS = {
   off: "mdi:power",
 };
 
-// The screen timeouts offered, seconds, and the maintenance bands, °C: those
-// the thermostat learns, and Google's 1 °F and 1.5 °F.
+// The screen timeouts offered, seconds, and the maintenance bands, °C, by the
+// scale shown: the 4th generation's own choices the thermostat takes, 0.2 to
+// 0.8 °C and 0.3 to 1.5 °F.
 const TIMEOUTS = [10, 15, 30, 45, 60, 120, 300, 600];
-const BANDS = [0.17, 0.28, 0.39, 0.5, 0.56, 0.83];
+const BANDS = { "°C": [0.2, 0.3, 0.4, 0.5, 0.8], "°F": [0.17, 0.28, 0.39, 0.56, 0.83] };
 // How long a setting shows the value asked for while its entity has yet to report it.
 const ASKED_FOR = 10000;
 const sameState = (a, b) => a === b || (a != null && a !== "" && Number(a) === Number(b));
@@ -2049,8 +2050,9 @@ class Unfr0zenPanel extends HTMLElement {
     const always = state("screen_always_on");
 
     // A band is a difference of temperatures: °F is 1.8 times °C, with no offset.
-    const degrees = (c) => this._degrees === "°F" ? this._number(c * 1.8) + " °F"
-      : c.toLocaleString(this._language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " °C";
+    const fahrenheit = this._degrees === "°F";
+    const degrees = (c, digits = 2) => fahrenheit ? this._number(c * 1.8) + " °F"
+      : c.toLocaleString(this._language, { minimumFractionDigits: 1, maximumFractionDigits: digits }) + " °C";
     const band = (key, glyph, tone, name, hint) => {
       const number = state(key), own = state(key + "_auto");
       if (!number) return "";
@@ -2058,12 +2060,13 @@ class Unfr0zenPanel extends HTMLElement {
       const scale = number.attributes.unit_of_measurement === "°F" ? 1.8 : 1;
       const value = known(number) ? (+number.state / scale).toFixed(2) : "";
       const shown = value ? degrees(+value) : "—";
-      const choices = BANDS.map((c) => [c.toFixed(2), degrees(c)]);
+      const choices = BANDS[fahrenheit ? "°F" : "°C"].map((c) => [c.toFixed(2), degrees(c)]);
       if (own) choices.unshift(["auto", t("panel_auto")]);
       const owned = own?.state === "on";
       const attrs = `data-entity="${escapeHtml(ids[key])}" data-scale="${scale}" ${own ? `data-auto="${escapeHtml(ids[key + "_auto"])}"` : ""}`;
       return picker(glyph, tone, name, hint, attrs, choices, owned ? "auto" : value,
-        owned ? [t("panel_auto"), value && shown].filter(Boolean).join(" · ") : shown);
+        // The band the thermostat learned, to the tenth as its choices are.
+        owned ? [t("panel_auto"), value && degrees(+value, 1)].filter(Boolean).join(" · ") : shown);
     };
 
     const rows = brightness
