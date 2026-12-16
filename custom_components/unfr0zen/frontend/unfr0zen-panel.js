@@ -64,6 +64,9 @@ const TABS = [
 
 const icon = (name) => `<ha-icon icon="${name}"></ha-icon>`;
 const label = (key) => escapeHtml(t(key));
+/** A label that reads `busyKey` while `busy`, sized to the wider of the two so its button keeps one width. */
+const swap = (key, busyKey, busy) =>
+  `<span class="swap"><span${busy ? ` class="sizer"` : ""}>${label(key)}</span><span${busy ? "" : ` class="sizer"`}>${label(busyKey)}</span></span>`;
 
 const STYLES = `
   :host {
@@ -444,7 +447,10 @@ const STYLES = `
   [aria-checked=true] .switch::before { background: var(--accent); margin-left: auto; }
   .setpoint { justify-content: start; gap: 5px; }
   .setpoint .icon-button { width: 28px; height: 28px; --mdc-icon-size: 17px; }
-  .setpoint button:disabled { display: none; }
+  .setpoint button:disabled { opacity: .38; cursor: default; }
+  .swap { display: inline-grid; justify-items: center; }
+  .swap > * { grid-area: 1 / 1; }
+  .swap > .sizer { visibility: hidden; }
   .goal .next { overflow-wrap: anywhere; }
   .insights .reading { gap: 8px; margin: 12px 0; font-size: 13px; }
   .insights .reading > div:first-child { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; width: 100%; }
@@ -1878,20 +1884,23 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _hero(unit, entity, boiler = false) {
-    const state = this._hass.states[entity];
+    const state = this._shown(entity);
     const online = !unavailable(state) && state.state !== "unknown";
     const a = online ? state.attributes : {};
     const action = a.hvac_action && this._hass.formatEntityAttributeValue(state, "hvac_action");
     const mode = online ? this._hass.formatEntityState(state) : t("unavailable");
     const tone = { heating: "heating", preheating: "heating", cooling: "cooling" }[a.hvac_action] ?? "idle";
     const step = (by, key, glyph) => {
-      const enabled = this._stepTarget(state, by) != null && this._pending !== entity;
+      const enabled = this._stepTarget(state, by) != null && (!this._pending || this._pending === entity);
       return `<button class="icon-button" data-step="${by}" data-climate="${escapeHtml(entity)}" aria-label="${label(key)}"
         ${enabled ? "" : "disabled"}>${icon(glyph)}</button>`;
     };
     const schedule = entityOf(this._hass, unit, "heating");
     const plan = !boiler && schedule && this._planData(this._hass.states[schedule], false);
     const target = this._target(a.temperature ?? a.target_temp_low, a.target_temp_high);
+    // Holds the target at its widest, a half degree under its maximum, so − and + stay put whatever it reads.
+    const widest = Number.isFinite(a.temperature) && Number.isFinite(a.max_temp)
+      ? `<span class="sizer">${this._target(Math.trunc(a.max_temp) + 0.5)}</span>` : "";
     const graph = !boiler && entity ? `<button class="spark" data-tab="analytics" aria-label="${label("panel_analytics")}">${this._chart(entity, 0, true)}</button>` : "";
     const outdoor = this._source("outdoor");
     const eta = this._hass.states[entityOf(this._hass, unit, "time_to_target")];
@@ -1924,7 +1933,7 @@ class Unfr0zenPanel extends HTMLElement {
       </div>
       ${entity ? `<div class="row between goal">
         <div><small>${label("panel_target")}</small><div class="row setpoint">
-          ${boiler ? "" : step(-1, "cooler", "mdi:minus")}<button data-more="${escapeHtml(entity)}">${target}</button>
+          ${boiler ? "" : step(-1, "cooler", "mdi:minus")}<button data-more="${escapeHtml(entity)}"><span class="swap"><span>${target}</span>${widest}</span></button>
           ${boiler ? "" : step(1, "warmer", "mdi:plus")}</div></div>
         ${plan ? `<button class="next" data-plan="heating">${icon("mdi:calendar-clock-outline")} ${escapeHtml(plan.title)}
           <small>${escapeHtml(plan.detail)}</small></button>` : ""}
@@ -1944,7 +1953,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   _modes(unit) {
     const id = entityOf(this._hass, unit, "climate");
-    const state = this._hass.states[id];
+    const state = this._shown(id);
     if (!known(state)) return "";
     const on = state.state !== "off";
     const canToggle = state.attributes.supported_features & (on ? 128 : 256);
@@ -1964,10 +1973,9 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _scheduleOptions(unit) {
-    const states = this._hass.states;
     const option = (key, glyph, title, detail) => {
       const id = entityOf(this._hass, unit, key);
-      const state = states[id];
+      const state = this._shown(id);
       if (!known(state)) return "";
       return id.startsWith("number.")
         ? this._row(glyph, title, "", this._hass.formatEntityState(state), "more", id)
@@ -2107,7 +2115,11 @@ class Unfr0zenPanel extends HTMLElement {
   _shown(id) {
     const state = this._hass.states[id], asked = this._asked.get(id);
     if (!asked || !state) return state;
-    if (Date.now() < asked.until && !sameState(state.state, asked.state)) return { ...state, state: asked.state };
+    const attributes = Object.entries(asked.attributes ?? {});
+    if (Date.now() < asked.until && (asked.state != null && !sameState(state.state, asked.state)
+      || attributes.some(([key, value]) => !sameState(state.attributes[key], value)))) {
+      return { ...state, state: asked.state ?? state.state, attributes: { ...state.attributes, ...asked.attributes } };
+    }
     this._asked.delete(id);
     return state;
   }
@@ -2122,8 +2134,12 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _adjust(id, by) {
-    const temperature = this._stepTarget(this._hass.states[id], by);
-    if (temperature != null) return this._command(id, "set_temperature", { temperature });
+    const temperature = this._stepTarget(this._shown(id), by);
+    if (temperature == null) return;
+    if (this._pending !== id) return this._command(id, "set_temperature", { temperature });
+    this._asked.set(id, { attributes: { temperature }, until: Date.now() + ASKED_FOR });
+    this._next = { id, temperature };
+    this._render();
   }
 
   /** Calls `action` on `id`; a value it sets, and those in `also`, show at once (_shown). */
@@ -2131,11 +2147,16 @@ class Unfr0zenPanel extends HTMLElement {
     if (this._pending) return;
     this._pending = id;
     this._failure = null;
+    // A climate turned on goes to a mode of its own choosing, so only its off is asked for.
     const value = action === "set_value" ? String(payload.value)
-      : action === "select_option" ? payload.option : { turn_on: "on", turn_off: "off" }[action];
-    const asked = value == null ? also : { [id]: value, ...also };
+      : action === "select_option" ? payload.option : action === "set_hvac_mode" ? payload.hvac_mode
+        : { turn_on: id.startsWith("climate.") ? null : "on", turn_off: "off" }[action];
+    const attributes = action === "set_temperature" ? { temperature: payload.temperature }
+      : action === "set_preset_mode" ? { preset_mode: payload.preset_mode } : null;
+    const asked = Object.fromEntries(Object.entries(also).map(([entity, state]) => [entity, { state }]));
+    if (value != null || attributes) asked[id] = { state: value, attributes };
     const until = Date.now() + ASKED_FOR;
-    for (const [entity, state] of Object.entries(asked)) this._asked.set(entity, { state, until });
+    for (const [entity, ask] of Object.entries(asked)) this._asked.set(entity, { ...ask, until });
     if (Object.keys(asked).length && this.isConnected) {
       // Every value asked for until then has run out by this render.
       clearTimeout(this._askedTimer);
@@ -2147,9 +2168,13 @@ class Unfr0zenPanel extends HTMLElement {
     } catch (err) {
       this._failure = { id, message: errorText(err) };
       for (const entity of Object.keys(asked)) this._asked.delete(entity);
+      this._next = null;
     } finally {
       this._pending = null;
-      this._render();
+      const next = this._next;
+      this._next = null;
+      if (next) this._command(next.id, "set_temperature", { temperature: next.temperature });
+      else this._render();
     }
   }
 
@@ -2235,7 +2260,7 @@ class Unfr0zenPanel extends HTMLElement {
         ${draft ? `<div class="row week-review">
           ${draft.error ? `<span class="what error">${escapeHtml(draft.error)}</span>` : ""}
           <button class="plain" data-revert ${this._saving ? "disabled" : ""}>${label("themes_cancel")}</button>
-          <button class="primary" data-save-week ${editable ? "" : "disabled"}>${label(this._saving ? "saving" : "save")}</button></div>` : ""}
+          <button class="primary" data-save-week ${editable ? "" : "disabled"}>${swap("save", "saving", this._saving)}</button></div>` : ""}
         <div class="keys"><i></i>${label(water ? "off" : a.mode === "cool" ? "high" : "low")}<i></i>${label(water ? "on" : a.mode === "cool" ? "low" : "high")}</div>
       </section>`;
   }
@@ -2897,7 +2922,7 @@ class Unfr0zenPanel extends HTMLElement {
     }
     if (button.dataset.mode) {
       const id = entityOf(this._hass, this._unit, "climate");
-      const state = this._hass.states[id];
+      const state = this._shown(id);
       const mode = button.dataset.mode;
       if (state?.attributes.hvac_modes?.includes(mode) && mode !== state.state) {
         this._command(id, "set_hvac_mode", { hvac_mode: mode });

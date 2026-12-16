@@ -245,6 +245,11 @@ function escapeHtml(text) {
   return String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+/** A label that reads `busyText` while `busy`, sized to the wider of the two so its button keeps one width. */
+function swap(text, busyText, busy) {
+  return `<span class="swap"><span${busy ? ` class="sizer"` : ""}>${text}</span><span${busy ? "" : ` class="sizer"`}>${busyText}</span></span>`;
+}
+
 /** The text of a rejected call. A dropped websocket rejects with the whole result message, its text under `error`. */
 function errorText(err) {
   return err?.message ?? err?.error?.message ?? String(err);
@@ -624,6 +629,9 @@ const STYLES = `
   .action:disabled, .action.primary:disabled, .action.primary.water:disabled {
     cursor: default; background: var(--u0-raised); color: var(--u0-muted);
   }
+  .swap { display: inline-grid; justify-items: center; }
+  .swap > * { grid-area: 1 / 1; }
+  .swap > .sizer { visibility: hidden; }
   .errors { color: var(--error-color, #db4437); margin-top: 12px; font-size: 0.92rem; }
   @media (max-width: 420px) {
     .panel { padding: 14px 10px; }
@@ -906,7 +914,7 @@ class ScheduleCard extends HTMLElement {
             <button class="action danger" data-action="discard">${t("discard")}</button></span>`
       : `<button class="action${e.copying ? " active" : ""}" data-action="copy" aria-pressed="${e.copying}" ${e.saving ? "disabled" : ""} title="${t("copy_hint")}"><ha-icon icon="mdi:content-copy"></ha-icon>${t("copy")}</button>
           <button class="action primary${this._water ? " water" : ""}" data-action="save" title="${t("save_hint")}"
-            ${!Object.keys(changes).length || problems.size || e.saving ? "disabled" : ""}>${e.saving ? t("saving") : t("save")}</button>`;
+            ${!Object.keys(changes).length || problems.size || e.saving ? "disabled" : ""}>${swap(t("save"), t("saving"), e.saving)}</button>`;
     const errors = DAYS.flatMap((d, i) => (problems.get(d) ?? []).map((text) =>
       d === name ? text : `${dayName(i, "long")}: ${text}`));
     if (e.error) errors.push(e.error);
@@ -2000,6 +2008,9 @@ const LOCK_STYLES = `
   }
   .action.primary { background: color-mix(in srgb, var(--u0-locked) 25%, transparent); color: var(--u0-locked); }
   .action:disabled { opacity: .4; cursor: default; }
+  .swap { display: inline-grid; justify-items: center; }
+  .swap > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; }
+  .swap > .sizer { visibility: hidden; }
   .errors { color: var(--error-color, #db4437); margin-top: 14px; font-size: 0.92rem; }
   button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 3px; }
 `;
@@ -2245,7 +2256,7 @@ class Unfr0zenLockCard extends HTMLElement {
       </div>
       <div class="actions">
         ${this._state?.attributes.pin_settable === false ? "<span></span>" : `<button class="action" data-action="back">${t("back")}</button>`}
-        <button class="action primary" data-action="submit" ${f.busy ? "disabled" : ""}><ha-icon icon="mdi:lock"></ha-icon>${t(f.busy ? "locking" : "lock")}</button>
+        <button class="action primary" data-action="submit" ${f.busy ? "disabled" : ""}>${swap(`<ha-icon icon="mdi:lock"></ha-icon>${t("lock")}`, `<ha-icon icon="mdi:lock"></ha-icon>${t("locking")}`, f.busy)}</button>
       </div>`;
   }
 

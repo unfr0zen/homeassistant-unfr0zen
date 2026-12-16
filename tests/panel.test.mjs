@@ -106,6 +106,8 @@ test("single-setpoint controls use the entity step and cannot change a range, di
   const calls = [];
   p._hass.callService = async (...args) => calls.push(args);
   await p._adjust(id, 1);
+  // The cases below step from the entity's own state, not the target last asked for.
+  p._asked.clear();
   for (const mode of ["off", "unknown", "unavailable"]) {
     state.state = mode;
     await p._adjust(id, -1);
@@ -118,6 +120,44 @@ test("single-setpoint controls use the entity step and cannot change a range, di
   state.attributes.target_temp_low = 18;
   await p._adjust(id, 1);
   assert.deepEqual(calls, [["climate", "set_temperature", { temperature: 20.5 }, { entity_id: id }]]);
+});
+
+test("a step shows at once, and steps made while it is sent go as one when it returns", async () => {
+  const p = panel();
+  const id = "climate.nest";
+  const calls = [];
+  let finish;
+  p._hass.callService = (...args) => {
+    calls.push(args);
+    return new Promise((resolve) => { finish = resolve; });
+  };
+  const first = p._adjust(id, 1);
+  assert.equal(p._shown(id).attributes.temperature, 20.5);
+  p._adjust(id, 1);
+  p._adjust(id, 1);
+  assert.equal(p._shown(id).attributes.temperature, 21.5);
+  assert.equal(calls.length, 1, "sent one at a time");
+  finish();
+  await first;
+  assert.deepEqual(calls.map(([, , payload]) => payload.temperature), [20.5, 21.5]);
+  finish();
+});
+
+test("a climate mode or preset shows at once and goes back if the call fails", async () => {
+  const p = panel();
+  const id = "climate.nest";
+  let fail;
+  p._hass.callService = () => new Promise((resolve, reject) => { fail = reject; });
+  const mode = p._command(id, "set_hvac_mode", { hvac_mode: "off" });
+  assert.equal(p._shown(id).state, "off");
+  fail(new Error("no reply"));
+  await mode;
+  assert.equal(p._shown(id).state, "heat");
+  p._hass.callService = async () => {};
+  await p._command(id, "set_preset_mode", { preset_mode: "eco" });
+  assert.equal(p._shown(id).attributes.preset_mode, "eco");
+  await p._command(id, "turn_on", {});
+  assert.equal(p._shown(id).state, "heat", "turned on, a climate keeps the mode it reports");
 });
 
 test("periods include today and start at local midnight even across daylight saving", () => {
