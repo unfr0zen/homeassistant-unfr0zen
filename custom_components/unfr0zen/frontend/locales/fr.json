@@ -286,5 +286,8 @@
   "panel_heat_band": "Bande de chauffage",
   "panel_heat_band_hint": "Baisse tolérée avant la reprise du chauffage",
   "panel_cool_band": "Bande de refroidissement",
-  "panel_cool_band_hint": "Hausse tolérée avant la reprise du refroidissement"
+  "panel_cool_band_hint": "Hausse tolérée avant la reprise du refroidissement",
+  "panel_time_zone": "Fuseau horaire",
+  "panel_time_zone_hint": "Pour l'horloge et le programme",
+  "panel_time_zone_follow": "Automatique · {zone}"
 }

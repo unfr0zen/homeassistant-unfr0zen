@@ -286,5 +286,8 @@
   "panel_heat_band": "Uppvärmningsband",
   "panel_heat_band_hint": "Tillåten sänkning innan värmen startar igen",
   "panel_cool_band": "Kylband",
-  "panel_cool_band_hint": "Tillåten höjning innan kylan startar igen"
+  "panel_cool_band_hint": "Tillåten höjning innan kylan startar igen",
+  "panel_time_zone": "Tidszon",
+  "panel_time_zone_hint": "För klocka och schema",
+  "panel_time_zone_follow": "Automatiskt · {zone}"
 }

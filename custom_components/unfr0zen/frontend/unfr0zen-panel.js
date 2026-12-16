@@ -2007,11 +2007,11 @@ class Unfr0zenPanel extends HTMLElement {
     return this._section("panel_plan", rows + this._scheduleOptions(unit));
   }
 
-  /** The thermostat's screen settings and maintenance bands: a row for each it reports. */
+  /** The thermostat's screen settings, maintenance bands and time zone: a row for each it has. */
   _settings(unit) {
     const hass = this._hass;
     const keys = ["screen_brightness", "screen_brightness_auto", "screen_timeout", "screen_always_on",
-      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto"];
+      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto", "time_zone"];
     const ids = Object.fromEntries(keys.map((key) => [key, entityOf(hass, unit, key)]));
     const state = (key) => unavailable(hass.states[ids[key]]) ? null : this._shown(ids[key]);
     const disabled = this._pending ? "disabled" : "";
@@ -2071,6 +2071,15 @@ class Unfr0zenPanel extends HTMLElement {
         owned ? [t("panel_auto"), value && exact(+value)].filter(Boolean).join(" · ") : shown);
     };
 
+    // Home Assistant's, which it follows, or a tz database name, spaced as people write it.
+    const zone = state("time_zone");
+    const zoneName = (option) => option === "home_assistant"
+      ? t("panel_time_zone_follow", { zone: (hass.config.time_zone ?? "").replaceAll("_", " ") })
+      : option.replaceAll("_", " ");
+    const timeZone = known(zone) ? picker("mdi:map-clock", "accent", "panel_time_zone", "panel_time_zone_hint",
+      `data-entity="${escapeHtml(ids.time_zone)}" data-select`,
+      (zone.attributes.options ?? []).map((option) => [option, zoneName(option)]), zone.state, zoneName(zone.state)) : "";
+
     const rows = brightness
       + (timeout ? picker("mdi:timer-outline", "accent", "panel_screen_timeout", "panel_screen_timeout_hint",
         `data-entity="${escapeHtml(ids.screen_timeout)}"`, TIMEOUTS.map((s) => [String(s), duration(s)]),
@@ -2078,14 +2087,16 @@ class Unfr0zenPanel extends HTMLElement {
       + (always ? this._toggle(ids.screen_always_on, "mdi:monitor-shimmer", t("panel_screen_always_on"),
         t("panel_screen_always_on_hint"), always.state === "on", known(always)) : "")
       + band("heat_band", "mdi:fire", "heat", "panel_heat_band", "panel_heat_band_hint")
-      + band("cool_band", "mdi:snowflake", "cool", "panel_cool_band", "panel_cool_band_hint");
+      + band("cool_band", "mdi:snowflake", "cool", "panel_cool_band", "panel_cool_band_hint")
+      + timeZone;
     const error = this._failure && Object.values(ids).includes(this._failure.id)
       ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";
     return this._section("panel_settings", rows && rows + error);
   }
 
-  /** A setting's select or slider: Automatic turns its auto switch on; a value goes to its number, °C for a band. */
+  /** A setting's select or slider: Automatic turns its auto switch on; a value goes to its number, °C for a band, or its select's option. */
   _choose({ dataset, value }) {
+    if (dataset.select != null) return this._command(dataset.entity, "select_option", { option: value });
     if (value === "auto") return this._command(dataset.auto, "turn_on", {});
     // A band in its entity's unit, to the hundredth as Home Assistant shows it.
     const sent = dataset.scale ? Number((Number(value) * Number(dataset.scale)).toFixed(2)) : Number(value);
@@ -2120,7 +2131,8 @@ class Unfr0zenPanel extends HTMLElement {
     if (this._pending) return;
     this._pending = id;
     this._failure = null;
-    const value = action === "set_value" ? String(payload.value) : { turn_on: "on", turn_off: "off" }[action];
+    const value = action === "set_value" ? String(payload.value)
+      : action === "select_option" ? payload.option : { turn_on: "on", turn_off: "off" }[action];
     const asked = value == null ? also : { [id]: value, ...also };
     const until = Date.now() + ASKED_FOR;
     for (const [entity, state] of Object.entries(asked)) this._asked.set(entity, { state, until });

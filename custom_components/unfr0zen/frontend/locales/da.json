@@ -286,5 +286,8 @@
   "panel_heat_band": "Opvarmningsbånd",
   "panel_heat_band_hint": "Tilladt fald, før opvarmningen starter igen",
   "panel_cool_band": "Kølebånd",
-  "panel_cool_band_hint": "Tilladt stigning, før kølingen starter igen"
+  "panel_cool_band_hint": "Tilladt stigning, før kølingen starter igen",
+  "panel_time_zone": "Tidszone",
+  "panel_time_zone_hint": "Til ur og tidsplan",
+  "panel_time_zone_follow": "Automatisk · {zone}"
 }

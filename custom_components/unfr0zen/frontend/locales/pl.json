@@ -286,5 +286,8 @@
   "panel_heat_band": "Pasmo grzania",
   "panel_heat_band_hint": "Dopuszczalny spadek przed wznowieniem grzania",
   "panel_cool_band": "Pasmo chłodzenia",
-  "panel_cool_band_hint": "Dopuszczalny wzrost przed wznowieniem chłodzenia"
+  "panel_cool_band_hint": "Dopuszczalny wzrost przed wznowieniem chłodzenia",
+  "panel_time_zone": "Strefa czasowa",
+  "panel_time_zone_hint": "Dla zegara i harmonogramu",
+  "panel_time_zone_follow": "Automatycznie · {zone}"
 }

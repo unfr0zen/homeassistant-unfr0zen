@@ -286,5 +286,8 @@
   "panel_heat_band": "Faixa de aquecimento",
   "panel_heat_band_hint": "Queda permitida antes de voltar a aquecer",
   "panel_cool_band": "Faixa de resfriamento",
-  "panel_cool_band_hint": "Subida permitida antes de voltar a resfriar"
+  "panel_cool_band_hint": "Subida permitida antes de voltar a resfriar",
+  "panel_time_zone": "Fuso horário",
+  "panel_time_zone_hint": "Para o relógio e a programação",
+  "panel_time_zone_follow": "Automático · {zone}"
 }
