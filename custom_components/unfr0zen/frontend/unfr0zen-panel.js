@@ -1884,14 +1884,14 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _hero(unit, entity, boiler = false) {
-    const state = this._hass.states[entity];
+    const state = this._shown(entity);
     const online = !unavailable(state) && state.state !== "unknown";
     const a = online ? state.attributes : {};
     const action = a.hvac_action && this._hass.formatEntityAttributeValue(state, "hvac_action");
     const mode = online ? this._hass.formatEntityState(state) : t("unavailable");
     const tone = { heating: "heating", preheating: "heating", cooling: "cooling" }[a.hvac_action] ?? "idle";
     const step = (by, key, glyph) => {
-      const enabled = this._stepTarget(state, by) != null && this._pending !== entity;
+      const enabled = this._stepTarget(state, by) != null && (!this._pending || this._pending === entity);
       return `<button class="icon-button" data-step="${by}" data-climate="${escapeHtml(entity)}" aria-label="${label(key)}"
         ${enabled ? "" : "disabled"}>${icon(glyph)}</button>`;
     };
@@ -1953,7 +1953,7 @@ class Unfr0zenPanel extends HTMLElement {
 
   _modes(unit) {
     const id = entityOf(this._hass, unit, "climate");
-    const state = this._hass.states[id];
+    const state = this._shown(id);
     if (!known(state)) return "";
     const on = state.state !== "off";
     const canToggle = state.attributes.supported_features & (on ? 128 : 256);
@@ -1973,10 +1973,9 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _scheduleOptions(unit) {
-    const states = this._hass.states;
     const option = (key, glyph, title, detail) => {
       const id = entityOf(this._hass, unit, key);
-      const state = states[id];
+      const state = this._shown(id);
       if (!known(state)) return "";
       return id.startsWith("number.")
         ? this._row(glyph, title, "", this._hass.formatEntityState(state), "more", id)
@@ -2116,7 +2115,11 @@ class Unfr0zenPanel extends HTMLElement {
   _shown(id) {
     const state = this._hass.states[id], asked = this._asked.get(id);
     if (!asked || !state) return state;
-    if (Date.now() < asked.until && !sameState(state.state, asked.state)) return { ...state, state: asked.state };
+    const attributes = Object.entries(asked.attributes ?? {});
+    if (Date.now() < asked.until && (asked.state != null && !sameState(state.state, asked.state)
+      || attributes.some(([key, value]) => !sameState(state.attributes[key], value)))) {
+      return { ...state, state: asked.state ?? state.state, attributes: { ...state.attributes, ...asked.attributes } };
+    }
     this._asked.delete(id);
     return state;
   }
@@ -2131,8 +2134,12 @@ class Unfr0zenPanel extends HTMLElement {
   }
 
   _adjust(id, by) {
-    const temperature = this._stepTarget(this._hass.states[id], by);
-    if (temperature != null) return this._command(id, "set_temperature", { temperature });
+    const temperature = this._stepTarget(this._shown(id), by);
+    if (temperature == null) return;
+    if (this._pending !== id) return this._command(id, "set_temperature", { temperature });
+    this._asked.set(id, { attributes: { temperature }, until: Date.now() + ASKED_FOR });
+    this._next = { id, temperature };
+    this._render();
   }
 
   /** Calls `action` on `id`; a value it sets, and those in `also`, show at once (_shown). */
@@ -2140,11 +2147,16 @@ class Unfr0zenPanel extends HTMLElement {
     if (this._pending) return;
     this._pending = id;
     this._failure = null;
+    // A climate turned on goes to a mode of its own choosing, so only its off is asked for.
     const value = action === "set_value" ? String(payload.value)
-      : action === "select_option" ? payload.option : { turn_on: "on", turn_off: "off" }[action];
-    const asked = value == null ? also : { [id]: value, ...also };
+      : action === "select_option" ? payload.option : action === "set_hvac_mode" ? payload.hvac_mode
+        : { turn_on: id.startsWith("climate.") ? null : "on", turn_off: "off" }[action];
+    const attributes = action === "set_temperature" ? { temperature: payload.temperature }
+      : action === "set_preset_mode" ? { preset_mode: payload.preset_mode } : null;
+    const asked = Object.fromEntries(Object.entries(also).map(([entity, state]) => [entity, { state }]));
+    if (value != null || attributes) asked[id] = { state: value, attributes };
     const until = Date.now() + ASKED_FOR;
-    for (const [entity, state] of Object.entries(asked)) this._asked.set(entity, { state, until });
+    for (const [entity, ask] of Object.entries(asked)) this._asked.set(entity, { ...ask, until });
     if (Object.keys(asked).length && this.isConnected) {
       // Every value asked for until then has run out by this render.
       clearTimeout(this._askedTimer);
@@ -2156,9 +2168,13 @@ class Unfr0zenPanel extends HTMLElement {
     } catch (err) {
       this._failure = { id, message: errorText(err) };
       for (const entity of Object.keys(asked)) this._asked.delete(entity);
+      this._next = null;
     } finally {
       this._pending = null;
-      this._render();
+      const next = this._next;
+      this._next = null;
+      if (next) this._command(next.id, "set_temperature", { temperature: next.temperature });
+      else this._render();
     }
   }
 
@@ -2906,7 +2922,7 @@ class Unfr0zenPanel extends HTMLElement {
     }
     if (button.dataset.mode) {
       const id = entityOf(this._hass, this._unit, "climate");
-      const state = this._hass.states[id];
+      const state = this._shown(id);
       const mode = button.dataset.mode;
       if (state?.attributes.hvac_modes?.includes(mode) && mode !== state.state) {
         this._command(id, "set_hvac_mode", { hvac_mode: mode });
