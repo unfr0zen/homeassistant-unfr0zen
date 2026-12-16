@@ -286,5 +286,8 @@
   "panel_heat_band": "Banda de calefacción",
   "panel_heat_band_hint": "Bajada permitida antes de volver a calentar",
   "panel_cool_band": "Banda de refrigeración",
-  "panel_cool_band_hint": "Subida permitida antes de volver a enfriar"
+  "panel_cool_band_hint": "Subida permitida antes de volver a enfriar",
+  "panel_time_zone": "Zona horaria",
+  "panel_time_zone_hint": "Para el reloj y el horario",
+  "panel_time_zone_follow": "Automático · {zone}"
 }

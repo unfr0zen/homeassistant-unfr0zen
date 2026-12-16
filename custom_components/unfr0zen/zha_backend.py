@@ -31,6 +31,9 @@ NEST_LABS = 0x10D6
 # Basic's SerialNumber: the serial MQTT and Matter report.
 SERIAL_NUMBER = 0x000D
 CHAR_STRING = 0x42
+# The weather cluster, manufacturer-specific, and its time zone attribute.
+WEATHER = 0xFC00
+TIME_ZONE = 0x0007
 
 
 class ZhaBackend(Backend):
@@ -70,6 +73,20 @@ class ZhaBackend(Backend):
         from zigpy.zcl.clusters.general import Identify
 
         await self._cluster(Identify.cluster_id).identify(identify_time=5)
+
+    async def async_time_zone(self, zone: str) -> None:
+        from zigpy import types as t
+        from zigpy.zcl import foundation
+
+        # The weather cluster, which zigpy knows no attributes of.
+        value = foundation.TypeValue(type=CHAR_STRING, value=t.CharacterString(zone))
+        rsp = await self._cluster(WEATHER).write_attributes_raw(
+            [foundation.Attribute(TIME_ZONE, value)], manufacturer_code=NEST_LABS
+        )
+        records = getattr(rsp, "status_records", None)
+        statuses = [r.status for r in records] if records is not None else [getattr(rsp, "status", None)]
+        if any(s != foundation.Status.SUCCESS for s in statuses):
+            raise error("zha_time_zone_refused", zone=zone, status=statuses[0])
 
     async def async_read(self) -> Schedule:
         cluster = self._cluster()

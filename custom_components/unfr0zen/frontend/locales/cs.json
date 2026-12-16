@@ -286,5 +286,8 @@
   "panel_heat_band": "Pásmo vytápění",
   "panel_heat_band_hint": "Povolený pokles, než se znovu začne topit",
   "panel_cool_band": "Pásmo chlazení",
-  "panel_cool_band_hint": "Povolený nárůst, než se znovu začne chladit"
+  "panel_cool_band_hint": "Povolený nárůst, než se znovu začne chladit",
+  "panel_time_zone": "Časové pásmo",
+  "panel_time_zone_hint": "Pro hodiny a rozvrh",
+  "panel_time_zone_follow": "Automaticky · {zone}"
 }

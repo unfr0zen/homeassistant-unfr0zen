@@ -286,5 +286,8 @@
   "panel_heat_band": "Verwarmingsband",
   "panel_heat_band_hint": "Toegestane daling voordat de verwarming weer aangaat",
   "panel_cool_band": "Koelband",
-  "panel_cool_band_hint": "Toegestane stijging voordat de koeling weer aangaat"
+  "panel_cool_band_hint": "Toegestane stijging voordat de koeling weer aangaat",
+  "panel_time_zone": "Tijdzone",
+  "panel_time_zone_hint": "Voor klok en schema",
+  "panel_time_zone_follow": "Automatisch · {zone}"
 }

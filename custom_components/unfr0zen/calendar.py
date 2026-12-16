@@ -115,6 +115,10 @@ class _UnitCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntity):
 
         self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, registry_updated))
 
+    def _time_zone(self) -> dt.tzinfo:
+        """The zone the unit's schedule times are in."""
+        return self.coordinator.time_zone or dt_util.get_default_time_zone()
+
     def _source_related(self) -> dict[str, str | None] | None:
         source = thermostat_device(self.hass, link(self.coordinator.config_entry))
         return _related(self.hass, source) if source else None
@@ -219,18 +223,18 @@ class ScheduleCalendar(_UnitCalendar):
         """The setpoint in effect now, or the next; Home Assistant times the
         state's next change from it."""
         now = dt_util.now()
-        found = occurrences(self.coordinator.data, now, now + AHEAD, dt_util.get_default_time_zone())
+        found = occurrences(self.coordinator.data, now, now + AHEAD, self._time_zone())
         return _event(min(found, key=lambda o: o.start)) if found else None
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: dt.datetime, end_date: dt.datetime
     ) -> list[CalendarEvent]:
-        tz = dt_util.get_default_time_zone()
+        tz = self._time_zone()
         return [_event(o) for o in occurrences(self.coordinator.data, start_date, end_date, tz)]
 
     async def async_create_event(self, **kwargs: Any) -> None:
         week = self._writable()
-        days, setpoint = parse_event(kwargs, dt_util.get_default_time_zone(), self._limits, self.coordinator.data.mode)
+        days, setpoint = parse_event(kwargs, self._time_zone(), self._limits, self.coordinator.data.mode)
         await self.coordinator.async_write({d: with_setpoint(week[d], setpoint) for d in days})
 
     async def async_update_event(
@@ -243,7 +247,7 @@ class ScheduleCalendar(_UnitCalendar):
         # One occurrence is its whole series: the schedule repeats every week.
         week = self._writable()
         day, old = from_uid(self.coordinator.data, uid)
-        days, setpoint = parse_event(event, dt_util.get_default_time_zone(), self._limits, self.coordinator.data.mode)
+        days, setpoint = parse_event(event, self._time_zone(), self._limits, self.coordinator.data.mode)
         changes = {day: without(week[day], old)}
         for d in days:
             changes[d] = with_setpoint(changes.get(d, week[d]), setpoint)
@@ -321,17 +325,17 @@ class HotWaterCalendar(_UnitCalendar):
         """The period hot water is on in now, or the next: between periods
         the state is off until the next one starts."""
         now = dt_util.now()
-        found = hotwater.occurrences(self.coordinator.data, now, now + AHEAD, dt_util.get_default_time_zone())
+        found = hotwater.occurrences(self.coordinator.data, now, now + AHEAD, self._time_zone())
         return _hot_water_event(min(found, key=lambda o: o.start)) if found else None
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: dt.datetime, end_date: dt.datetime
     ) -> list[CalendarEvent]:
-        tz = dt_util.get_default_time_zone()
+        tz = self._time_zone()
         return [_hot_water_event(o) for o in hotwater.occurrences(self.coordinator.data, start_date, end_date, tz)]
 
     async def async_create_event(self, **kwargs: Any) -> None:
-        days, period = hotwater.parse_event(kwargs, dt_util.get_default_time_zone())
+        days, period = hotwater.parse_event(kwargs, self._time_zone())
         week = self.coordinator.data.days
         await self._write({d: hotwater.with_period(d, week[d], period) for d in days})
 
@@ -345,7 +349,7 @@ class HotWaterCalendar(_UnitCalendar):
         # One occurrence is its whole series: the schedule repeats every week.
         week = self.coordinator.data.days
         day, old = hotwater.from_uid(self.coordinator.data, uid)
-        days, period = hotwater.parse_event(event, dt_util.get_default_time_zone())
+        days, period = hotwater.parse_event(event, self._time_zone())
         changes = {day: hotwater.without(week[day], old)}
         for d in days:
             changes[d] = hotwater.with_period(d, changes.get(d, week[d]), period)

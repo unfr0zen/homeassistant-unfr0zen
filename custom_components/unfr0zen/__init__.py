@@ -83,6 +83,9 @@ class ScheduleCoordinator(DataUpdateCoordinator[Any]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, backend: Backend, name: str = DOMAIN) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=name, update_interval=backend.poll)
         self.backend = backend
+        # The unit's time zone, which its schedule's times are in, when it
+        # is not Home Assistant's (the time zone select).
+        self.time_zone: dt.tzinfo | None = None
 
     async def _async_update_data(self) -> Any:
         try:

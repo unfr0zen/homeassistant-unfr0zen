@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Motyw ekranu głównego"
+      },
+      "time_zone": {
+        "name": "Strefa czasowa",
+        "state": {
+          "home_assistant": "Automatycznie (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Termostat odrzucił operację na motywie."
+    },
+    "time_zone_failed": {
+      "message": "Nie udało się ustawić strefy czasowej termostatu na {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Termostat odrzucił strefę czasową {zone}: {status}"
     }
   }
 }

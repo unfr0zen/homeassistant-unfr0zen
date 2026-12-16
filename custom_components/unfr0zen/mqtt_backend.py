@@ -175,6 +175,9 @@ class NestlocalBackend(_MqttBackend):
     async def async_wake_screen(self) -> None:
         await mqtt.async_publish(self.hass, f"{self.base}/set/wake_screen", "PRESS", qos=1, retain=False)
 
+    async def async_time_zone(self, zone: str) -> None:
+        await mqtt.async_publish(self.hass, f"{self.base}/set/time_zone", zone, qos=1, retain=False)
+
     async def async_write(self, current: Any, days: dict[int, Any]) -> None:
         try:
             await self._await(
@@ -257,6 +260,9 @@ class Z2mBackend(_MqttBackend):
 
     async def async_wake_screen(self) -> None:
         await self._publish(f"{self.state_topic}/set", {"wake_screen": "wake"})
+
+    async def async_time_zone(self, zone: str) -> None:
+        await self._publish(f"{self.state_topic}/set", {"time_zone": zone})
 
     async def async_write(self, current: Any, days: dict[int, Any]) -> None:
         try:

@@ -151,8 +151,13 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".spark svg")).to_have_count(5)
         for width in (2000, 1024, 390, 1400):
             preview.set_viewport_size({"width": width, "height": 960})
-            first_tab = panel.locator("nav button").first.bounding_box()
-            first_card = panel.locator(".room").first.bounding_box()
+            # The layout settles after the resize: measured until aligned, for up to 5 s.
+            for _ in range(50):
+                first_tab = panel.locator("nav button").first.bounding_box()
+                first_card = panel.locator(".room").first.bounding_box()
+                if abs(first_tab["x"] - first_card["x"]) < 1:
+                    break
+                preview.wait_for_timeout(100)
             assert abs(first_tab["x"] - first_card["x"]) < 1, (width, first_tab["x"], first_card["x"])
             if width == 390:
                 assert panel.locator("nav").evaluate("el => el.scrollWidth > el.clientWidth")
@@ -177,7 +182,8 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".choices .badge")).to_have_count(5)
         expect(panel.locator(".hero .spark svg")).to_be_visible()
         expect(panel.locator(".sensor-picker option")).to_have_count(3)
-        expect(panel.locator(".settings .route")).to_have_count(5)
+        expect(panel.locator(".settings .route")).to_have_count(6)
+        expect(panel.locator(".settings .route").last).to_contain_text("Automatic · UTC")
         compact = panel.locator(".overview > .stack:first-child .insights .smart")
         expect(compact).to_be_visible()
         assert compact.bounding_box()["width"] < panel.locator(".details").bounding_box()["width"]

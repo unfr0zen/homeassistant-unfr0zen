@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Tema på startskærmen"
+      },
+      "time_zone": {
+        "name": "Tidszone",
+        "state": {
+          "home_assistant": "Automatisk (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Termostaten afviste temahandlingen."
+    },
+    "time_zone_failed": {
+      "message": "Termostatens tidszone kunne ikke sættes til {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Termostaten afviste tidszonen {zone}: {status}"
     }
   }
 }

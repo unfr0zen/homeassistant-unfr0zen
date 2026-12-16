@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Design des Startbildschirms"
+      },
+      "time_zone": {
+        "name": "Zeitzone",
+        "state": {
+          "home_assistant": "Automatisch (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Das Thermostat hat den Design-Vorgang abgelehnt."
+    },
+    "time_zone_failed": {
+      "message": "Die Zeitzone des Thermostats konnte nicht auf {zone} gesetzt werden: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Der Thermostat hat die Zeitzone {zone} abgelehnt: {status}"
     }
   }
 }

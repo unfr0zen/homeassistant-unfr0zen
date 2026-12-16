@@ -458,6 +458,27 @@ test("a band's Automatic turns its switch on and a preset sets the band in °C, 
   assert.ok(!options(p._settings(unit), SETTINGS.cool_band).some((option) => option.startsWith("auto=")));
 });
 
+test("the time zone row offers Home Assistant's, named, then every zone, and picks one on the select", async () => {
+  const p = panel();
+  p._hass.config.time_zone = "America/New_York";
+  const unit = p._units[0];
+  unit.connections[0].entities.time_zone = "select.hall_time_zone";
+  const zones = ["home_assistant", "America/New_York", "Europe/London"];
+  p._hass.states["select.hall_time_zone"] = { state: "unavailable", attributes: { options: zones } };
+  assert.equal(p._settings(unit), "", "no row while the select is unavailable");
+  p._hass.states["select.hall_time_zone"] = { state: "home_assistant", attributes: { options: zones } };
+  const html = p._settings(unit);
+  assert.match(html, /Time zone<small>Sets its clock and schedule<\/small><\/span>\s*<span class="state">Automatic · America\/New York<\/span>/);
+  assert.deepEqual(options(html, "select.hall_time_zone"), [
+    "home_assistant=Automatic · America/New York*", "America/New_York=America/New York", "Europe/London=Europe/London",
+  ]);
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  await p._choose({ dataset: { entity: "select.hall_time_zone", select: "" }, value: "Europe/London" });
+  assert.deepEqual(calls, [["select", "select_option", { option: "Europe/London" }, { entity_id: "select.hall_time_zone" }]]);
+  assert.equal(p._shown("select.hall_time_zone").state, "Europe/London", "shown at once");
+});
+
 test("the brightness switch, slider and timeout set their own entities", async () => {
   const p = panel();
   const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_timeout: 30, screen_always_on: "on" });

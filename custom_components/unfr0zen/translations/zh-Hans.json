@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "主屏幕主题"
+      },
+      "time_zone": {
+        "name": "时区",
+        "state": {
+          "home_assistant": "自动（Home Assistant）"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "温控器拒绝了主题操作。"
+    },
+    "time_zone_failed": {
+      "message": "无法将温控器的时区设为 {zone}：{error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "温控器拒绝了时区 {zone}：{status}"
     }
   }
 }

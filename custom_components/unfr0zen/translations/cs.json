@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Motiv domovské obrazovky"
+      },
+      "time_zone": {
+        "name": "Časové pásmo",
+        "state": {
+          "home_assistant": "Automaticky (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Termostat odmítl operaci s motivem."
+    },
+    "time_zone_failed": {
+      "message": "Časové pásmo termostatu nelze nastavit na {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Termostat odmítl časové pásmo {zone}: {status}"
     }
   }
 }

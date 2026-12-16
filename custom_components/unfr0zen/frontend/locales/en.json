@@ -286,5 +286,8 @@
   "panel_heat_band": "Heating band",
   "panel_heat_band_hint": "Drop before heating resumes",
   "panel_cool_band": "Cooling band",
-  "panel_cool_band_hint": "Rise before cooling resumes"
+  "panel_cool_band_hint": "Rise before cooling resumes",
+  "panel_time_zone": "Time zone",
+  "panel_time_zone_hint": "Sets its clock and schedule",
+  "panel_time_zone_follow": "Automatic · {zone}"
 }

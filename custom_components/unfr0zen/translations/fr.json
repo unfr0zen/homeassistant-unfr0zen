@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Thème de l’écran d’accueil"
+      },
+      "time_zone": {
+        "name": "Fuseau horaire",
+        "state": {
+          "home_assistant": "Automatique (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Le thermostat a refusé l'opération sur le thème."
+    },
+    "time_zone_failed": {
+      "message": "Impossible de régler le fuseau horaire du thermostat sur {zone} : {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Le thermostat a refusé le fuseau horaire {zone} : {status}"
     }
   }
 }

@@ -286,5 +286,8 @@
   "panel_heat_band": "Banda di riscaldamento",
   "panel_heat_band_hint": "Calo ammesso prima che il riscaldamento riparta",
   "panel_cool_band": "Banda di raffreddamento",
-  "panel_cool_band_hint": "Aumento ammesso prima che il raffreddamento riparta"
+  "panel_cool_band_hint": "Aumento ammesso prima che il raffreddamento riparta",
+  "panel_time_zone": "Fuso orario",
+  "panel_time_zone_hint": "Per orologio e programma",
+  "panel_time_zone_follow": "Automatico · {zone}"
 }
