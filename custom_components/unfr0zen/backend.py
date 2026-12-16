@@ -35,6 +35,10 @@ class Backend:
         """Wake the thermostat display."""
         raise NotImplementedError
 
+    async def async_time_zone(self, zone: str) -> None:
+        """Sets the unit's time zone, a tz database name."""
+        raise NotImplementedError
+
     async def async_read(self) -> Schedule:
         """The unit's schedule now."""
         raise NotImplementedError

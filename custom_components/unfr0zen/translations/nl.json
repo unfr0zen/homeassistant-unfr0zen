@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Thema van het startscherm"
+      },
+      "time_zone": {
+        "name": "Tijdzone",
+        "state": {
+          "home_assistant": "Automatisch (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "De thermostaat weigerde de themabewerking."
+    },
+    "time_zone_failed": {
+      "message": "Kon de tijdzone van de thermostaat niet op {zone} zetten: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "De thermostaat weigerde de tijdzone {zone}: {status}"
     }
   }
 }

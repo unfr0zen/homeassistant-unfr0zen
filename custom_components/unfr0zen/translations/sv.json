@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Tema för hemskärmen"
+      },
+      "time_zone": {
+        "name": "Tidszon",
+        "state": {
+          "home_assistant": "Automatiskt (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "Termostaten nekade temaåtgärden."
+    },
+    "time_zone_failed": {
+      "message": "Kunde inte ställa termostatens tidszon till {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "Termostaten avvisade tidszonen {zone}: {status}"
     }
   }
 }

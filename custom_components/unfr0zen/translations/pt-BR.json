@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Tema da tela inicial"
+      },
+      "time_zone": {
+        "name": "Fuso horário",
+        "state": {
+          "home_assistant": "Automático (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "O termostato recusou a operação do tema."
+    },
+    "time_zone_failed": {
+      "message": "Não foi possível definir o fuso horário do termostato como {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "O termostato recusou o fuso horário {zone}: {status}"
     }
   }
 }

@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Tema de la pantalla de inicio"
+      },
+      "time_zone": {
+        "name": "Zona horaria",
+        "state": {
+          "home_assistant": "Automático (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_device_error": {
       "message": "El termostato rechazó la operación del tema."
+    },
+    "time_zone_failed": {
+      "message": "No se pudo poner la zona horaria del termostato en {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "El termostato rechazó la zona horaria {zone}: {status}"
     }
   }
 }

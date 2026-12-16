@@ -71,6 +71,12 @@
     "select": {
       "theme": {
         "name": "Home screen theme"
+      },
+      "time_zone": {
+        "name": "Time zone",
+        "state": {
+          "home_assistant": "Automatic (Home Assistant)"
+        }
       }
     },
     "switch": {
@@ -481,6 +487,12 @@
     },
     "theme_download_http": {
       "message": "Could not download the theme package (HTTP {status})."
+    },
+    "time_zone_failed": {
+      "message": "Could not set the thermostat's time zone to {zone}: {error}"
+    },
+    "zha_time_zone_refused": {
+      "message": "The thermostat refused the time zone {zone}: {status}"
     }
   }
 }

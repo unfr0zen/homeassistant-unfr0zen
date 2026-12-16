@@ -22,12 +22,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from .backend import Backend, HotWaterBackend, day_bit
 from .errors import error
 from .hotwater import DAY_MINUTES, HotWater, Period, Periods
 from .schedule import Schedule, Setpoint, matches
 
+ROOT = 0
 ENDPOINT = 1
 THERMOSTAT = 0x0201
 SCHEDULES = 0x0051
@@ -188,6 +190,16 @@ class MatterBackend(Backend):
 
         client, node = self._node()
         await _call(client.send_device_command(node.node_id, ENDPOINT, Identify.Commands.Identify(identifyTime=5)))
+
+    async def async_time_zone(self, zone: str) -> None:
+        from chip.clusters.Objects import TimeSynchronization
+
+        client, node = self._node()
+        offset = standard_offset(await dt_util.async_get_time_zone(zone))
+        entry = TimeSynchronization.Structs.TimeZoneStruct(offset=offset, validAt=0, name=zone)
+        await _call(
+            client.send_device_command(node.node_id, ROOT, TimeSynchronization.Commands.SetTimeZone(timeZone=[entry]))
+        )
 
     async def async_read(self) -> Any:
         client, node = self._node()
@@ -453,6 +465,13 @@ def read(node: Any, endpoint: int = ENDPOINT) -> Schedule:
             if int(t.dayOfWeek) & day_bit(d):
                 week[d][minute] = point
     return Schedule(mode, tuple(tuple(day[m] for m in sorted(day)) for day in week), handle)
+
+
+def standard_offset(zone: dt.tzinfo) -> int:
+    """The zone's offset from UTC without daylight saving time, in seconds,
+    as SetTimeZone takes it."""
+    now = dt.datetime.now(zone)
+    return int((now.utcoffset() - (now.dst() or dt.timedelta())).total_seconds())
 
 
 async def _call(request: Any) -> Any:

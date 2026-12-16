@@ -412,6 +412,7 @@ async def test_expanded_thermostat_row_uses_live_registry_data(hass, mqtt_mock, 
         "sensor.upstairs_nest_thermostat_mqtt_heating_rate",
         "sensor.upstairs_nest_thermostat_mqtt_idle_drift",
         "sensor.upstairs_nest_thermostat_mqtt_rise_after_heating",
+        "select.upstairs_nest_thermostat_mqtt_time_zone",
         "update.upstairs_nest_thermostat_mqtt_unfr0zen",
     }
     assert hass.states.get("sensor.upstairs_nest_thermostat_mqtt_heating_rate").state == "unavailable"
