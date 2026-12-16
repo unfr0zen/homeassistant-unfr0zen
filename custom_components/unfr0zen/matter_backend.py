@@ -4,7 +4,8 @@ through Home Assistant's Matter server connection.
 nestlocal keeps one built-in schedule, the Nest's week, with one transition
 per setpoint per day, on the thermostat endpoint; a unit with hot water has a
 Water Heater endpoint whose Thermostat cluster carries the hot water week the
-same way, its transitions turning it on (Heat) and off (Off). Pushes come from the node's attribute cache, which the
+same way, its transitions turning it on (Heat, or a setpoint with no mode)
+and off (Off). Pushes come from the node's attribute cache, which the
 server keeps subscribed; reads and writes go to the unit, as the server's
 cache can keep a value written in a write the unit then refused. A write
 replaces the whole list inside an atomic write (AtomicRequest begin, write,
@@ -403,10 +404,11 @@ def _schedule(node: Any, endpoint: int, handle: bytes) -> Any:
 
 def read_hot_water(node: Any, endpoint: int) -> HotWater:
     """The hot water week in the node's cache: each on paired with the off
-    after it, which may be the next day."""
+    after it, which may be the next day. A transition is on unless its system
+    mode is Off: nestlocal starts a period with a setpoint and no mode."""
     found = _schedule(node, endpoint, HOT_WATER_HANDLE)
     marks = sorted(
-        (d * DAY_MINUTES + int(t.transitionTime), int(t.systemMode or MODE_OFF) != MODE_OFF)
+        (d * DAY_MINUTES + int(t.transitionTime), t.systemMode is None or int(t.systemMode) != MODE_OFF)
         for t in (found.transitions if found is not None else [])
         for d in range(7)
         if int(t.dayOfWeek) & day_bit(d)

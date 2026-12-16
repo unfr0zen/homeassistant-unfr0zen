@@ -54,6 +54,11 @@ def off(bit, minute):
     return {"0": bit, "1": minute, "3": 0}
 
 
+def start(bit, minute):
+    """A start as nestlocal writes it: a 60 °C setpoint and no system mode."""
+    return {"0": bit, "1": minute, "5": 6000}
+
+
 def backend(hass, server):
     b = MatterHotWater(hass, "device")
     patcher = patch.object(MatterHotWater, "_node", return_value=(server, server.node))
@@ -86,6 +91,41 @@ async def test_reads_each_on_until_the_off_after_it(hass):
     assert hw.days[6] == (Period(1410, 30),)
     assert hw.days[1:6] == ((),) * 5
     c.refresh_attribute.assert_awaited_with(7, "2/513/81")
+
+
+async def test_a_setpoint_without_a_system_mode_turns_it_on(hass):
+    # Every day 06:00-08:00 and 17:00-20:00, as nestlocal reports it.
+    c = server(hot_water(start(0x7F, 360), off(0x7F, 480), start(0x7F, 1020), off(0x7F, 1200)))
+    b, p = backend(hass, c)
+    hw = await b.async_read()
+    p.stop()
+    assert hw.days == ((Period(360, 480), Period(1020, 1200)),) * 7
+
+
+async def test_a_setpoint_start_pairs_with_the_off_the_next_day(hass):
+    # Monday 23:00 to Tuesday 01:00; Sunday 23:30 to Monday 00:30.
+    c = server(hot_water(start(0x02, 1380), off(0x04, 60), start(0x01, 1410), off(0x02, 30)))
+    b, p = backend(hass, c)
+    hw = await b.async_read()
+    p.stop()
+    assert hw.days[0] == (Period(1380, 60),)
+    assert hw.days[6] == (Period(1410, 30),)
+    assert hw.days[1:6] == ((),) * 5
+
+
+async def test_a_write_the_unit_holds_as_setpoint_starts_matches(hass):
+    c = server([], OK, OK)
+    b, p = backend(hass, c)
+    read = b.async_read
+
+    async def refreshed():
+        if c.write_attribute.await_count:
+            c.device = hot_water(start(0x02, 360), off(0x02, 480))
+        return await read()
+
+    with patch.object(b, "async_read", refreshed):
+        await b.async_write(HotWater(EMPTY), {0: (Period(360, 480),)})
+    p.stop()
 
 
 async def test_writes_the_week_as_on_and_off_transitions(hass):
