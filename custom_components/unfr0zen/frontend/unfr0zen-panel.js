@@ -64,6 +64,9 @@ const TABS = [
 
 const icon = (name) => `<ha-icon icon="${name}"></ha-icon>`;
 const label = (key) => escapeHtml(t(key));
+/** A label that reads `busyKey` while `busy`, sized to the wider of the two so its button keeps one width. */
+const swap = (key, busyKey, busy) =>
+  `<span class="swap"><span${busy ? ` class="sizer"` : ""}>${label(key)}</span><span${busy ? "" : ` class="sizer"`}>${label(busyKey)}</span></span>`;
 
 const STYLES = `
   :host {
@@ -444,7 +447,10 @@ const STYLES = `
   [aria-checked=true] .switch::before { background: var(--accent); margin-left: auto; }
   .setpoint { justify-content: start; gap: 5px; }
   .setpoint .icon-button { width: 28px; height: 28px; --mdc-icon-size: 17px; }
-  .setpoint button:disabled { display: none; }
+  .setpoint button:disabled { opacity: .38; cursor: default; }
+  .swap { display: inline-grid; justify-items: center; }
+  .swap > * { grid-area: 1 / 1; }
+  .swap > .sizer { visibility: hidden; }
   .goal .next { overflow-wrap: anywhere; }
   .insights .reading { gap: 8px; margin: 12px 0; font-size: 13px; }
   .insights .reading > div:first-child { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; width: 100%; }
@@ -1892,6 +1898,9 @@ class Unfr0zenPanel extends HTMLElement {
     const schedule = entityOf(this._hass, unit, "heating");
     const plan = !boiler && schedule && this._planData(this._hass.states[schedule], false);
     const target = this._target(a.temperature ?? a.target_temp_low, a.target_temp_high);
+    // Holds the target at its widest, a half degree under its maximum, so − and + stay put whatever it reads.
+    const widest = Number.isFinite(a.temperature) && Number.isFinite(a.max_temp)
+      ? `<span class="sizer">${this._target(Math.trunc(a.max_temp) + 0.5)}</span>` : "";
     const graph = !boiler && entity ? `<button class="spark" data-tab="analytics" aria-label="${label("panel_analytics")}">${this._chart(entity, 0, true)}</button>` : "";
     const outdoor = this._source("outdoor");
     const eta = this._hass.states[entityOf(this._hass, unit, "time_to_target")];
@@ -1924,7 +1933,7 @@ class Unfr0zenPanel extends HTMLElement {
       </div>
       ${entity ? `<div class="row between goal">
         <div><small>${label("panel_target")}</small><div class="row setpoint">
-          ${boiler ? "" : step(-1, "cooler", "mdi:minus")}<button data-more="${escapeHtml(entity)}">${target}</button>
+          ${boiler ? "" : step(-1, "cooler", "mdi:minus")}<button data-more="${escapeHtml(entity)}"><span class="swap"><span>${target}</span>${widest}</span></button>
           ${boiler ? "" : step(1, "warmer", "mdi:plus")}</div></div>
         ${plan ? `<button class="next" data-plan="heating">${icon("mdi:calendar-clock-outline")} ${escapeHtml(plan.title)}
           <small>${escapeHtml(plan.detail)}</small></button>` : ""}
@@ -2235,7 +2244,7 @@ class Unfr0zenPanel extends HTMLElement {
         ${draft ? `<div class="row week-review">
           ${draft.error ? `<span class="what error">${escapeHtml(draft.error)}</span>` : ""}
           <button class="plain" data-revert ${this._saving ? "disabled" : ""}>${label("themes_cancel")}</button>
-          <button class="primary" data-save-week ${editable ? "" : "disabled"}>${label(this._saving ? "saving" : "save")}</button></div>` : ""}
+          <button class="primary" data-save-week ${editable ? "" : "disabled"}>${swap("save", "saving", this._saving)}</button></div>` : ""}
         <div class="keys"><i></i>${label(water ? "off" : a.mode === "cool" ? "high" : "low")}<i></i>${label(water ? "on" : a.mode === "cool" ? "low" : "high")}</div>
       </section>`;
   }
