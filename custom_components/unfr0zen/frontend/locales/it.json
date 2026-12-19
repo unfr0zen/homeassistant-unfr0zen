@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Aumento ammesso prima che il raffreddamento riparta",
   "panel_time_zone": "Fuso orario",
   "panel_time_zone_hint": "Per orologio e programma",
-  "panel_time_zone_follow": "Automatico · {zone}"
+  "panel_time_zone_follow": "Automatico · {zone}",
+  "panel_stock_temperature_rounding": "Arrotondamento originale della temperatura",
+  "panel_stock_temperature_rounding_hint": "Temperature come sullo schermo"
 }

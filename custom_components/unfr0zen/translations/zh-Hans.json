@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "自动制冷回差"
+      },
+      "stock_temperature_rounding": {
+        "name": "原厂温度取整"
       }
     },
     "number": {

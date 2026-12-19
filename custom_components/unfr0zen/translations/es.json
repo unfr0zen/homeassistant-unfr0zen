@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Banda de refrigeración automática"
+      },
+      "stock_temperature_rounding": {
+        "name": "Redondeo de temperatura de fábrica"
       }
     },
     "number": {

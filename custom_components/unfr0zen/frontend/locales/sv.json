@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Tillåten höjning innan kylan startar igen",
   "panel_time_zone": "Tidszon",
   "panel_time_zone_hint": "För klocka och schema",
-  "panel_time_zone_follow": "Automatiskt · {zone}"
+  "panel_time_zone_follow": "Automatiskt · {zone}",
+  "panel_stock_temperature_rounding": "Standardavrundning av temperatur",
+  "panel_stock_temperature_rounding_hint": "Temperaturer som på skärmen"
 }

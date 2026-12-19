@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Toegestane stijging voordat de koeling weer aangaat",
   "panel_time_zone": "Tijdzone",
   "panel_time_zone_hint": "Voor klok en schema",
-  "panel_time_zone_follow": "Automatisch · {zone}"
+  "panel_time_zone_follow": "Automatisch · {zone}",
+  "panel_stock_temperature_rounding": "Standaard temperatuurafronding",
+  "panel_stock_temperature_rounding_hint": "Temperaturen zoals op het scherm"
 }

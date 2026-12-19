@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Tillatt stigning før kjølingen starter igjen",
   "panel_time_zone": "Tidssone",
   "panel_time_zone_hint": "For klokke og tidsplan",
-  "panel_time_zone_follow": "Automatisk · {zone}"
+  "panel_time_zone_follow": "Automatisk · {zone}",
+  "panel_stock_temperature_rounding": "Standard temperaturavrunding",
+  "panel_stock_temperature_rounding_hint": "Temperaturer som på skjermen"
 }

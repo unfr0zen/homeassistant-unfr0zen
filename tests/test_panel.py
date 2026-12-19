@@ -39,6 +39,7 @@ SETTINGS = {
     "heat_band_auto": "switch",
     "cool_band": "number",
     "cool_band_auto": "switch",
+    "stock_temperature_rounding": "switch",
 }
 
 
@@ -296,6 +297,7 @@ async def test_the_panel_lists_each_setting_once_the_unit_reports_it(hass, mqtt_
         "heat_band_auto": True,
         "cool_band": 0.28,
         "cool_band_auto": False,
+        "stock_temperature_rounding": True,
     }
     async_fire_mqtt_message(hass, f"{BASE}/state", json.dumps(reported))
     await hass.async_block_till_done()

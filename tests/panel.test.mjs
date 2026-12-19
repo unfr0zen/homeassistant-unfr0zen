@@ -414,7 +414,21 @@ const SETTINGS = {
   screen_timeout: "number.hall_screen_timeout", screen_always_on: "switch.hall_screen_always_on",
   heat_band: "number.hall_heating_band", heat_band_auto: "switch.hall_heating_band_auto",
   cool_band: "number.hall_cooling_band", cool_band_auto: "switch.hall_cooling_band_auto",
+  stock_temperature_rounding: "switch.hall_stock_temperature_rounding",
 };
+
+test("stock temperature rounding is a switch row that turns its entity off and on", async () => {
+  const p = panel();
+  const unit = reporting(p, { stock_temperature_rounding: "on" });
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  const html = p._settings(unit);
+  assert.match(html, /aria-checked="true" data-toggle="switch\.hall_stock_temperature_rounding"/);
+  assert.match(html, /Stock temperature rounding<small>Temperatures as its screen shows them<\/small>/);
+  const toggle = { disabled: false, dataset: { toggle: SETTINGS.stock_temperature_rounding }, getAttribute: () => "true" };
+  await p._click({ target: { closest: () => toggle } });
+  assert.deepEqual(calls, [["switch", "turn_off", {}, { entity_id: SETTINGS.stock_temperature_rounding }]]);
+});
 
 /** The first unit, reporting each setting in `reported` (key: state) over its entity. */
 function reporting(p, reported) {

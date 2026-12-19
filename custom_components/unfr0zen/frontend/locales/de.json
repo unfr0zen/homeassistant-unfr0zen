@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Erlaubter Anstieg, bevor wieder gekühlt wird",
   "panel_time_zone": "Zeitzone",
   "panel_time_zone_hint": "Für Uhr und Zeitplan",
-  "panel_time_zone_follow": "Automatisch · {zone}"
+  "panel_time_zone_follow": "Automatisch · {zone}",
+  "panel_stock_temperature_rounding": "Standard-Temperaturrundung",
+  "panel_stock_temperature_rounding_hint": "Temperaturen wie auf dem Display"
 }

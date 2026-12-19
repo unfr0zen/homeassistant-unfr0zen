@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Cooling band auto"
+      },
+      "stock_temperature_rounding": {
+        "name": "Stock temperature rounding"
       }
     },
     "number": {

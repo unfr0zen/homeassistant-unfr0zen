@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Hausse tolérée avant la reprise du refroidissement",
   "panel_time_zone": "Fuseau horaire",
   "panel_time_zone_hint": "Pour l'horloge et le programme",
-  "panel_time_zone_follow": "Automatique · {zone}"
+  "panel_time_zone_follow": "Automatique · {zone}",
+  "panel_stock_temperature_rounding": "Arrondi des températures d'origine",
+  "panel_stock_temperature_rounding_hint": "Températures comme à l'écran"
 }

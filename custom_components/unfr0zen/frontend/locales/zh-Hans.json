@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "重新制冷前允许的升温幅度",
   "panel_time_zone": "时区",
   "panel_time_zone_hint": "用于时钟和日程",
-  "panel_time_zone_follow": "自动 · {zone}"
+  "panel_time_zone_follow": "自动 · {zone}",
+  "panel_stock_temperature_rounding": "原厂温度取整",
+  "panel_stock_temperature_rounding_hint": "温度与屏幕显示一致"
 }

@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Automatyczne pasmo chłodzenia"
+      },
+      "stock_temperature_rounding": {
+        "name": "Fabryczne zaokrąglanie temperatury"
       }
     },
     "number": {

@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Rise before cooling resumes",
   "panel_time_zone": "Time zone",
   "panel_time_zone_hint": "Sets its clock and schedule",
-  "panel_time_zone_follow": "Automatic · {zone}"
+  "panel_time_zone_follow": "Automatic · {zone}",
+  "panel_stock_temperature_rounding": "Stock temperature rounding",
+  "panel_stock_temperature_rounding_hint": "Temperatures as its screen shows them"
 }

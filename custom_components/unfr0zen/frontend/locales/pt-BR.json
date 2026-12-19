@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Subida permitida antes de voltar a resfriar",
   "panel_time_zone": "Fuso horário",
   "panel_time_zone_hint": "Para o relógio e a programação",
-  "panel_time_zone_follow": "Automático · {zone}"
+  "panel_time_zone_follow": "Automático · {zone}",
+  "panel_stock_temperature_rounding": "Arredondamento de temperatura original",
+  "panel_stock_temperature_rounding_hint": "Temperaturas como na tela"
 }

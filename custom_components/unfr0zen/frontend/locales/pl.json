@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Dopuszczalny wzrost przed wznowieniem chłodzenia",
   "panel_time_zone": "Strefa czasowa",
   "panel_time_zone_hint": "Dla zegara i harmonogramu",
-  "panel_time_zone_follow": "Automatycznie · {zone}"
+  "panel_time_zone_follow": "Automatycznie · {zone}",
+  "panel_stock_temperature_rounding": "Fabryczne zaokrąglanie temperatury",
+  "panel_stock_temperature_rounding_hint": "Temperatury jak na ekranie"
 }

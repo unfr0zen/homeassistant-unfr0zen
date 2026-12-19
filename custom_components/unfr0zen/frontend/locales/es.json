@@ -289,5 +289,7 @@
   "panel_cool_band_hint": "Subida permitida antes de volver a enfriar",
   "panel_time_zone": "Zona horaria",
   "panel_time_zone_hint": "Para el reloj y el horario",
-  "panel_time_zone_follow": "Automático · {zone}"
+  "panel_time_zone_follow": "Automático · {zone}",
+  "panel_stock_temperature_rounding": "Redondeo de temperatura de fábrica",
+  "panel_stock_temperature_rounding_hint": "Temperaturas como en la pantalla"
 }

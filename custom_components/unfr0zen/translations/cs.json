@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Automatické pásmo chlazení"
+      },
+      "stock_temperature_rounding": {
+        "name": "Standardní zaokrouhlování teploty"
       }
     },
     "number": {

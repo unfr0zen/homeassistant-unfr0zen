@@ -2015,11 +2015,11 @@ class Unfr0zenPanel extends HTMLElement {
     return this._section("panel_plan", rows + this._scheduleOptions(unit));
   }
 
-  /** The thermostat's screen settings, maintenance bands and time zone: a row for each it has. */
+  /** The thermostat's screen settings, maintenance bands, temperature rounding and time zone: a row for each it has. */
   _settings(unit) {
     const hass = this._hass;
     const keys = ["screen_brightness", "screen_brightness_auto", "screen_timeout", "screen_always_on",
-      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto", "time_zone"];
+      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto", "stock_temperature_rounding", "time_zone"];
     const ids = Object.fromEntries(keys.map((key) => [key, entityOf(hass, unit, key)]));
     const state = (key) => unavailable(hass.states[ids[key]]) ? null : this._shown(ids[key]);
     const disabled = this._pending ? "disabled" : "";
@@ -2056,6 +2056,7 @@ class Unfr0zenPanel extends HTMLElement {
     };
     const seconds = known(timeout) ? String(+timeout.state) : "";
     const always = state("screen_always_on");
+    const rounding = state("stock_temperature_rounding");
 
     // A band is a difference of temperatures: °F is 1.8 times °C, with no offset.
     const fahrenheit = this._degrees === "°F";
@@ -2096,6 +2097,9 @@ class Unfr0zenPanel extends HTMLElement {
         t("panel_screen_always_on_hint"), always.state === "on", known(always)) : "")
       + band("heat_band", "mdi:fire", "heat", "panel_heat_band", "panel_heat_band_hint")
       + band("cool_band", "mdi:snowflake", "cool", "panel_cool_band", "panel_cool_band_hint")
+      + (rounding ? this._toggle(ids.stock_temperature_rounding, "mdi:decimal-decrease",
+        t("panel_stock_temperature_rounding"), t("panel_stock_temperature_rounding_hint"), rounding.state === "on",
+        known(rounding)) : "")
       + timeZone;
     const error = this._failure && Object.values(ids).includes(this._failure.id)
       ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";

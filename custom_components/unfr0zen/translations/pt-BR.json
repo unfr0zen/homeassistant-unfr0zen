@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Faixa de resfriamento automática"
+      },
+      "stock_temperature_rounding": {
+        "name": "Arredondamento de temperatura original"
       }
     },
     "number": {

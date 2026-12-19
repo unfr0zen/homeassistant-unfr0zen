@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Automatische Schaltdifferenz Kühlen"
+      },
+      "stock_temperature_rounding": {
+        "name": "Standard-Temperaturrundung"
       }
     },
     "number": {

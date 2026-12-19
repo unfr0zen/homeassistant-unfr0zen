@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Automatisk kjølebånd"
+      },
+      "stock_temperature_rounding": {
+        "name": "Standard temperaturavrunding"
       }
     },
     "number": {

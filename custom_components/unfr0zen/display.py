@@ -1,4 +1,4 @@
-"""Display and maintenance band settings advertised by the thermostat."""
+"""Display, maintenance band and temperature rounding settings advertised by the thermostat."""
 
 from collections.abc import Callable
 import json
@@ -30,6 +30,7 @@ ZHA_OUTPUTS = {
     "heat_band_auto": (61, 16),
     "cool_band": (62, 13),
     "cool_band_auto": (63, 16),
+    "stock_temperature_rounding": (64, 16),
 }
 DOMAINS = {
     "theme": "select",
@@ -41,6 +42,7 @@ DOMAINS = {
     "heat_band_auto": "switch",
     "cool_band": "number",
     "cool_band_auto": "switch",
+    "stock_temperature_rounding": "switch",
 }
 # The maintenance bands: how far the room may drift from the setpoint, °C.
 BANDS = ("heat_band", "cool_band")

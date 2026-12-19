@@ -91,6 +91,9 @@
       },
       "cool_band_auto": {
         "name": "Banda di raffreddamento automatica"
+      },
+      "stock_temperature_rounding": {
+        "name": "Arrotondamento originale della temperatura"
       }
     },
     "number": {

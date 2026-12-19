@@ -15,6 +15,7 @@ from .conftest import only, week
 from .test_calendar_mqtt import BASE
 from .test_hot_water_mqtt import setup
 from .test_hot_water_z2m import DEVICE, IEEE, devices, setup as setup_z2m
+from .test_maintenance_band import native, record
 
 
 async def test_mqtt_display_reports_and_device_controls(hass, mqtt_mock):
@@ -25,6 +26,7 @@ async def test_mqtt_display_reports_and_device_controls(hass, mqtt_mock):
         "screen_always_on": False,
         "screen_brightness": 0,
         "screen_brightness_auto": True,
+        "stock_temperature_rounding": True,
         "schedules": True,
     }
     entry = await setup(hass, {"heating_times": week(), "state": values})
@@ -36,6 +38,7 @@ async def test_mqtt_display_reports_and_device_controls(hass, mqtt_mock):
         ("number", "screen_brightness", "0", "set_value", {"value": 45}, "45"),
         ("switch", "screen_brightness_auto", "on", "turn_off", {}, "OFF"),
         ("number", "screen_timeout", "30", "set_value", {"value": 90}, "90"),
+        ("switch", "stock_temperature_rounding", "on", "turn_off", {}, "OFF"),
     ]
     for domain, key, initial, service, fields, payload in expected:
         entity = registry.async_get_entity_id(domain, "unfr0zen", f"{entity_prefix(only(entry))}-{key}")
@@ -158,4 +161,29 @@ async def test_matter_presets_stand_for_the_screen_numbers(hass):
         {"entity_id": timeout.entity_id, "option": "45 s"},
         {"entity_id": timeout.entity_id, "option": "5 min"},
     ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("transport", "unique_id", "name"),
+    [
+        ("zha", f"{IEEE}-64-16", None),
+        ("matter", "node-48-MatterSwitch-63-6", "Switch (Stock temperature rounding)"),
+    ],
+)
+async def test_stock_temperature_rounding_follows_its_native_switch(hass, transport, unique_id, name):
+    entry, owner, source = await native(hass, transport)
+    registry = er.async_get(hass)
+    switch = registry.async_get_or_create(
+        "switch", transport, unique_id, config_entry=owner, device_id=source.id, original_name=name
+    )
+    hass.states.async_set(switch.entity_id, "on")
+    await hass.async_block_till_done()
+    visible = registry.async_get_entity_id(
+        "switch", "unfr0zen", f"{entity_prefix(only(entry))}-stock_temperature_rounding"
+    )
+    assert hass.states.get(visible).state == "on"
+    received = record(hass, "switch", "turn_off")
+    await only(entry).runtime_data.display.async_write("stock_temperature_rounding", False, None)
+    assert received == [("turn_off", {"entity_id": switch.entity_id})]
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -25,7 +25,7 @@ THEMES = [
     {"id": "minimal", "label": "Minimal", "source": "local"},
 ]
 THEME_STATE = {"theme": "Stock", "themes": THEMES}
-# The screen settings and maintenance bands the example thermostat reports.
+# The screen settings, maintenance bands and temperature rounding the example thermostat reports.
 SETTINGS = {
     "screen_brightness": 66,
     "screen_brightness_auto": True,
@@ -35,6 +35,7 @@ SETTINGS = {
     "heat_band_auto": True,
     "cool_band": 0.3,
     "cool_band_auto": False,
+    "stock_temperature_rounding": True,
 }
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -182,7 +183,7 @@ def capture(page: Page, api, compose, theme, output):
         expect(panel.locator(".choices .badge")).to_have_count(5)
         expect(panel.locator(".hero .spark svg")).to_be_visible()
         expect(panel.locator(".sensor-picker option")).to_have_count(3)
-        expect(panel.locator(".settings .route")).to_have_count(6)
+        expect(panel.locator(".settings .route")).to_have_count(7)
         expect(panel.locator(".settings .route").last).to_contain_text("Automatic · UTC")
         compact = panel.locator(".overview > .stack:first-child .insights .smart")
         expect(compact).to_be_visible()

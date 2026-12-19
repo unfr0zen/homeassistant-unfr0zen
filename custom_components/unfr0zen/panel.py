@@ -37,6 +37,7 @@ SUFFIXES = {
     "heat_band_auto": ("switch", "-heat_band_auto"),
     "cool_band": ("number", "-cool_band"),
     "cool_band_auto": ("switch", "-cool_band_auto"),
+    "stock_temperature_rounding": ("switch", "-stock_temperature_rounding"),
     "time_zone": ("select", "-time_zone"),
 }
 
