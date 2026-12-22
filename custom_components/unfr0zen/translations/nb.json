@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatisk (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Følg termostat",
+        "state": {
+          "none": "Følger ikke"
+        }
+      },
+      "share_schedule": {
+        "name": "Del tidsplan med",
+        "state": {
+          "none": "Ikke delt"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Termostaten avviste tidssonen {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Termostaten avviste statusen til den den følger: {status}"
     }
   }
 }

@@ -30,10 +30,28 @@ HOT_WATER = 0xFC01
 NEST_LABS = 0x10D6
 # Basic's SerialNumber: the serial MQTT and Matter report.
 SERIAL_NUMBER = 0x000D
+INT16 = 0x29
+ENUM8 = 0x30
 CHAR_STRING = 0x42
 # The weather cluster, manufacturer-specific, and its time zone attribute.
 WEATHER = 0xFC00
+EXTERNAL_TEMPERATURE = 0x0005
 TIME_ZONE = 0x0007
+REMOTE_STATUS = 0x0008
+# nestlocal's numbers for what a remote thermostat is told, in order.
+REMOTE_STATUSES = (
+    "none",
+    "heat idle",
+    "heat fan",
+    "heat heating",
+    "cool idle",
+    "cool fan",
+    "cool cooling",
+    "heat_cool idle",
+    "heat_cool fan",
+    "heat_cool heating",
+    "heat_cool cooling",
+)
 
 
 class ZhaBackend(Backend):
@@ -74,19 +92,55 @@ class ZhaBackend(Backend):
 
         await self._cluster(Identify.cluster_id).identify(identify_time=5)
 
+    async def _write_weather(self, attribute: int, value: Any) -> Any:
+        """Writes the weather cluster, which zigpy knows no attributes of; None
+        once taken, else the status it was refused with."""
+        from zigpy.zcl import foundation
+
+        rsp = await self._cluster(WEATHER).write_attributes_raw(
+            [foundation.Attribute(attribute, value)], manufacturer_code=NEST_LABS
+        )
+        records = getattr(rsp, "status_records", None)
+        statuses = [r.status for r in records] if records is not None else [getattr(rsp, "status", None)]
+        refused = [s for s in statuses if s != foundation.Status.SUCCESS]
+        return None if not refused else "no status" if refused[0] is None else refused[0]
+
     async def async_time_zone(self, zone: str) -> None:
         from zigpy import types as t
         from zigpy.zcl import foundation
 
-        # The weather cluster, which zigpy knows no attributes of.
         value = foundation.TypeValue(type=CHAR_STRING, value=t.CharacterString(zone))
-        rsp = await self._cluster(WEATHER).write_attributes_raw(
-            [foundation.Attribute(TIME_ZONE, value)], manufacturer_code=NEST_LABS
-        )
+        if (status := await self._write_weather(TIME_ZONE, value)) is not None:
+            raise error("zha_time_zone_refused", zone=zone, status=status)
+
+    async def async_remote_status(self, status: str) -> None:
+        """Tells a remote thermostat what the one it follows has and does."""
+        from zigpy import types as t
+        from zigpy.zcl import foundation
+
+        value = foundation.TypeValue(type=ENUM8, value=t.enum8(REMOTE_STATUSES.index(status)))
+        if (refused := await self._write_weather(REMOTE_STATUS, value)) is not None:
+            raise error("zha_remote_status_refused", status=refused)
+
+    async def async_external_temperature(self, celsius: float) -> None:
+        """Gives a unit with an external temperature its reading."""
+        from zigpy import types as t
+        from zigpy.zcl import foundation
+
+        value = foundation.TypeValue(type=INT16, value=t.int16s(round(celsius * 100)))
+        if (refused := await self._write_weather(EXTERNAL_TEMPERATURE, value)) is not None:
+            raise error("zha_remote_status_refused", status=refused)
+
+    async def async_read_remote_status(self) -> str | None:
+        """What a remote thermostat was last told; None for any other unit,
+        which answers without it. Raises when there is no answer."""
+        from zigpy.zcl import foundation
+
+        rsp = await self._cluster(WEATHER).read_attributes_raw([REMOTE_STATUS], manufacturer_code=NEST_LABS)
         records = getattr(rsp, "status_records", None)
-        statuses = [r.status for r in records] if records is not None else [getattr(rsp, "status", None)]
-        if any(s != foundation.Status.SUCCESS for s in statuses):
-            raise error("zha_time_zone_refused", zone=zone, status=statuses[0])
+        if not records or records[0].status != foundation.Status.SUCCESS:
+            return None
+        return REMOTE_STATUSES[int(records[0].value.value)]
 
     async def async_read(self) -> Schedule:
         cluster = self._cluster()
@@ -107,7 +161,12 @@ class ZhaBackend(Backend):
     async def async_write(self, schedule: Schedule, days: dict[int, Day]) -> None:
         cluster = self._cluster()
         bits = mode_bits(schedule.mode)
-        for day, points in sorted(days.items()):
+        frames = [(day_bit(day), points) for day, points in sorted(days.items())]
+        if len(days) == 7 and not any(days.values()):
+            # At once: a day at a time, the unit keeps the target it holds at
+            # midnight on days without setpoints.
+            frames = [(sum(map(day_bit, days)), ())]
+        for on, points in frames:
             # A range's low (heating) then high (cooling); the others' one.
             values = [
                 v
@@ -116,7 +175,7 @@ class ZhaBackend(Backend):
             ]
             rsp = await cluster.set_weekly_schedule(
                 num_transitions_for_sequence=len(points),
-                day_of_week_for_sequence=day_bit(day),
+                day_of_week_for_sequence=on,
                 mode_for_sequence=bits,
                 values=values,
             )

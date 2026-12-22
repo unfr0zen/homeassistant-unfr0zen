@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatycznie (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Śledź termostat",
+        "state": {
+          "none": "Nie śledzi"
+        }
+      },
+      "share_schedule": {
+        "name": "Udostępnij harmonogram",
+        "state": {
+          "none": "Nieudostępniony"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Termostat odrzucił strefę czasową {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Termostat odrzucił stan śledzonego termostatu: {status}"
     }
   }
 }

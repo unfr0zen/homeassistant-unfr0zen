@@ -75,6 +75,15 @@ async def test_writes_each_day_as_a_set_weekly_schedule_frame(hass):
     ]
 
 
+async def test_a_week_is_emptied_with_one_frame(hass):
+    cluster = cluster_answering({})
+    held = Schedule("heat", ((Setpoint(0, 20.0),),) * 7)
+    with patch.object(ZhaBackend, "_cluster", return_value=cluster):
+        await ZhaBackend(hass, "x").async_write(held, dict.fromkeys(range(7), ()))
+    frames = [SET.schema(**c.kwargs).serialize() for c in cluster.set_weekly_schedule.call_args_list]
+    assert frames == [bytes([0, 0x7F, 0x01])]
+
+
 async def test_a_cool_schedule_writes_cool_setpoints(hass):
     cluster = cluster_answering({})
     with patch.object(ZhaBackend, "_cluster", return_value=cluster):

@@ -290,6 +290,9 @@
   "panel_time_zone": "Fuseau horaire",
   "panel_time_zone_hint": "Pour l'horloge et le programme",
   "panel_time_zone_follow": "Automatique · {zone}",
+  "panel_follow_thermostat": "Suivre le thermostat",
+  "panel_follow_hint": "Synchronise dans les deux sens, remplace ce programme",
+  "panel_follow_none": "Aucun suivi",
   "panel_stock_temperature_rounding": "Arrondi des températures d'origine",
   "panel_stock_temperature_rounding_hint": "Températures comme à l'écran"
 }

@@ -290,6 +290,9 @@
   "panel_time_zone": "Tijdzone",
   "panel_time_zone_hint": "Voor klok en schema",
   "panel_time_zone_follow": "Automatisch · {zone}",
+  "panel_follow_thermostat": "Thermostaat volgen",
+  "panel_follow_hint": "Synchroniseert beide kanten op, vervangt dit schema",
+  "panel_follow_none": "Volgt niet",
   "panel_stock_temperature_rounding": "Standaard temperatuurafronding",
   "panel_stock_temperature_rounding_hint": "Temperaturen zoals op het scherm"
 }

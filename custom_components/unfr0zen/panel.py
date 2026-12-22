@@ -39,6 +39,7 @@ SUFFIXES = {
     "cool_band_auto": ("switch", "-cool_band_auto"),
     "stock_temperature_rounding": ("switch", "-stock_temperature_rounding"),
     "time_zone": ("select", "-time_zone"),
+    "follow": ("select", "-follow"),
 }
 
 

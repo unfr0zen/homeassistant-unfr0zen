@@ -290,6 +290,9 @@
   "panel_time_zone": "Zeitzone",
   "panel_time_zone_hint": "Für Uhr und Zeitplan",
   "panel_time_zone_follow": "Automatisch · {zone}",
+  "panel_follow_thermostat": "Thermostat folgen",
+  "panel_follow_hint": "Gleicht in beide Richtungen ab, ersetzt diesen Zeitplan",
+  "panel_follow_none": "Folgt keinem",
   "panel_stock_temperature_rounding": "Standard-Temperaturrundung",
   "panel_stock_temperature_rounding_hint": "Temperaturen wie auf dem Display"
 }

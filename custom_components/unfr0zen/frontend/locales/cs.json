@@ -290,6 +290,9 @@
   "panel_time_zone": "Časové pásmo",
   "panel_time_zone_hint": "Pro hodiny a rozvrh",
   "panel_time_zone_follow": "Automaticky · {zone}",
+  "panel_follow_thermostat": "Sledovat termostat",
+  "panel_follow_hint": "Synchronizuje obousměrně, nahradí tento rozvrh",
+  "panel_follow_none": "Nesleduje",
   "panel_stock_temperature_rounding": "Standardní zaokrouhlování teploty",
   "panel_stock_temperature_rounding_hint": "Teploty jako na displeji"
 }

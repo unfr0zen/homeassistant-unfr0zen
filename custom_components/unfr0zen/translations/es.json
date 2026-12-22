@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automático (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Seguir termostato",
+        "state": {
+          "none": "Sin seguir"
+        }
+      },
+      "share_schedule": {
+        "name": "Compartir programación con",
+        "state": {
+          "none": "Sin compartir"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "El termostato rechazó la zona horaria {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "El termostato rechazó el estado del termostato que sigue: {status}"
     }
   }
 }

@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automaticky (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Sledovat termostat",
+        "state": {
+          "none": "Nesleduje"
+        }
+      },
+      "share_schedule": {
+        "name": "Sdílet rozvrh s",
+        "state": {
+          "none": "Nesdíleno"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Termostat odmítl časové pásmo {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Termostat odmítl stav sledovaného termostatu: {status}"
     }
   }
 }

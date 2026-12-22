@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatiskt (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Följ termostat",
+        "state": {
+          "none": "Följer inte"
+        }
+      },
+      "share_schedule": {
+        "name": "Dela schema med",
+        "state": {
+          "none": "Inte delat"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Termostaten avvisade tidszonen {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Termostaten avvisade statusen för den den följer: {status}"
     }
   }
 }
