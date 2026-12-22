@@ -61,9 +61,10 @@ retention. The calendar also offers the last 6 or 24 hours. **Measurements** exp
 with timestamps in UTC for History and local hours for Daily rhythm.
 
 Select **Diagnostics → History sources** in Analytics or **Electricity price** in Status. **Automatic** reads the import-price
-entity configured in Home Assistant Energy when the grid connections agree, and the outdoor sensor when there is
-one OpenTherm source. Choose a specific sensor or **Off** for either plot. Home Assistant saves these choices
-per user.
+entity configured in Home Assistant Energy when the grid connections agree. For the outdoor temperature it reads
+the boiler's outdoor sensor when there is one OpenTherm source with a reading, else the weather entity when Home
+Assistant has only one. Choose a specific sensor, a weather entity for the outdoor temperature, or **Off** for
+either plot. Home Assistant saves these choices per user.
 
 **Heating by price** and **Cooling by price** show the share of each mode's runtime at cheap, normal
 and expensive prices. The panel uses the hourly forecast recorded at the time, or up to seven days of

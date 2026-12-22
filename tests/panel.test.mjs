@@ -99,6 +99,51 @@ test("automatic pricing accepts one distinct grid tariff and respects a saved ov
     value: { price: "sensor.other", outdoor: "auto" } }]);
 });
 
+test("the automatic outdoor source is the boiler's reading, else the only weather entity", () => {
+  const p = panel(), states = p._hass.states;
+  p._hass.formatEntityState = (state) => `${state.state} °C`;
+  const boiler = states["sensor.boiler_outdoor"] = { entity_id: "sensor.boiler_outdoor", state: "6.1", attributes: {} };
+  states["weather.home"] = { entity_id: "weather.home", state: "sunny", attributes: { temperature: 7.5, temperature_unit: "°C" } };
+  p._outdoor = "sensor.boiler_outdoor";
+  assert.equal(p._outdoorText(), "6.1 °C");
+  boiler.state = "unavailable";
+  assert.equal(p._source("outdoor"), boiler);
+  boiler.state = "unknown";
+  assert.equal(p._source("outdoor").entity_id, "weather.home");
+  assert.equal(p._outdoorText(), "7.5 °C");
+  p._outdoor = null;
+  assert.equal(p._source("outdoor").entity_id, "weather.home");
+  states["weather.work"] = { ...states["weather.home"], entity_id: "weather.work" };
+  assert.ok(!p._source("outdoor"));
+  p._sources = { outdoor: "weather.work" };
+  assert.equal(p._source("outdoor").entity_id, "weather.work");
+  p._sources = { outdoor: "" };
+  assert.ok(!p._source("outdoor"));
+});
+
+test("a weather entity can be picked for the outdoor temperature only", () => {
+  const p = panel();
+  p._hass.states = { "weather.home": { entity_id: "weather.home", state: "sunny", attributes: { friendly_name: "Home" } } };
+  p._outdoor = null;
+  let body;
+  p._dialog = (title, html) => { body = html; };
+  p._sourcePicker();
+  const [price, outdoor] = body.split('name="outdoor"');
+  assert.doesNotMatch(price, /weather\.home/);
+  assert.match(outdoor, /<option value="weather\.home"/);
+});
+
+test("weather history is its temperature, with a gap while unavailable", () => {
+  const p = panel(), id = "climate.nest", outdoor = "weather.home";
+  p._charts = {};
+  p._climateData({ [outdoor]: [
+    { lu: 0, s: "sunny", a: { temperature: 7 } }, { lu: 100, s: "unavailable", a: {} }, { lu: 200, s: "rainy", a: { temperature: 5.5 } },
+  ] }, { id, end: 300, extra: { outdoor } }, 0, 300, false);
+  assert.deepEqual(p._charts[id].extra.outdoor, [
+    { temp: 7, start: 0, end: 100 }, { temp: null, start: 100, end: 200 }, { temp: 5.5, start: 200, end: 300 },
+  ]);
+});
+
 test("single-setpoint controls use the entity step and cannot change a range, disabled mode or exceed bounds", async () => {
   const p = panel();
   const id = "climate.nest";

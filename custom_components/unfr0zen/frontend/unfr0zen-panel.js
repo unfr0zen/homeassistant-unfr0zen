@@ -601,6 +601,8 @@ function known(state) {
   return !unavailable(state) && state.state !== "unknown";
 }
 
+const isWeather = (id) => id.startsWith("weather.");
+
 /** A unit's entity for a feature, over its preferred connection for it. */
 function entityOf(hass, unit, key) {
   return best(hass, unit, key)?.entities[key];
@@ -783,19 +785,43 @@ class Unfr0zenPanel extends HTMLElement {
     this._outdoor = outdoors.length === 1 ? outdoors[0] : null;
   }
 
+  // A boiler without an outdoor sensor leaves its reading unknown; the only weather entity stands in.
+  // An unavailable reading is only offline and keeps its history.
+  _autoSource(key) {
+    if (key === "price") return this._energyPrice;
+    const boiler = this._hass.states[this._outdoor];
+    if (boiler && boiler.state !== "unknown") return this._outdoor;
+    const weather = Object.keys(this._hass.states).filter(isWeather);
+    return weather.length === 1 ? weather[0] : null;
+  }
+
   _source(key) {
     const selected = this._sources?.[key] ?? "auto";
-    const id = selected === "auto" ? (key === "price" ? this._energyPrice : this._outdoor) : selected;
+    const id = selected === "auto" ? this._autoSource(key) : selected;
     return id && this._hass.states[id];
+  }
+
+  _sourceUnit(key) {
+    const { unit_of_measurement: unit, temperature_unit: degrees } = this._source(key)?.attributes ?? {};
+    return unit ?? degrees ?? "";
+  }
+
+  _outdoorText() {
+    const state = this._source("outdoor");
+    if (!known(state)) return "";
+    if (!isWeather(state.entity_id)) return this._hass.formatEntityState(state);
+    const { temperature } = state.attributes;
+    return Number.isFinite(temperature) ? `${this._number(temperature)} ${this._sourceUnit("outdoor")}` : "";
   }
 
   _sourcePicker() {
     const field = (key, word) => {
       const selected = this._sources?.[key] ?? "auto";
-      const auto = this._hass.states[key === "price" ? this._energyPrice : this._outdoor];
+      const auto = this._hass.states[this._autoSource(key)];
       const option = (id, name) => `<option value="${escapeHtml(id)}" ${selected === id ? "selected" : ""}>${escapeHtml(name)}</option>`;
       const options = Object.values(this._hass.states).filter((s) => {
         const { device_class, unit_of_measurement: unit } = s.attributes;
+        if (key === "outdoor" && isWeather(s.entity_id)) return true;
         if (!/^(sensor|number|input_number)\./.test(s.entity_id)) return false;
         if (key === "outdoor") return device_class === "temperature" && s.entity_id.startsWith("sensor.");
         return s.entity_id === this._energyPrice || (/\/\s*(?:[mk]?wh)$/i.test(unit) && !/co2|co₂|^g\//i.test(unit));
@@ -1119,9 +1145,11 @@ class Unfr0zenPanel extends HTMLElement {
     data.paged = older || previous?.paged;
     for (const [name, source] of Object.entries(extra ?? {})) {
       if (!source) continue;
+      let states = result[source] ?? [];
+      if (isWeather(source)) states = states.map(({ lu, a }) => ({ lu, s: a?.temperature }));
       const rows = name === "price"
-        ? historyData.priceIntervals(result[source] ?? [], start, end, this._hass.config.time_zone)
-        : historyData.measurementIntervals({ [name === "fan" ? "fan" : "temp"]: result[source] ?? [] }, start, end);
+        ? historyData.priceIntervals(states, start, end, this._hass.config.time_zone)
+        : historyData.measurementIntervals({ [name === "fan" ? "fan" : "temp"]: states }, start, end);
       data.extra[name] = merge(rows, previous?.extra[name]);
     }
     data.stats = historyData.analyse(data.series, this._hass.config.time_zone, this._degrees, data.extra.fan);
@@ -1537,7 +1565,7 @@ class Unfr0zenPanel extends HTMLElement {
         continue;
       }
       const plot = historyData.steps(historyData.crop(values, start, end), start, end, name === "price");
-      if (plot) this._visible[name] = { ...plot, unit: this._source(name)?.attributes.unit_of_measurement ?? "" };
+      if (plot) this._visible[name] = { ...plot, unit: this._sourceUnit(name) };
       else missing.push(label(name === "price" ? "panel_price" : "panel_outdoor"));
     }
     const chart = graph ? this._trace(this._visible) + `<p class="zoom-hint">${label("panel_zoom")}</p>`
@@ -1902,7 +1930,7 @@ class Unfr0zenPanel extends HTMLElement {
     const widest = Number.isFinite(a.temperature) && Number.isFinite(a.max_temp)
       ? `<span class="sizer">${this._target(Math.trunc(a.max_temp) + 0.5)}</span>` : "";
     const graph = !boiler && entity ? `<button class="spark" data-tab="analytics" aria-label="${label("panel_analytics")}">${this._chart(entity, 0, true)}</button>` : "";
-    const outdoor = this._source("outdoor");
+    const outdoor = boiler ? "" : this._outdoorText();
     const eta = this._hass.states[entityOf(this._hass, unit, "time_to_target")];
     const preheat = this._hass.states[entityOf(this._hass, unit, "preconditioning_active")]?.state === "on";
     const remaining = (Date.parse(eta?.state) - Date.now()) / 1000;
@@ -1925,7 +1953,7 @@ class Unfr0zenPanel extends HTMLElement {
       ${graph}
       <div class="row meta">
         ${a.current_humidity != null ? `<small class="humidity">${icon("mdi:water-percent")} ${this._number(a.current_humidity)}% ${label("panel_humidity")}</small>` : ""}
-        ${!boiler && known(outdoor) ? `<small class="outdoor">${icon("mdi:thermometer-low")} ${escapeHtml(this._hass.formatEntityState(outdoor))} ${label("panel_outdoor")}</small>` : ""}
+        ${outdoor ? `<small class="outdoor">${icon("mdi:thermometer-low")} ${escapeHtml(outdoor)} ${label("panel_outdoor")}</small>` : ""}
         ${!boiler && preheat ? `<small>${icon("mdi:clock-fast")} Early-On</small>` : ""}
         ${!boiler && remaining > 0 ? `<small>${icon("mdi:clock-outline")} ${label("panel_eta")} · ${this._duration(remaining)}</small>` : ""}
         ${!boiler && unit.area ? `<small>${icon("mdi:map-marker-outline")} ${escapeHtml(unit.area)}</small>` : ""}
