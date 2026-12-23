@@ -8,14 +8,18 @@ to it, keeping their ids, and only the emptied entries go.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+import datetime as dt
 import logging
 import re
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_BASE, CONF_TRANSPORT, DOMAIN, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
@@ -29,6 +33,9 @@ VERSION = 3
 # carries every setting and the fastest theme transfers, then Matter over
 # Wi-Fi, then Zigbee.
 PREFERENCE = (NESTLOCAL, MATTER, Z2M, ZHA)
+
+# When the climate entity of each connection that took nothing last reported.
+_DEAD: HassKey[dict[str, dt.datetime]] = HassKey(f"{DOMAIN}_dead")
 
 
 def rank(connection: Mapping[str, Any]) -> int:
@@ -154,11 +161,40 @@ def source_climate(hass: HomeAssistant, connection: Mapping[str, Any]) -> str | 
 
 
 @callback
+def lost(hass: HomeAssistant, climate: str, reported: dt.datetime) -> bool:
+    """Whether the connection of a climate entity took nothing after that entity last reported."""
+    return hass.data.get(_DEAD, {}).get(climate) == reported
+
+
+@callback
 def reachable(hass: HomeAssistant, connection: Mapping[str, Any]) -> bool:
-    """Whether a connection reaches the unit now: its source climate entity is available."""
+    """Whether a connection reaches the unit now: its source climate entity is
+    available, and has reported since the connection last took nothing."""
     climate = source_climate(hass, connection)
     state = hass.states.get(climate) if climate else None
-    return state is not None and state.state not in ("unavailable", "unknown")
+    return (
+        state is not None
+        and state.state not in ("unavailable", "unknown")
+        and not lost(hass, state.entity_id, state.last_reported)
+    )
+
+
+@asynccontextmanager
+async def sending(hass: HomeAssistant, climate: str | None, wait: float) -> AsyncIterator[None]:
+    """Something sent over the connection of a climate entity: one that fails,
+    or takes longer than `wait` seconds, reaches nothing until it reports again."""
+    state = hass.states.get(climate) if climate else None
+    reported = state.last_reported if state else None
+    try:
+        async with asyncio.timeout(wait):
+            yield
+    except ServiceValidationError:
+        # Refused by Home Assistant itself.
+        raise
+    except Exception:
+        if climate and reported:
+            hass.data.setdefault(_DEAD, {})[climate] = reported
+        raise
 
 
 @callback

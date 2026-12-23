@@ -290,6 +290,9 @@
   "panel_time_zone": "时区",
   "panel_time_zone_hint": "用于时钟和日程",
   "panel_time_zone_follow": "自动 · {zone}",
+  "panel_follow_thermostat": "跟随恒温器",
+  "panel_follow_hint": "双向同步，并替换此日程",
+  "panel_follow_none": "不跟随",
   "panel_stock_temperature_rounding": "原厂温度取整",
   "panel_stock_temperature_rounding_hint": "温度与屏幕显示一致"
 }

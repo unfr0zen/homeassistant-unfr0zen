@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatique (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Suivre le thermostat",
+        "state": {
+          "none": "Aucun suivi"
+        }
+      },
+      "share_schedule": {
+        "name": "Partager le programme avec",
+        "state": {
+          "none": "Non partagé"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Le thermostat a refusé le fuseau horaire {zone} : {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Le thermostat a refusé l’état de celui qu’il suit : {status}"
     }
   }
 }

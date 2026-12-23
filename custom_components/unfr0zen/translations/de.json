@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatisch (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Thermostat folgen",
+        "state": {
+          "none": "Folgt keinem"
+        }
+      },
+      "share_schedule": {
+        "name": "Zeitplan teilen mit",
+        "state": {
+          "none": "Nicht geteilt"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "Der Thermostat hat die Zeitzone {zone} abgelehnt: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "Der Thermostat hat den Status des Thermostats, dem er folgt, abgelehnt: {status}"
     }
   }
 }

@@ -290,6 +290,9 @@
   "panel_time_zone": "Tidszon",
   "panel_time_zone_hint": "För klocka och schema",
   "panel_time_zone_follow": "Automatiskt · {zone}",
+  "panel_follow_thermostat": "Följ termostat",
+  "panel_follow_hint": "Synkar åt båda håll, ersätter detta schema",
+  "panel_follow_none": "Följer inte",
   "panel_stock_temperature_rounding": "Standardavrundning av temperatur",
   "panel_stock_temperature_rounding_hint": "Temperaturer som på skärmen"
 }

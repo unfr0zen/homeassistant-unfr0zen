@@ -2043,11 +2043,11 @@ class Unfr0zenPanel extends HTMLElement {
     return this._section("panel_plan", rows + this._scheduleOptions(unit));
   }
 
-  /** The thermostat's screen settings, maintenance bands, temperature rounding and time zone: a row for each it has. */
+  /** The thermostat's screen settings, maintenance bands, temperature rounding, time zone and followed thermostat: a row for each it has. */
   _settings(unit) {
     const hass = this._hass;
     const keys = ["screen_brightness", "screen_brightness_auto", "screen_timeout", "screen_always_on",
-      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto", "stock_temperature_rounding", "time_zone"];
+      "heat_band", "heat_band_auto", "cool_band", "cool_band_auto", "stock_temperature_rounding", "time_zone", "follow"];
     const ids = Object.fromEntries(keys.map((key) => [key, entityOf(hass, unit, key)]));
     const state = (key) => unavailable(hass.states[ids[key]]) ? null : this._shown(ids[key]);
     const disabled = this._pending ? "disabled" : "";
@@ -2117,6 +2117,17 @@ class Unfr0zenPanel extends HTMLElement {
       `data-entity="${escapeHtml(ids.time_zone)}" data-select`,
       (zone.attributes.options ?? []).map((option) => [option, zoneName(option)]), zone.state, zoneName(zone.state)) : "";
 
+    // A remote's other thermostat, by its unit's name or its own; ones named alike add their entity.
+    const follow = state("follow");
+    const followed = (id) => id === "none" ? t("panel_follow_none")
+      : this._units.find((other) => other.connections.some(({ entities }) => entities.climate === id))?.name
+        ?? hass.states[id]?.attributes.friendly_name ?? id;
+    const names = (follow?.attributes.options ?? []).map((id) => [id, followed(id)]);
+    const following = follow ? picker("mdi:link-variant", "accent", "panel_follow_thermostat", "panel_follow_hint",
+      `data-entity="${escapeHtml(ids.follow)}" data-select`,
+      names.map(([id, name]) => [id, name !== id && names.filter(([, other]) => other === name).length > 1
+        ? `${name} · ${id}` : name]), follow.state, followed(follow.state)) : "";
+
     const rows = brightness
       + (timeout ? picker("mdi:timer-outline", "accent", "panel_screen_timeout", "panel_screen_timeout_hint",
         `data-entity="${escapeHtml(ids.screen_timeout)}"`, TIMEOUTS.map((s) => [String(s), duration(s)]),
@@ -2128,7 +2139,7 @@ class Unfr0zenPanel extends HTMLElement {
       + (rounding ? this._toggle(ids.stock_temperature_rounding, "mdi:decimal-decrease",
         t("panel_stock_temperature_rounding"), t("panel_stock_temperature_rounding_hint"), rounding.state === "on",
         known(rounding)) : "")
-      + timeZone;
+      + timeZone + following;
     const error = this._failure && Object.values(ids).includes(this._failure.id)
       ? `<p class="error" role="alert">${escapeHtml(this._failure.message)}</p>` : "";
     return this._section("panel_settings", rows && rows + error);

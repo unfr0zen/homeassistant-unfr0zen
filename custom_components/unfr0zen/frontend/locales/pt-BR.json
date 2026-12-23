@@ -290,6 +290,9 @@
   "panel_time_zone": "Fuso horário",
   "panel_time_zone_hint": "Para o relógio e a programação",
   "panel_time_zone_follow": "Automático · {zone}",
+  "panel_follow_thermostat": "Seguir termostato",
+  "panel_follow_hint": "Sincroniza nos dois sentidos e substitui esta programação",
+  "panel_follow_none": "Não segue",
   "panel_stock_temperature_rounding": "Arredondamento de temperatura original",
   "panel_stock_temperature_rounding_hint": "Temperaturas como na tela"
 }

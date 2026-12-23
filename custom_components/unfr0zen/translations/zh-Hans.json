@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "自动（Home Assistant）"
         }
+      },
+      "follow": {
+        "name": "跟随恒温器",
+        "state": {
+          "none": "不跟随"
+        }
+      },
+      "share_schedule": {
+        "name": "共享日程给",
+        "state": {
+          "none": "不共享"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "温控器拒绝了时区 {zone}：{status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "恒温器拒绝了其所跟随恒温器的状态：{status}"
     }
   }
 }

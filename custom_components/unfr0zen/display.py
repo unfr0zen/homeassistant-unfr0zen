@@ -1,5 +1,6 @@
 """Display, maintenance band and temperature rounding settings advertised by the thermostat."""
 
+import asyncio
 from collections.abc import Callable
 import json
 import logging
@@ -19,6 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
 from .link import entity_prefix, link
+from .zha_backend import ZhaBackend
 
 # ZHA identifies these standard Analog Output and Binary Output clusters by endpoint.
 ZHA_OUTPUTS = {
@@ -34,6 +36,8 @@ ZHA_OUTPUTS = {
 }
 DOMAINS = {
     "theme": "select",
+    "remote_status": "select",
+    "external_temperature": "select",
     "screen_always_on": "switch",
     "screen_brightness": "number",
     "screen_brightness_auto": "switch",
@@ -44,6 +48,8 @@ DOMAINS = {
     "cool_band_auto": "switch",
     "stock_temperature_rounding": "switch",
 }
+# What a remote is told of the thermostat it follows: follow.py's to send, no controls.
+TOLD = ("remote_status", "external_temperature")
 # The maintenance bands: how far the room may drift from the setpoint, °C.
 BANDS = ("heat_band", "cool_band")
 # The names ZHA and Matter give these controls; others are their key's words.
@@ -62,6 +68,8 @@ MATTER_AUTO = {"heat_band_auto": "heat_band", "cool_band_auto": "cool_band"}
 PRESET = re.compile(r"(\d+(?:\.\d+)?) ?(s|min|%|°C|°F)")
 # The band a side takes off Auto on Matter while none is known: nestlocal's own default.
 DEFAULT_BAND = 0.39
+# How long until a unit that did not answer over ZHA is asked again, seconds.
+ZHA_RETRY = 300
 
 
 def preset_value(label: str) -> float | None:
@@ -87,6 +95,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self._theme_error: str | None = None
         # The preset each band's Matter select last showed, for leaving Auto.
         self._last_band: dict[str, float] = {}
+        # On ZHA, whose remote status is an attribute no entity has.
+        self._zha: ZhaBackend | None = None
 
     def _source_domain(self, key: str) -> str:
         if self.transport == MATTER and (key in MATTER_PRESETS or key in MATTER_AUTO):
@@ -110,7 +120,24 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                 await mqtt.async_subscribe(self.hass, f"{self.topic}/availability", self._availability)
             )
             return
+        if self.transport == ZHA:
+            self.entry.async_create_background_task(self.hass, self._find_zha_remote(), "ZHA remote status")
         self._watch_entities()
+
+    async def _find_zha_remote(self) -> None:
+        """A remote thermostat has the attribute; any other refuses it."""
+        backend = ZhaBackend(self.hass, link(self.entry)[CONF_IEEE])
+        while True:
+            try:
+                status = await backend.async_read_remote_status()
+                break
+            except Exception as err:
+                # Asleep, or ZHA not ready.
+                self.logger.debug("%s: remote status: %r", self.entry.title, err)
+            await asyncio.sleep(ZHA_RETRY)
+        if status is not None:
+            self._zha = backend
+            self._update_display(self._reported | {"remote_status": status})
 
     @callback
     def _received(self, msg: mqtt.ReceiveMessage) -> None:
@@ -199,6 +226,8 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                         self._last_band[key] = values[key]
                 if key == "theme":
                     values["themes"] = state.attributes.get("options", [])
+            if self._zha is not None:
+                values["remote_status"] = self.data.get("remote_status")
             self._reported = values
             self._update_display(values)
 
@@ -236,6 +265,29 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
         self.entry.async_on_unload(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, bind))
         bind()
 
+    async def async_external_temperature(self, celsius: float) -> None:
+        """Gives a remote the room temperature of the thermostat it follows."""
+        if not self.online:
+            raise HomeAssistantError("The thermostat is offline")
+        if self.transport in (NESTLOCAL, Z2M):
+            direct = self.transport == NESTLOCAL
+            if direct and "external_temperature" not in self.data:
+                raise HomeAssistantError("No external temperature on this unit")
+            topic = f"{self.topic}/set/external_temperature" if direct else f"{self.topic}/set"
+            payload = str(celsius) if direct else json.dumps({"external_temperature": celsius})
+            await mqtt.async_publish(self.hass, topic, payload, qos=1 if direct else 0, retain=False)
+        elif self._zha is not None:
+            await self._zha.async_external_temperature(celsius)
+        else:
+            entity_id = self.sources["external_temperature"]
+            options = self.hass.states.get(entity_id).attributes["options"]
+            nearest = min(
+                (o for o in options if preset_value(o) is not None), key=lambda o: abs(preset_value(o) - celsius)
+            )
+            await self.hass.services.async_call(
+                "select", "select_option", {"entity_id": entity_id, "option": nearest}, blocking=True
+            )
+
     async def async_write(self, key: str, value: str | float | bool, context: Context | None) -> None:
         if not self.online or key not in self.data:
             raise HomeAssistantError("Display setting unavailable")
@@ -246,6 +298,9 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
                 await mqtt.async_publish(self.hass, f"{self.topic}/set/{key}", str(value), qos=1, retain=False)
             else:
                 await mqtt.async_publish(self.hass, f"{self.topic}/set", json.dumps({key: value}), retain=False)
+            return
+        if self._zha is not None and key == "remote_status":
+            await self._zha.async_remote_status(str(value))
             return
         target = {"entity_id": self.sources[key]}
         domain = self._source_domain(key)
@@ -309,7 +364,7 @@ def add_display_entities(
 
     @callback
     def discover() -> None:
-        keys = [k for k in display.data if DOMAINS.get(k) == domain and k not in added]
+        keys = [k for k in display.data if DOMAINS.get(k) == domain and k not in added and k not in TOLD]
         if keys:
             added.update(keys)
             add([entity(entry, key) for key in keys])

@@ -578,6 +578,30 @@ test("the time zone row offers Home Assistant's, named, then every zone, and pic
   assert.equal(p._shown("select.hall_time_zone").state, "Europe/London", "shown at once");
 });
 
+test("a remote's follow row names each thermostat, tells ones named alike apart, and picks one", async () => {
+  const p = panel(), [unit, other] = p._units, id = "select.hall_follow";
+  assert.doesNotMatch(p._settings(unit), /Follow thermostat/, "no row on a unit that is no remote");
+  unit.connections[0].entities.follow = id;
+  other.name = "Living <Room>";
+  other.connections.push({ entities: { climate: "climate.second_zigbee" } });
+  p._hass.states["climate.boiler"] = { state: "heat", attributes: { friendly_name: "Boiler" } };
+  const attributes = { options: ["none", "climate.boiler", "climate.gone", "climate.second", "climate.second_zigbee"] };
+  p._hass.states[id] = { state: "none", attributes };
+  assert.match(p._settings(unit), /Follow thermostat<small>[^<]+<\/small><\/span>\s*<span class="state">Not following<\/span>/);
+  assert.deepEqual(options(p._settings(unit), id), [
+    "none=Not following*", "climate.boiler=Boiler", "climate.gone=climate.gone",
+    "climate.second=Living &#60;Room&#62; · climate.second", "climate.second_zigbee=Living &#60;Room&#62; · climate.second_zigbee",
+  ]);
+  const calls = [];
+  p._hass.callService = async (...args) => calls.push(args);
+  await p._choose({ dataset: { entity: id, select: "" }, value: "climate.second" });
+  assert.deepEqual(calls, [["select", "select_option", { option: "climate.second" }, { entity_id: id }]]);
+  assert.match(p._settings(unit), /<span class="state">Living &#60;Room&#62;<\/span>/);
+  p._hass.states[id] = { state: "unavailable", attributes };
+  p._asked.clear();
+  assert.equal(p._settings(unit), "", "no row while the select is unavailable");
+});
+
 test("the brightness switch, slider and timeout set their own entities", async () => {
   const p = panel();
   const unit = reporting(p, { screen_brightness: 40, screen_brightness_auto: "off", screen_timeout: 30, screen_always_on: "on" });

@@ -77,6 +77,18 @@
         "state": {
           "home_assistant": "Automatisch (Home Assistant)"
         }
+      },
+      "follow": {
+        "name": "Thermostaat volgen",
+        "state": {
+          "none": "Volgt niet"
+        }
+      },
+      "share_schedule": {
+        "name": "Schema delen met",
+        "state": {
+          "none": "Niet gedeeld"
+        }
       }
     },
     "switch": {
@@ -496,6 +508,9 @@
     },
     "zha_time_zone_refused": {
       "message": "De thermostaat weigerde de tijdzone {zone}: {status}"
+    },
+    "zha_remote_status_refused": {
+      "message": "De thermostaat weigerde de status van de thermostaat die hij volgt: {status}"
     }
   }
 }
