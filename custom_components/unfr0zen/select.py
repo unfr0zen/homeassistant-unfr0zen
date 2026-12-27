@@ -9,7 +9,7 @@ import zoneinfo
 from homeassistant.components.climate import DOMAIN as CLIMATE
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EntityCategory
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EntityCategory, Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -49,6 +49,12 @@ async def _setup_connection(
         # The tz database's names, read from disk.
         zones = await hass.async_add_executor_job(zoneinfo.available_timezones)
         async_add_entities([TimeZoneSelect(entry, sorted(zones)), ShareScheduleSelect(entry)])
+    else:
+        # A connection that was a unit's only one, before its entry merged into this one, had them.
+        registry = er.async_get(hass)
+        for key in ("time_zone", "share_schedule"):
+            if old := registry.async_get_entity_id(Platform.SELECT, DOMAIN, f"{entity_prefix(entry)}-{key}"):
+                registry.async_remove(old)
     _add_follow(entry, async_add_entities)
 
 

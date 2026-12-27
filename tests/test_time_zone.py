@@ -1,15 +1,19 @@
 """The unit's time zone: one select per unit, sent over each of its connections."""
 
+import asyncio
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message
 import zigpy.types as t
 from zigpy.zcl import Cluster, foundation
 
-from custom_components.unfr0zen.link import entity_prefix
+from custom_components.unfr0zen.link import entity_prefix, links
 from custom_components.unfr0zen.matter_backend import MatterBackend
+from custom_components.unfr0zen.merge import async_merge
 from custom_components.unfr0zen.zha_backend import ZhaBackend
 
 from .conftest import only, week
@@ -80,6 +84,36 @@ async def test_z2m_sends_the_zone_in_the_devices_set_message(hass, mqtt_mock):
     entry, sent = await setup_z2m(hass, mqtt_mock, devices(), {"heating_times": week()})
     await pick(hass, time_zone_entity(hass, entry), "Europe/London")
     assert (f"{DEVICE}/set", {"time_zone": "Europe/London"}) in sent
+
+
+async def test_a_merged_connection_leaves_the_units_selects_to_the_primary_one(hass, mqtt_mock):
+    zigbee, _ = await setup_z2m(hass, mqtt_mock, devices(), {"heating_times": week()})
+    prefix = entity_prefix(only(zigbee))
+    registry = er.async_get(hass)
+
+    def selects(prefix):
+        keys = ("time_zone", "share_schedule")
+        return [registry.async_get_entity_id("select", "unfr0zen", f"{prefix}-{key}") for key in keys]
+
+    assert None not in selects(prefix), "a unit's only connection has them"
+    device = only(zigbee).runtime_data.device
+    dr.async_get(hass).async_update_device(device.id, serial_number=BASE.split("/")[1])
+    mqtt = MockConfigEntry(
+        domain="unfr0zen", unique_id=f"nestlocal:{BASE}", data={"transport": "nestlocal", "base": BASE}
+    )
+    mqtt.add_to_hass(hass)
+    await async_merge(hass)
+    assert [item.primary for item in links(mqtt)] == [True, False]
+
+    task = hass.async_create_task(hass.config_entries.async_setup(mqtt.entry_id))
+    while not task.done():
+        async_fire_mqtt_message(hass, "zigbee2mqtt/bridge/devices", json.dumps(devices()), retain=True)
+        async_fire_mqtt_message(hass, f"{BASE}/heating_times", json.dumps(week()), retain=True)
+        await asyncio.sleep(0.01)
+    assert await task
+    await hass.async_block_till_done()
+    assert None not in selects(f"nestlocal:{BASE}")
+    assert selects(prefix) == [None, None]
 
 
 def weather_cluster(status=foundation.Status.SUCCESS):
