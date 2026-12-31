@@ -14,10 +14,20 @@ from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
 from zigpy.zcl import foundation
 
 from custom_components.unfr0zen import display, follow, merge, select
-from custom_components.unfr0zen.const import MATTER, NESTLOCAL, Z2M
+from custom_components.unfr0zen.const import MATTER, NESTLOCAL, Z2M, ZHA
 from custom_components.unfr0zen.display import DisplaySettings
-from custom_components.unfr0zen.follow import Follow, ShareSchedule, calls, different_days, edits, remote_status, view
+from custom_components.unfr0zen.follow import (
+    Follow,
+    ShareSchedule,
+    calls,
+    different_days,
+    eco_limits,
+    edits,
+    remote_status,
+    view,
+)
 from custom_components.unfr0zen.link import entity_prefix
+from custom_components.unfr0zen.matter_backend import MatterBackend
 from custom_components.unfr0zen.panel import thermostats
 from custom_components.unfr0zen.schedule import Schedule, from_json
 from custom_components.unfr0zen.select import ThermostatSelect
@@ -85,6 +95,32 @@ def test_only_what_differs_is_sent_the_mode_before_its_targets():
     ]
 
 
+def test_a_remote_in_the_same_mode_takes_the_eco_temperatures_it_does_not_have():
+    def limits(source, target, unit="°C"):
+        return eco_limits(source, target, unit)
+
+    eco = {"preset_mode": "eco"}
+    assert limits(state(temperature=18.7, **eco), state(temperature=18.1, **eco)) == {"heat": 18.7}
+    assert limits(state(temperature=18.7, **eco), state(temperature=18.5, **eco)) == {}, "its own step"
+    assert limits(state(temperature=18.7, **eco), state(temperature=18.7)) == {"heat": 18.7}, "not shown yet"
+    assert limits(state("cool", temperature=27, **eco), state("cool", temperature=25, **eco)) == {"cool": 27}
+    both = state("heat_cool", target_temp_low=17, target_temp_high=26, **eco)
+    assert limits(both, state("heat_cool", target_temp_low=17, target_temp_high=28, **eco)) == {"cool": 26}
+    assert limits(state(temperature=64, **eco), state(temperature=60, **eco), "°F") == {"heat": 17.78}
+    # No more than a Nest takes, and then it is left at that.
+    assert limits(state(temperature=23, **eco), state(temperature=18, **eco)) == {"heat": 21}
+    assert limits(state(temperature=23, **eco), state(temperature=21, **eco)) == {}
+    assert limits(state("cool", temperature=22, **eco), state("cool", temperature=26, **eco)) == {"cool": 24.44}
+    assert limits(state("cool", temperature=22, **eco), state("cool", temperature=24.44, **eco)) == {}
+    # Out of Eco, in another mode, or without the temperature on either side.
+    assert limits(state(temperature=20), state(temperature=18)) == {}
+    assert limits(state(temperature=18, **eco), state("cool", temperature=25, **eco)) == {}
+    assert limits(state("off", temperature=18, **eco), state("off", temperature=20, **eco)) == {}
+    assert limits(state(temperature=None, **eco), state(temperature=18, **eco)) == {}
+    assert limits(state(temperature=18, **eco), state(temperature=None, **eco)) == {}
+    assert limits(state(temperature=18, **eco), State(OWN, "heat", {"temperature": 20})) == {}
+
+
 def test_each_sides_own_words_for_the_same_settings():
     # "auto" for heat_cool, and "off" for a fan that is not always on.
     other = {"hvac_modes": ["off", "heat", "auto"], "fan_modes": ["on", "off"], "fan_mode": "off"}
@@ -128,6 +164,8 @@ class Climates:
         self.sent = []
         # Settings an entity does not take, by its entity id.
         self.ignores = {}
+        # The remote's Eco temperature, and those it was sent.
+        self.eco, self.limits = 18, []
         for service in ("set_temperature", "set_hvac_mode", "set_preset_mode", "set_fan_mode"):
             hass.services.async_register("climate", service, self._take)
 
@@ -144,7 +182,16 @@ class Climates:
         mode = data.pop("hvac_mode", now.state)
         # As a Nest does, a mode has a target of its own.
         own = {"temperature": 24} if mode == "cool" and now.state != "cool" else {}
+        if entity == OWN and data.get("preset_mode") == "eco":
+            own = {"temperature": self.eco}
         self.hass.states.async_set(entity, mode, {**now.attributes, **own, **data})
+
+    async def take_eco_limit(self, _hass, _entry, side, celsius):
+        self.limits.append((side, celsius))
+        self.eco = celsius
+        now = self.hass.states.get(OWN)
+        if now.attributes["preset_mode"] == "eco":
+            self.hass.states.async_set(OWN, now.state, {**now.attributes, "temperature": celsius})
 
 
 async def settled(hass):
@@ -173,6 +220,7 @@ async def pair(hass):
         patch.object(follow, "source_climate", return_value=OWN),
         patch.object(follow, "async_send_status", statuses),
         patch.object(follow, "async_send_temperature", temperatures),
+        patch.object(follow, "async_send_eco_limit", climates.take_eco_limit),
     ):
         climates.follow = Follow(hass, entry, MAIN)
         climates.statuses, climates.temperatures = statuses, temperatures
@@ -195,6 +243,30 @@ async def test_the_followed_one_leads_first_and_then_whichever_is_set(hass, pair
     await settled(hass)
     assert target(hass, OWN) == 19
     assert len(pair.sent) == 3, "no echo came back"
+
+
+async def test_a_remote_shows_the_eco_temperature_of_the_followed_one_and_never_sets_it(hass, pair):
+    pair.sent.clear()
+    pair.set(MAIN, temperature=18.7, preset_mode="eco")
+    await settled(hass)
+    assert pair.limits == [("heat", 18.7)]
+    assert pair.sent == [(OWN, {"preset_mode": "eco"})]
+    assert target(hass, OWN) == 18.7
+    pair.set(MAIN, temperature=16, preset_mode="eco")
+    await settled(hass)
+    assert target(hass, OWN) == 16
+    # Its own Eco temperature, set on the remote, goes back.
+    pair.set(OWN, temperature=20, preset_mode="eco")
+    await settled(hass)
+    assert (target(hass, OWN), target(hass, MAIN)) == (16, 16)
+    # Eco turned on by the remote.
+    pair.set(MAIN, temperature=21)
+    await settled(hass)
+    assert (hass.states.get(OWN).attributes["preset_mode"], target(hass, OWN)) == ("none", 21)
+    pair.sent.clear()
+    pair.set(OWN, temperature=16, preset_mode="eco")
+    await settled(hass)
+    assert [data for entity, data in pair.sent if entity == MAIN] == [{"preset_mode": "eco"}]
 
 
 async def test_the_target_a_mode_change_brings_does_not_come_back(hass, pair):
@@ -807,6 +879,43 @@ async def test_each_transport_gives_a_remote_the_temperature_its_own_way(hass):
     hass.states.async_set("select.hall", "unknown", {"options": ["21.0 °C", "21.5 °C", "22.0 °C"]})
     await write(MATTER, sources={"external_temperature": "select.hall"})
     assert picked[0].data == {"entity_id": "select.hall", "option": "21.5 °C"}
+
+
+async def test_each_transport_sets_an_eco_temperature_its_own_way(hass):
+    connection = {"ieee": "00:12:4b:00:12:34:56:78", "device_id": "matter-device"}
+
+    async def write(transport, side, **attributes):
+        settings = MagicMock(hass=hass, transport=transport, topic="base/hall", **attributes)
+        with (
+            patch.object(mqtt, "async_publish", AsyncMock()) as publish,
+            patch.object(display, "link", return_value=connection),
+        ):
+            await DisplaySettings.async_eco_limit(settings, side, 18.7)
+        return [call.args[1:] for call in publish.await_args_list]
+
+    assert await write(NESTLOCAL, "heat") == [("base/hall/set/away_temperature_low", "18.7")]
+    assert await write(NESTLOCAL, "cool") == [("base/hall/set/away_temperature_high", "18.7")]
+    assert await write(Z2M, "heat") == [("base/hall/set", '{"unoccupied_heating_setpoint": 18.7}')]
+    with pytest.raises(HomeAssistantError):
+        await write(NESTLOCAL, "heat", online=False)
+
+    ok = MagicMock(status_records=[MagicMock(status=foundation.Status.SUCCESS)])
+    cluster = MagicMock(write_attributes_raw=AsyncMock(return_value=ok))
+    with patch.object(ZhaBackend, "_cluster", return_value=cluster):
+        await write(ZHA, "heat")
+        written = cluster.write_attributes_raw.await_args.args[0][0]
+        assert (written.attrid, written.value.value) == (0x0014, 1870)
+        ok.status_records[0].status = foundation.Status.INVALID_VALUE
+        with pytest.raises(HomeAssistantError):
+            await write(ZHA, "cool")
+
+    client = MagicMock(write_attribute=AsyncMock(return_value=[{"Status": 0}]))
+    with patch.object(MatterBackend, "_node", return_value=(client, MagicMock(node_id=7))):
+        await write(MATTER, "cool")
+        client.write_attribute.assert_awaited_once_with(7, "1/513/19", 1870)
+        client.write_attribute.return_value = [{"Status": 135}]
+        with pytest.raises(HomeAssistantError):
+            await write(MATTER, "heat")
 
 
 def test_a_unit_is_known_by_a_connection_that_is_not_set_up(hass):

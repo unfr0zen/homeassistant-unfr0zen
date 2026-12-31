@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
 
-from .const import CONF_BASE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
+from .const import CONF_BASE, CONF_DEVICE, CONF_IEEE, CONF_NAME, CONF_TRANSPORT, MATTER, NESTLOCAL, Z2M, ZHA
 from .device import thermostat_device
 from .link import entity_prefix, link
 from .zha_backend import ZhaBackend
@@ -287,6 +287,23 @@ class DisplaySettings(DataUpdateCoordinator[dict[str, Any]]):
             await self.hass.services.async_call(
                 "select", "select_option", {"entity_id": entity_id, "option": nearest}, blocking=True
             )
+
+    async def async_eco_limit(self, side: str, celsius: float) -> None:
+        """Sets the Eco temperature to "heat" or to "cool" to."""
+        if not self.online:
+            raise HomeAssistantError("The thermostat is offline")
+        if self.transport == NESTLOCAL:
+            topic = f"{self.topic}/set/away_temperature_{'low' if side == 'heat' else 'high'}"
+            await mqtt.async_publish(self.hass, topic, str(celsius), qos=1, retain=False)
+        elif self.transport == Z2M:
+            payload = json.dumps({f"unoccupied_{side}ing_setpoint": celsius})
+            await mqtt.async_publish(self.hass, f"{self.topic}/set", payload, retain=False)
+        elif self.transport == ZHA:
+            await ZhaBackend(self.hass, link(self.entry)[CONF_IEEE]).async_eco_limit(side, celsius)
+        else:
+            from .matter_backend import MatterBackend
+
+            await MatterBackend(self.hass, link(self.entry)[CONF_DEVICE]).async_eco_limit(side, celsius)
 
     async def async_write(self, key: str, value: str | float | bool, context: Context | None) -> None:
         if not self.online or key not in self.data:

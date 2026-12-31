@@ -192,6 +192,16 @@ class MatterBackend(Backend):
         client, node = self._node()
         await _call(client.send_device_command(node.node_id, ENDPOINT, Identify.Commands.Identify(identifyTime=5)))
 
+    async def async_eco_limit(self, side: str, celsius: float) -> None:
+        """Sets the Eco temperature to "heat" or to "cool" to, an unoccupied setpoint."""
+        from .templock import _matter_status
+
+        client, node = self._node()
+        path = f"{ENDPOINT}/{THERMOSTAT}/{20 if side == 'heat' else 19}"
+        result = await _call(client.write_attribute(node.node_id, path, round(celsius * 100)))
+        if status := _matter_status(result):
+            raise error("matter_failed", error=f"status {status}")
+
     async def async_time_zone(self, zone: str) -> None:
         from chip.clusters.Objects import TimeSynchronization
 

@@ -2,7 +2,8 @@
 
 A remote thermostat (nestlocal's -remote) follows any climate entity: it
 shows that one's mode, targets, fan, room temperature and what its equipment
-does, and what is set on either is set on both. Two unfr0zen thermostats can
+does, and what is set on either is set on both; in Eco, the remote takes the
+followed one's temperatures alone. Two unfr0zen thermostats can
 share one heating schedule, as a remote and the unfr0zen thermostat it follows
 always do.
 
@@ -73,6 +74,9 @@ TRIES = 3
 RESEND = dt.timedelta(minutes=5)
 # Targets this close are the same: each side rounds to its own scale's step.
 CLOSE = 0.3
+# The Eco temperatures to heat and to cool to that a Nest takes, °C: it
+# cools to no less than 76 °F.
+ECO_LIMITS = {"heat": (4.5, 21.0), "cool": (24.44, 32.0)}
 
 ACTIONS = {
     "heating": "heating",
@@ -158,7 +162,7 @@ def calls(source: State, target: State, close: float) -> list[Call]:
     presets = target.attributes.get(ATTR_PRESET_MODES) or ()
     if now.eco is not None and bool(wanted.eco) != now.eco and (wanted.eco or "none" in presets):
         out.append(Call("set_preset_mode", {ATTR_PRESET_MODE: "eco" if wanted.eco else "none"}))
-    # Eco has temperatures of its own on each.
+    # Eco has temperatures of its own on each: eco_limits.
     if not wanted.eco:
         modes = target.attributes.get(ATTR_HVAC_MODES) or ()
         names = ("heat_cool", "auto") if wanted.mode == "heat_cool" else (wanted.mode,)
@@ -183,6 +187,26 @@ def calls(source: State, target: State, close: float) -> list[Call]:
         fan = next((name for name in (("auto", "off") if wanted.fan == "auto" else ("on",)) if name in fans), None)
         if fan is not None:
             out.append(Call("set_fan_mode", {ATTR_FAN_MODE: fan}))
+    return out
+
+
+def eco_limits(source: State, target: State, unit: str) -> dict[str, float]:
+    """The Eco temperatures to heat and to cool to, °C, that a remote shown as
+    `target` is to take from `source`: once in the same mode, those it does not
+    have. Its own show in Eco alone; one that then does not is turned off."""
+    wanted, now = view(source), view(target)
+    if not wanted.eco or now.eco is None or wanted.mode != now.mode:
+        return {}
+    fields = {"heat": "low", "cool": "high"} if wanted.mode == "heat_cool" else {wanted.mode: "target"}
+    out = {}
+    for side, field in fields.items():
+        value, have = getattr(wanted, field, None), getattr(now, field, None)
+        if value is None or (now.eco and have is None):
+            continue
+        low, high = ECO_LIMITS[side]
+        value = min(max(TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS), low), high)
+        if not now.eco or abs(TemperatureConverter.convert(have, unit, UnitOfTemperature.CELSIUS) - value) > CLOSE:
+            out[side] = round(value, 2)
     return out
 
 
@@ -438,8 +462,16 @@ class Follow(Pair):
         if not usable(source) or not usable(target):
             return False
         todo = self._todo(leader, source, target)
-        if todo and leader == "own":
-            self._sent.append(source)
+        limits = {}
+        if leader == "own":
+            if todo:
+                self._sent.append(source)
+        else:
+            limits = eco_limits(source, target, self.hass.config.units.temperature_unit)
+        for side, celsius in limits.items():
+            await async_send_eco_limit(self.hass, self.entry, side, celsius)
+            if self._leader != leader:
+                return True
         for call in todo:
             _LOGGER.debug("%s: %s %s", self.name, call, target_id)
             try:
@@ -459,7 +491,7 @@ class Follow(Pair):
                 return True
             if self._leader != leader:
                 return True
-        return bool(todo)
+        return bool(todo or limits)
 
     async def _taken(self, entity_id: str, field: str, value: Any) -> bool:
         """Waits for a mode or preset, whether it came: a target sent before it would be the old one's."""
@@ -505,6 +537,10 @@ async def async_send_status(hass: HomeAssistant, entry: Any, status: str) -> Non
 
 async def async_send_temperature(hass: HomeAssistant, entry: Any, celsius: float) -> None:
     await _tell(hass, entry, "temperature", lambda display: display.async_external_temperature(celsius))
+
+
+async def async_send_eco_limit(hass: HomeAssistant, entry: Any, side: str, celsius: float) -> None:
+    await _tell(hass, entry, "Eco temperature", lambda display: display.async_eco_limit(side, celsius))
 
 
 @callback

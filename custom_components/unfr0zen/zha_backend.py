@@ -33,6 +33,8 @@ SERIAL_NUMBER = 0x000D
 INT16 = 0x29
 ENUM8 = 0x30
 CHAR_STRING = 0x42
+# The Thermostat cluster's unoccupied setpoints: the Eco temperatures.
+ECO_LIMITS = {"heat": 0x0014, "cool": 0x0013}
 # The weather cluster, manufacturer-specific, and its time zone attribute.
 WEATHER = 0xFC00
 EXTERNAL_TEMPERATURE = 0x0005
@@ -93,13 +95,14 @@ class ZhaBackend(Backend):
         await self._cluster(Identify.cluster_id).identify(identify_time=5)
 
     async def _write_weather(self, attribute: int, value: Any) -> Any:
-        """Writes the weather cluster, which zigpy knows no attributes of; None
-        once taken, else the status it was refused with."""
+        """Writes the weather cluster, which zigpy knows no attributes of."""
+        return await self._write(WEATHER, attribute, value, manufacturer_code=NEST_LABS)
+
+    async def _write(self, cluster: int, attribute: int, value: Any, **options: Any) -> Any:
+        """Writes an attribute; None once taken, else the status it was refused with."""
         from zigpy.zcl import foundation
 
-        rsp = await self._cluster(WEATHER).write_attributes_raw(
-            [foundation.Attribute(attribute, value)], manufacturer_code=NEST_LABS
-        )
+        rsp = await self._cluster(cluster).write_attributes_raw([foundation.Attribute(attribute, value)], **options)
         records = getattr(rsp, "status_records", None)
         statuses = [r.status for r in records] if records is not None else [getattr(rsp, "status", None)]
         refused = [s for s in statuses if s != foundation.Status.SUCCESS]
@@ -129,6 +132,15 @@ class ZhaBackend(Backend):
 
         value = foundation.TypeValue(type=INT16, value=t.int16s(round(celsius * 100)))
         if (refused := await self._write_weather(EXTERNAL_TEMPERATURE, value)) is not None:
+            raise error("zha_remote_status_refused", status=refused)
+
+    async def async_eco_limit(self, side: str, celsius: float) -> None:
+        """Sets the Eco temperature to "heat" or to "cool" to."""
+        from zigpy import types as t
+        from zigpy.zcl import foundation
+
+        value = foundation.TypeValue(type=INT16, value=t.int16s(round(celsius * 100)))
+        if (refused := await self._write(THERMOSTAT, ECO_LIMITS[side], value)) is not None:
             raise error("zha_remote_status_refused", status=refused)
 
     async def async_read_remote_status(self) -> str | None:
