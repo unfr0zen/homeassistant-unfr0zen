@@ -71,7 +71,7 @@ class MqttThemeTransport:
         for topic, handler in (*subscriptions, (f"{self.topic}/availability", self._availability)):
             self.entry.async_on_unload(await mqtt.async_subscribe(self.hass, topic, handler, qos=1))
         if not self.direct:
-            self.entry.async_on_unload(async_track_time_interval(self.hass, self.refresh, dt.timedelta(minutes=5)))
+            self.entry.async_on_unload(async_track_time_interval(self.hass, self._poll, dt.timedelta(minutes=5)))
 
     async def send(self, request: dict) -> None:
         if not self.online:
@@ -182,8 +182,14 @@ class MqttThemeTransport:
             self._query_inventory()
 
     @callback
-    def refresh(self, _now=None) -> None:
-        if not self.direct and self.supported and self.revision is None:
+    def _poll(self, _now=None) -> None:
+        if self.revision is None:
+            self.refresh()
+
+    @callback
+    def refresh(self) -> None:
+        """Also as an operation ends: the revision it changed came while it ran."""
+        if not self.direct and self.supported:
             self._query_inventory()
 
     @callback
