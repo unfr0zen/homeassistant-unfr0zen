@@ -1,5 +1,6 @@
 """The same signed deployment worker over Zigbee2MQTT, ZHA and Matter."""
 
+import asyncio
 import base64
 import json
 import struct
@@ -229,18 +230,24 @@ async def test_zigbee2mqtt_asks_for_the_inventory_when_its_revision_changes_inst
             transport._state(state(revision))
             await hass.async_block_till_done()
             assert send.await_count == asked, revision
-        transport.refresh()
+        transport._poll()
         await hass.async_block_till_done()
         assert send.await_count == 2, "polled although the converter reports the revision"
 
 
-async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
+@pytest.mark.parametrize("reports_revision", [True, False])
+async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock, reports_revision):
     installer = Installer()
+
+    def revision():
+        """What newer firmware reports as its inventory changes."""
+        return {"theme_install_revision": len(installer.requests)} if reports_revision else {}
+
     entry, sent = await setup_z2m(
         hass,
         mqtt_mock,
         devices("64516"),
-        {"heating_times": week(), "theme_install_inventory": installer.inventory},
+        {"heating_times": week(), "theme_install_inventory": installer.inventory} | revision(),
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     manager = only(entry).runtime_data.themes
@@ -264,12 +271,14 @@ async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
         assert request_id not in request_ids
         request_ids.add(request_id)
         assert args[:2] == (1, False) or (kwargs.get("qos") == 1 and kwargs.get("retain") is False)
+        await asyncio.sleep(0)  # The answer comes once the request is on its way.
         result = installer.request(request)
         if request["op"] == "inventory":
             async_fire_mqtt_message(hass, DEVICE, json.dumps({"theme_install_inventory": result}))
             return
         # An unrelated temperature report repeats a stale error for this same
-        # persisted job. Only this send's request_id can complete it.
+        # persisted job. Only this send's request_id can complete it. The
+        # inventory's revision comes before the answer to what changed it.
         async_fire_mqtt_message(
             hass,
             DEVICE,
@@ -283,6 +292,7 @@ async def test_zigbee2mqtt_capability_discovery_and_deployment(hass, mqtt_mock):
                         "error": "stale",
                     },
                 }
+                | revision()
             ),
         )
         async_fire_mqtt_message(hass, DEVICE, json.dumps({"theme_install_status": result | {"request_id": request_id}}))
